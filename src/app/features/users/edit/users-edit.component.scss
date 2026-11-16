@@ -238,3 +238,11 @@
 .notice {
   @include admin.notice-warning;
 }
+
+.role-error {
+  margin: 0 0 12px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  color: #dc2626;
+}

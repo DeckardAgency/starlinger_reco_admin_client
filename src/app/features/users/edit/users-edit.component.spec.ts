@@ -196,6 +196,62 @@ describe('UsersEditComponent', () => {
       expect(selectedRoles()).toEqual(['Agent']);
     });
 
+    describe('role choice', () => {
+      function fillWithoutRole(): void {
+        type('Enter first name', 'Grace');
+        type('Enter last name', 'Hopper');
+        type('Enter email', 'grace@example.com');
+      }
+
+      function roleError(): string {
+        return (root().querySelector('.role-error')?.textContent ?? '').trim();
+      }
+
+      it('shows no role error before a save was attempted', () => {
+        setup();
+        fillWithoutRole();
+
+        expect(roleError()).toBe('');
+      });
+
+      it('sends neither an invitation nor a user while no role is chosen', () => {
+        setup();
+        fillWithoutRole();
+
+        save();
+
+        httpMock.expectNone(invitationsUrl);
+        httpMock.expectNone(usersUrl);
+        expect(roleError()).toBe('Choose a role');
+        expect(root().querySelector('.role-error')?.getAttribute('role')).toBe('alert');
+      });
+
+      it('does not create a user with a password while no role is chosen', () => {
+        setup();
+        fillWithoutRole();
+        fillPasswords();
+
+        saveAndContinue();
+
+        httpMock.expectNone(usersUrl);
+        expect(roleError()).toBe('Choose a role');
+      });
+
+      it('clears the error and sends exactly the chosen role', () => {
+        setup();
+        fillWithoutRole();
+        save();
+
+        click(roleItem('Finance'));
+        expect(roleError()).toBe('');
+        save();
+
+        const req = httpMock.expectOne(invitationsUrl);
+        expect(req.request.body.roles).toEqual(['ROLE_FINANCE']);
+        req.flush({ id: 1 });
+      });
+    });
+
     describe('without a password', () => {
       it('sends a single invitation and creates no user directly', () => {
         setup();
@@ -627,7 +683,6 @@ describe('UsersEditComponent', () => {
     });
 
     it('does not show the raw HTTP failure text to the admin when the load fails', () => {
-      pending('loadUser shows HttpErrorResponse.message, which is the raw "Http failure response for <url>" text');
       setup({ id: '5' });
 
       fail(httpMock.expectOne(`${usersUrl}/5`), 404, { detail: 'Not Found' });
@@ -635,6 +690,28 @@ describe('UsersEditComponent', () => {
       const message = root().querySelector('.error-message')?.textContent ?? '';
       expect(message).not.toContain('Http failure response');
       expect(message).not.toContain(usersUrl);
+      expect(message).toBe('The user was not found.');
+    });
+
+    it('keeps the save buttons disabled after a failed load and loads the user again on Retry', () => {
+      setup({ id: '5' });
+      fail(httpMock.expectOne(`${usersUrl}/5`), 500);
+
+      expect(root().querySelector('.error-message')?.textContent).toBe('The user could not be loaded.');
+      expect(headerButton('Save').disabled).toBeTrue();
+      expect(headerButton('Save and continue').disabled).toBeTrue();
+      fixture.componentInstance.onSave();
+      httpMock.expectNone(request => request.method !== 'GET');
+
+      const retry = Array.from(root().querySelectorAll<HTMLButtonElement>('.page-content button'))
+        .find(b => (b.textContent ?? '').trim() === 'Retry');
+      click(retry!);
+      httpMock.expectOne(`${usersUrl}/5`).flush({ id: 5, email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace', roles: ['ROLE_CLIENT'] });
+      fixture.detectChanges();
+
+      expect(root().querySelector('.error-message')).toBeNull();
+      expect(input('Enter first name').value).toBe('Ada');
+      expect(headerButton('Save').disabled).toBeFalse();
     });
 
     it('reports a missing user when the API answers with an empty body', () => {

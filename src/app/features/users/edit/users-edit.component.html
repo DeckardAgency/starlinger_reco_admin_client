@@ -16,6 +16,7 @@
     [showSaveAndContinue]="true"
     [showDiscard]="false"
     [isSaving]="isSaving()"
+    [saveDisabled]="isLoading() || !!loadError()"
     (back)="goBack()"
     (save)="onSave()"
     (saveAndContinue)="onSaveAndContinue()"
@@ -29,6 +30,7 @@
   } @else if (loadError()) {
     <div class="page-content">
       <p class="error-message">{{ loadError() }}</p>
+      <button type="button" (click)="retryLoad()">Retry</button>
       <button type="button" (click)="goBack()">Back to users</button>
     </div>
   } @else {
@@ -160,6 +162,9 @@
         <div class="form-card form-card--roles">
           <h2 class="form-card__title">Core user Role</h2>
           <div class="form-card__content">
+            @if (getError('role')) {
+              <p class="role-error" role="alert">{{ getError('role') }}</p>
+            }
             <div class="role-list">
               <div
                 class="role-item"

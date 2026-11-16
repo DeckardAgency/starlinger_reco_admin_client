@@ -16,6 +16,7 @@ import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-contai
 import { LoggerService } from '@core/services/logger.service';
 import { AuthService } from '@core/auth/auth.service';
 import { passwordPolicyError } from '@core/auth/password-policy';
+import { loadFailureMessage } from '@shared/utils/api-error.utils';
 
 const EMPTY_USER: AdminUser = {
   id: 0,
@@ -87,6 +88,8 @@ export class UsersEditComponent {
     if (!user.lastName?.trim()) errs['lastName'] = 'Last name is required';
     if (!user.email?.trim()) errs['email'] = 'Email is required';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email)) errs['email'] = 'Invalid email format';
+    // The API rejects a user without a functional role, so the role is never guessed.
+    if (!user.role) errs['role'] = 'Choose a role';
     // Password is optional: left empty, create sends an invitation email (the user
     // sets their own password via the link) and edit leaves the password unchanged.
     const password = this.password();
@@ -132,6 +135,14 @@ export class UsersEditComponent {
     return this.returnTo() ?? '/admin/users/list';
   }
 
+  /** Loads the user again after a failed load. */
+  retryLoad(): void {
+    const id = this.userId();
+    if (id) {
+      this.loadUser(id);
+    }
+  }
+
   private loadUser(id: string): void {
     this.isLoading.set(true);
     this.loadError.set(null);
@@ -146,7 +157,8 @@ export class UsersEditComponent {
         this.cdr.markForCheck();
       },
       error: (err) => {
-        this.loadError.set(err?.message || 'Failed to load user');
+        this.logger.error('Error loading user:', err);
+        this.loadError.set(loadFailureMessage(err, 'user'));
         this.isLoading.set(false);
         this.cdr.markForCheck();
       }
@@ -190,13 +202,14 @@ export class UsersEditComponent {
       case 'client': return ['ROLE_CLIENT'];
       case 'client_agent': return ['ROLE_USER_CLIENT_AGENT'];
       case 'finance': return ['ROLE_FINANCE'];
-      default: return ['ROLE_CLIENT'];
+      // Unreachable through the form: saving requires a chosen role.
+      default: return [];
     }
   }
 
   // Validation methods
   markAllTouched(): void {
-    this.touched.set({ firstName: true, lastName: true, email: true, password: true, repeatPassword: true, currentPassword: true });
+    this.touched.set({ firstName: true, lastName: true, email: true, role: true, password: true, repeatPassword: true, currentPassword: true });
   }
 
   markFieldTouched(field: string): void {
@@ -313,6 +326,7 @@ export class UsersEditComponent {
 
   selectRole(roleId: AdminUserRoleType): void {
     this.user.update(u => ({ ...u, role: roleId }));
+    this.markFieldTouched('role');
   }
 
   onSave(): void {
@@ -322,7 +336,7 @@ export class UsersEditComponent {
       return;
     }
 
-    if (this.isSaving()) return;
+    if (this.isSaving() || this.loadError()) return;
 
     const user = this.user();
 
@@ -387,7 +401,7 @@ export class UsersEditComponent {
       return;
     }
 
-    if (this.isSaving()) return;
+    if (this.isSaving() || this.loadError()) return;
 
     const user = this.user();
 
