@@ -11,7 +11,7 @@ import { DUMMY_USER_CREDENTIALS, mockDevelopmentUser } from './dev-user';
 // Re-exported so callers can import the type from this module.
 export type { AuthResponse };
 
-// Local-only dev user (see dev-user.ts) - nothing from core/mocks is imported here
+// Local-only dev user (see dev-user.ts)
 const DUMMY_USER_EMAIL = DUMMY_USER_CREDENTIALS.email;
 const DUMMY_USER_PASSWORD = DUMMY_USER_CREDENTIALS.password;
 const DUMMY_USER: User = mockDevelopmentUser as User;

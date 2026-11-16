@@ -1,12 +1,10 @@
 /**
- * Development user credentials + profile (used by AuthService as a dev fallback).
- * Kept in a tiny standalone file so importing it does NOT pull the mock data set
- * (core/mocks) into the production bundle.
+ * Development user credentials and profile, used by AuthService as a dev fallback.
  *
- * These are local-only: dummyLogin() compares against them in-memory and never
+ * These are local-only: dummyLogin() compares against them in memory and never
  * calls the backend, and useDummyAuth is false in every committed environment.
- * The values use an obviously-fake domain on purpose so they can never match a
- * real backend account.
+ * The values use an obviously fake domain so they can never match a real
+ * backend account.
  */
 
 export const DUMMY_USER_CREDENTIALS = {
