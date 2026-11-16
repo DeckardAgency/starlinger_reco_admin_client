@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, Input, Output, EventEmitter, signal, computed, HostBinding } from '@angular/core';
+import { Component, ChangeDetectionStrategy, Input, Output, EventEmitter, signal, HostBinding } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 export interface TabItem {
@@ -55,7 +55,8 @@ export class TabsComponent {
 
   private _activeTab = signal<string>('');
 
-  protected tabsClasses = computed(() => {
+  // A method, not a computed signal: variant, size and fullWidth are plain inputs
+  protected tabsClasses(): string[] {
     const classes = [
       'ui-tabs',
       `ui-tabs--${this.variant}`,
@@ -67,7 +68,7 @@ export class TabsComponent {
     }
 
     return classes;
-  });
+  }
 
   isActive(tabId: string): boolean {
     return this._activeTab() === tabId;

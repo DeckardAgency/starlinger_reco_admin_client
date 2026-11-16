@@ -6,8 +6,7 @@ import {
   EventEmitter,
   forwardRef,
   booleanAttribute,
-  signal,
-  computed
+  signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NG_VALUE_ACCESSOR, ControlValueAccessor } from '@angular/forms';
@@ -54,14 +53,16 @@ export class InputComponent implements ControlValueAccessor {
   protected focused = signal(false);
   protected passwordVisible = signal(false);
 
-  protected actualType = computed(() => {
+  // Methods, not computed signals: type, error, disabled and the icons are plain inputs,
+  // which a computed would read once and never see change.
+  protected actualType(): InputType {
     if (this.type === 'password' && this.passwordVisible()) {
       return 'text';
     }
     return this.type;
-  });
+  }
 
-  protected inputClasses = computed(() => {
+  protected inputClasses(): string[] {
     const classes = [
       'ui-input__field',
       `ui-input__field--${this.size}`
@@ -88,7 +89,7 @@ export class InputComponent implements ControlValueAccessor {
     }
 
     return classes;
-  });
+  }
 
   // ControlValueAccessor implementation
   private onChange: (value: string) => void = () => {};

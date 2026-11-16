@@ -30,11 +30,13 @@ export class PaginationComponent {
 
   private _currentPage = signal(1);
 
-  protected totalPages = computed(() =>
-    Math.ceil(this.totalItems / this.itemsPerPage)
-  );
+  // Methods, not computed signals: totalItems, itemsPerPage and maxVisiblePages are plain
+  // inputs, which a computed would read once and never see change.
+  protected totalPages(): number {
+    return Math.ceil(this.totalItems / this.itemsPerPage);
+  }
 
-  protected visiblePages = computed(() => {
+  protected visiblePages(): number[] {
     const total = this.totalPages();
     const current = this._currentPage();
     const max = this.maxVisiblePages;
@@ -58,10 +60,12 @@ export class PaginationComponent {
     }
 
     return Array.from({ length: end - start + 1 }, (_, i) => start + i);
-  });
+  }
 
   protected isFirstPage = computed(() => this._currentPage() === 1);
-  protected isLastPage = computed(() => this._currentPage() === this.totalPages());
+  protected isLastPage(): boolean {
+    return this._currentPage() === this.totalPages();
+  }
 
   goToPage(page: number): void {
     if (page < 1 || page > this.totalPages() || page === this._currentPage()) {

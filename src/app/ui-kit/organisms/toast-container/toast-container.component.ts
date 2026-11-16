@@ -73,7 +73,7 @@ export class ToastService {
         [type]="toast.type"
         [title]="toast.title || ''"
         [message]="toast.message"
-        [duration]="toast.duration || 5000"
+        [duration]="toast.duration ?? 5000"
         [showClose]="toast.showClose !== false"
         (closed)="onToastClosed(toast.id!)"
       ></ui-toast>

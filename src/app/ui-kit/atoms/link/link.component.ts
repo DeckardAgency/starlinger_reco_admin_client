@@ -15,7 +15,7 @@ export type LinkSize = 'sm' | 'md' | 'lg';
       *ngIf="href && !routerLink"
       [href]="href"
       [target]="external ? '_blank' : '_self'"
-      [rel]="external ? 'noopener noreferrer' : null"
+      [attr.rel]="external ? 'noopener noreferrer' : null"
       [ngClass]="linkClasses"
     >
       <ng-container *ngTemplateOutlet="content"></ng-container>
