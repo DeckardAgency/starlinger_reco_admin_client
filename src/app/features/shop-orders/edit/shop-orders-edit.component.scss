@@ -23,7 +23,7 @@
 .section-header {
   @include admin.detail-header;
 
-  // "Paid on …" next to the status badge
+  // "Paid on ..." next to the status badge
   &__meta {
     font-family: 'Inter', sans-serif;
     font-size: 13px;
@@ -457,6 +457,9 @@
 }
 
 .tracking-section__carrier-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-left: 12px;
   font-size: 13px;
   color: #1D4ED8;
@@ -482,10 +485,9 @@
   right: 12px;
   top: 50%;
   transform: translateY(-50%);
+  display: inline-flex;
   color: #d97706;
-  font-size: 15px;
   cursor: help;
-  line-height: 1;
 
   .input-warning-tooltip {
     display: none;

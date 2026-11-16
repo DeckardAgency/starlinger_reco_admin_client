@@ -47,6 +47,9 @@ export interface RecentSearchItem {
 export class SearchComponent implements OnInit, OnDestroy {
   @ViewChild('searchInput') searchInput!: ElementRef<HTMLInputElement>;
 
+  /** The shortcut listens for Cmd on macOS and Ctrl elsewhere; the hint names the right key. */
+  readonly modifierKey = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl';
+
   @Input() placeholder = 'Search...';
   @Input() minLength = 2;
   @Input() debounceMs = 300;

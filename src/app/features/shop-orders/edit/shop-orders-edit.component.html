@@ -1,7 +1,7 @@
 <div class="shop-order-detail">
   @if (isLoading()) {
     <div class="page-content">
-      <p class="loading-message">Loading order…</p>
+      <p class="loading-message">Loading order...</p>
     </div>
   } @else if (loadError()) {
     <div class="page-content">
@@ -103,8 +103,8 @@
         </div>
         <div class="agent-banner__clients">
           <span class="agent-banner__tag" *ngFor="let group of order().clientGroups">
-            {{ group.clientName }}{{ group.clientCode ? ' (' + group.clientCode + ')' : '' }}
-            — {{ group.productGroups.length }} {{ group.productGroups.length === 1 ? 'item' : 'items' }}
+            {{ group.clientName }}{{ group.clientCode ? ' (' + group.clientCode + ')' : '' }}:
+            {{ group.productGroups.length }} {{ group.productGroups.length === 1 ? 'item' : 'items' }}
           </span>
         </div>
       </div>
@@ -235,10 +235,11 @@
               <div class="input-with-warning">
                 <input type="text" [value]="order().trackingNumber" (input)="onTrackingNumberChange($event)" placeholder="e.g. 00340434292135100068">
                 @if (!order().trackingNumber && (order().status === 'shipped' || order().status === 'delivered')) {
-                  <span class="input-warning-icon" tabindex="0">⚠
-                    <span class="input-warning-tooltip" role="tooltip">
-                      This order is {{ statusLabelFor(order().status).toLowerCase() }} without a tracking number —
-                      the customer cannot follow the parcel and DHL tracking is disabled until a number is added.
+                  <span class="input-warning-icon" tabindex="0" role="img" aria-label="Warning" aria-describedby="tracking-number-warning">
+                    <ui-icon name="warning" size="sm"></ui-icon>
+                    <span id="tracking-number-warning" class="input-warning-tooltip" role="tooltip">
+                      This order is {{ statusLabelFor(order().status).toLowerCase() }} without a tracking number.
+                      The customer cannot follow the parcel, and DHL tracking is disabled until a number is added.
                     </span>
                   </span>
                 }
@@ -298,8 +299,10 @@
              [href]="order().trackingUrl"
              target="_blank"
              rel="noopener noreferrer"
-             class="tracking-section__carrier-link">
-            Track on carrier site ↗
+             class="tracking-section__carrier-link"
+             aria-label="Track on carrier site (opens in a new tab)">
+            Track on carrier site
+            <ui-icon name="external-link" size="xs"></ui-icon>
           </a>
         </div>
         <button
@@ -307,7 +310,7 @@
           [disabled]="isRefreshingTracking()"
           (click)="onRefreshTracking()">
           <ui-icon name="refresh" size="sm"></ui-icon>
-          <span>{{ isRefreshingTracking() ? 'Refreshing…' : 'Refresh tracking' }}</span>
+          <span>{{ isRefreshingTracking() ? 'Refreshing...' : 'Refresh tracking' }}</span>
         </button>
       </div>
 

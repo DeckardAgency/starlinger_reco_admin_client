@@ -1074,7 +1074,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       return;
     }
     if (this.uploadProgress()) {
-      this.toastService.warning('An upload is still running — please wait for it to finish');
+      this.toastService.warning('Please wait for the running upload to finish');
       return;
     }
     const valid = this.validateImageFiles(files);
@@ -1154,7 +1154,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   onImagesRejected(rejected: RejectedFile[]): void {
     const skipped = rejected.filter(r => r.reason === 'count').length;
     if (skipped > 0) {
-      this.toastService.error(`Only ${MAX_IMAGES_PER_UPLOAD} images can be uploaded at once — ${skipped} file${skipped === 1 ? ' was' : 's were'} skipped`);
+      this.toastService.error(`Only ${MAX_IMAGES_PER_UPLOAD} images can be uploaded at once (${skipped} file${skipped === 1 ? ' was' : 's were'} skipped)`);
     }
     this.validateImageFiles(rejected.filter(r => r.reason === 'size').map(r => r.file));
   }

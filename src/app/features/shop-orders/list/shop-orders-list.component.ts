@@ -377,9 +377,9 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
   async onDelete(order: ShopOrder): Promise<void> {
     this.closeDropdown();
     const reason = await this.alertService.prompt(
-      `Cancel order "${order.internalRef}"? Please enter a reason for the cancellation — the customer will be notified.`,
+      `Cancel order "${order.internalRef}"? Please enter a reason for the cancellation. The customer will be notified.`,
       'Cancel order',
-      { placeholder: 'Reason for cancellation…', confirmText: 'Cancel order' }
+      { placeholder: 'Reason for cancellation', confirmText: 'Cancel order' }
     );
     if (reason === null) {
       return;

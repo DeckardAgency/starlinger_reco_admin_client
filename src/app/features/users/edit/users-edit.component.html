@@ -24,7 +24,7 @@
   <!-- Loading / Error -->
   @if (isLoading()) {
     <div class="page-content">
-      <p class="loading-message">Loading user…</p>
+      <p class="loading-message">Loading user...</p>
     </div>
   } @else if (loadError()) {
     <div class="page-content">
@@ -120,7 +120,7 @@
             <ui-form-field [label]="isSelf() ? 'New password' : 'Password'" layout="horizontal" [error]="getError('password')"
                            [hint]="isEditMode()
                              ? 'Leave empty to keep the current password. At least 8 characters with an uppercase letter, a lowercase letter and a digit.'
-                             : 'Leave empty to email the user an invitation — they set their own password. Otherwise at least 8 characters with an uppercase letter, a lowercase letter and a digit.'">
+                             : 'Leave empty to email the user an invitation to set their own password. Otherwise at least 8 characters with an uppercase letter, a lowercase letter and a digit.'">
               <div class="input-with-icon">
                 <input
                   [type]="showPassword() ? 'text' : 'password'"
@@ -177,7 +177,7 @@
                       (change)="selectRole(role.id)"
                     />
                   </div>
-                  <span class="role-item__name">Role → {{ role.name }}</span>
+                  <span class="role-item__name">Role: {{ role.name }}</span>
                 </div>
                 <p class="role-item__description">{{ role.description }}</p>
               </div>

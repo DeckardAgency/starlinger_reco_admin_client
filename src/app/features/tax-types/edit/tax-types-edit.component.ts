@@ -193,7 +193,7 @@ export class TaxTypesEditComponent implements OnInit, OnDestroy {
     this.markFieldTouched('percent');
   }
 
-  // Coerce percent: keep the raw value when it is a valid 0–100 number,
+  // Coerce percent: keep the raw value when it is a valid number from 0 to 100,
   // otherwise clamp to the nearest bound. Preserves in-progress decimals.
   private clampPercent(value: string): string {
     if (value === '') return '';

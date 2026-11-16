@@ -32,7 +32,7 @@
       ></ui-tabs>
 
       @if (isLoading()) {
-        <p class="empty-state">Loading support tickets…</p>
+        <p class="empty-state">Loading support tickets...</p>
       } @else if (error()) {
         <div class="empty-state">
           <p>{{ error() }}</p>

@@ -61,7 +61,9 @@
         <div class="performance-overview__card" *ngFor="let metric of metrics; trackBy: trackByMetricLabel">
             <div class="performance-overview__card-header">
                 <span class="performance-overview__card-label">{{ metric.label }}</span>
-                <span class="performance-overview__info-icon" [title]="metric.infoTooltip">ⓘ</span>
+                <span class="performance-overview__info-icon" role="img" [title]="metric.infoTooltip" [attr.aria-label]="metric.infoTooltip">
+                    <ui-icon name="info" size="sm"></ui-icon>
+                </span>
             </div>
             <div class="performance-overview__card-body">
                 <div class="performance-overview__card-data">
@@ -80,7 +82,7 @@
                         <svg *ngIf="metric.percentage < 0" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="6 9 12 15 18 9"></polyline>
                         </svg>
-                        <span *ngIf="metric.percentage === 0">—</span>
+                        <ui-icon *ngIf="metric.percentage === 0" name="minus" size="xs" aria-hidden="true"></ui-icon>
                         <span>{{ metric.percentage >= 0 ? '+' : '' }}{{ metric.percentage | number:'1.1-1' }}%</span>
                     </div>
                 </div>

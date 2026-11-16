@@ -515,7 +515,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       next: (response) => {
         const users = (response.member || []).map((u: any) => ({
           id: u.id,
-          fullName: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email || '–',
+          fullName: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email || '-',
           email: u.email ?? '',
           role: (u.roles || []).includes('ROLE_ADMIN') ? 'Admin' :
                 (u.roles || []).includes('ROLE_CLIENT_ADMIN') ? 'Client Admin' :
@@ -580,7 +580,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   private mapOrdersToShopOrders(orders: Order[]): ShopOrder[] {
     return orders.map(order => ({
       // Same column semantics as the main shop-orders list: numeric id first,
-      // ORD-… number as the internal reference.
+      // ORD-... number as the internal reference.
       orderId: order.id,
       type: order.isDraft ? 'manual' : 'order',
       dateCreated: new Date(order.createdAt).toLocaleDateString('en-GB', {
@@ -1019,7 +1019,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
           .filter((u: any) => !assignedIds.has(u.id))
           .map((u: any) => ({
             id: u.id,
-            fullName: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email || '–',
+            fullName: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email || '-',
             email: u.email ?? '',
             role: (u.roles || []).includes('ROLE_ADMIN') ? 'Admin' :
                   (u.roles || []).includes('ROLE_CLIENT_ADMIN') ? 'Client Admin' :
@@ -1182,7 +1182,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   formatCurrency(value: number | undefined): string {
-    if (value === undefined) return '–';
+    if (value === undefined) return '-';
     return `€ ${value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 }

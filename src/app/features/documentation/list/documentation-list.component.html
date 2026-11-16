@@ -29,7 +29,7 @@
     <!-- Table Container -->
     <div class="table-container">
       @if (isLoading()) {
-        <p class="empty-state">Loading documentation…</p>
+        <p class="empty-state">Loading documentation...</p>
       } @else if (error()) {
         <div class="empty-state">
           <p>{{ error() }}</p>

@@ -6,6 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { Subject, takeUntil } from 'rxjs';
 import { environment } from "@env/environment";
 import { LoggerService } from '@core/services/logger.service';
+import { IconComponent } from '@app/ui-kit/atoms/icon/icon.component';
 
 interface PerformanceMetric {
     label: string;
@@ -46,7 +47,7 @@ interface DashboardResponse {
 
 @Component({
     selector: 'app-performance-overview',
-    imports: [CommonModule, DatePickerComponent, ReactiveFormsModule],
+    imports: [CommonModule, DatePickerComponent, ReactiveFormsModule, IconComponent],
     templateUrl: './performance-overview.component.html',
     styleUrls: ['./performance-overview.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush
