@@ -18,6 +18,7 @@ import { Order } from '@core/models/order.model';
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
+import { formatMoney } from '@shared/utils/money.utils';
 
 type OrderStatus = 'draft' | 'new' | 'in_process' | 'waiting_for_payment' | 'paid' | 'ready_for_shipment' | 'shipped' | 'delivered' | 'canceled' | 'reversal';
 
@@ -218,7 +219,7 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
       internalRef: order.orderNumber || String(order.id),
       customer: { name: userName, initials: this.getInitials(userName) },
       partsOrdered: order.totalQuantity ?? order.itemsCount ?? 0,
-      amount: new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(order.totalAmount ?? 0),
+      amount: formatMoney(order.totalAmount, order.currency),
       status,
       typeLabel: 'Order',
       statusLabel: this.getStatusLabel(status),

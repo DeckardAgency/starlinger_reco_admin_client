@@ -705,19 +705,61 @@ CONFIGS.forEach(config => {
       expect(s.toast.success).toHaveBeenCalledOnceWith('Saved successfully');
     }));
 
-    it('keeps the form empty when the record cannot be loaded', fakeAsync(() => {
-      const ctx = configureEditScreen(config.component, { id: RECORD_ID });
-      const { page } = openScreen({ ...config, lookups: undefined, afterLoad: undefined }, ctx, 'create');
-      config.lookups?.(ctx.http);
-      expectRequest(ctx.http, 'GET', recordUrl).flush('Not found', { status: 404, statusText: 'Not Found' });
-      flushAll(ctx.http, 'GET', `${API}/product_discounts`, { totalItems: 0, member: [] });
-      page.detect();
+    describe('when the record cannot be loaded', () => {
+      const openFailed = (): EditTestContext & { page: EditPage } => {
+        const ctx = configureEditScreen(config.component, { id: RECORD_ID });
+        const { page } = openScreen({ ...config, lookups: undefined, afterLoad: undefined }, ctx, 'create');
+        config.lookups?.(ctx.http);
+        expectRequest(ctx.http, 'GET', recordUrl).flush('Not found', { status: 404, statusText: 'Not Found' });
+        flushAll(ctx.http, 'GET', `${API}/product_discounts`, { totalItems: 0, member: [] });
+        page.detect();
+        return { ...ctx, page };
+      };
 
-      expect(ctx.logger.error).toHaveBeenCalled();
-      expect(page.title()).toBe(config.titles.edit);
-      expect(page.input('Name').value).toBe('');
-      ctx.http.verify();
-    }));
+      it('shows an error state instead of a blank form and tells the user', fakeAsync(() => {
+        const s = openFailed();
+
+        expect(s.logger.error).toHaveBeenCalled();
+        expect(s.toast.error).toHaveBeenCalledTimes(1);
+        expect(s.page.title()).toBe(config.titles.edit);
+        expect(s.page.loadError()).toContain('could not be loaded');
+        expect(s.page.hasField('Name')).toBeFalse();
+        s.http.verify();
+      }));
+
+      it('keeps the save buttons disabled so the record cannot be overwritten with blanks', fakeAsync(() => {
+        const s = openFailed();
+
+        expect(s.page.saveButton!.disabled).toBeTrue();
+        if (config.afterSaveAndContinue) {
+          expect(s.page.saveAndContinueButton!.disabled).toBeTrue();
+        }
+        s.page.mobileButtons().forEach(button => expect(button.disabled).toBeTrue());
+
+        (s.page.component as { onSave(): void }).onSave();
+        s.page.detect();
+
+        s.http.expectNone(req => req.method !== 'GET');
+        s.http.verify();
+      }));
+
+      it('loads the record again from the Retry button and then allows saving', fakeAsync(() => {
+        const s = openFailed();
+
+        s.page.retryLoad();
+        expectRequest(s.http, 'GET', recordUrl).flush(config.record);
+        config.afterLoad?.(s.http);
+        s.page.detect();
+
+        expect(s.page.loadError()).toBeNull();
+        Object.entries(config.loadedInputs).forEach(([label, value]) => {
+          expect(s.page.input(label).value).withContext(label).toBe(value);
+        });
+        expect(s.page.saveButton!.disabled).toBeFalse();
+        flushAll(s.http, 'GET', `${API}/product_discounts`, { totalItems: 0, member: [] });
+        s.http.verify();
+      }));
+    });
 
     it('returns to the list from the back button without saving', fakeAsync(() => {
       const s = open('edit');
@@ -824,7 +866,6 @@ describeScreen('Tax types: rate between 0 and 100', taxTypes, open => {
   }));
 
   it('shows the clamped rate when more digits are typed after reaching 100', fakeAsync(() => {
-    pending('A value clamped to the value already stored is not written back, so the field shows 1000 while 100 is saved');
     const s = open('create');
     s.page.type('Name', 'Typed past the limit');
     s.page.type('Percent', '100');
@@ -1024,7 +1065,6 @@ describeScreen('Delivery prices: zone and delivery type', deliveryPrices, open =
   });
 
   it('shows 0 when a negative size is typed over a stored 0', fakeAsync(() => {
-    pending('A value clamped to the value already stored is not written back, so the field shows -3 while 0 is saved');
     const s = open('edit');
 
     s.page.type('Size from', '-3');
@@ -1886,7 +1926,6 @@ DOCUMENT_SCREENS.forEach(({ config, tab }) => {
     }));
 
     it('links the documents that did upload when another file of the batch fails', fakeAsync(() => {
-      pending('A failed upload in a batch leaves the uploaded documents unlinked until the record is saved');
       const s = open('edit');
       s.page.openTab(tab);
 
@@ -1898,6 +1937,28 @@ DOCUMENT_SCREENS.forEach(({ config, tab }) => {
       const link = expectRequest(s.http, 'PATCH', recordUrl);
       expect(link.request.body).toEqual({ documents: [iri('media_items', 11), iri('media_items', 12)] });
       link.flush({ id: 7 });
+      s.page.detect();
+
+      expect(s.toast.error).toHaveBeenCalledOnceWith('Failed to upload broken.pdf');
+      expect(documentRows(s.page).map(row => row[1])).toEqual(['plan.pdf', 'manual.pdf']);
+    }));
+
+    it('reports every rejected file and links nothing when the whole batch fails', fakeAsync(() => {
+      const s = open('edit');
+      s.page.openTab(tab);
+
+      s.page.chooseFiles([manual(), new File(['broken'], 'broken.pdf', { type: 'application/pdf' })]);
+      const uploads = s.http.match(req => req.method === 'POST' && req.url === MEDIA_URL);
+      uploads[0].flush({ detail: 'File is empty' }, { status: 400, statusText: 'Bad Request' });
+      uploads[1].flush('Too large', { status: 413, statusText: 'Payload Too Large' });
+      s.page.detect();
+
+      expect(s.toast.error.calls.allArgs()).toEqual([
+        ['Failed to upload manual.pdf: File is empty'],
+        ['Failed to upload broken.pdf']
+      ]);
+      s.http.expectNone(req => req.method === 'PATCH');
+      expect(documentRows(s.page).map(row => row[1])).toEqual(['plan.pdf']);
     }));
 
     it('deletes a document and unlinks it from the record', fakeAsync(() => {

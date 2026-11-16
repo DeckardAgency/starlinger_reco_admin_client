@@ -7,12 +7,13 @@ import { FormFieldComponent } from '@app/ui-kit/molecules/form-field/form-field.
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { DetailHeaderComponent } from '@app/ui-kit/molecules/detail-header/detail-header.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
+import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 import { SelectComponent } from '@app/ui-kit/atoms/select/select.component';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 import { FuelSurchargeService } from '@core/services/http/fuel-surcharge.service';
 import { DeliveryTypeService } from '@core/services/http/delivery-type.service';
 import { LoggerService } from '@core/services/logger.service';
-import { clampNonNegative } from '@shared/utils/number.utils';
+import { clampNonNegative, coerceInputValue } from '@shared/utils/number.utils';
 
 interface FuelSurchargeDetail {
   id: number;
@@ -43,6 +44,7 @@ interface SelectOption {
     BreadcrumbsComponent,
     DetailHeaderComponent,
     MobileFooterComponent,
+    LoadErrorComponent,
     SelectComponent
   ],
   templateUrl: './fuel-surcharges-edit.component.html',
@@ -63,6 +65,8 @@ export class FuelSurchargesEditComponent implements OnInit {
   fuelSurcharge = signal<FuelSurchargeDetail>({ ...EMPTY_FUEL_SURCHARGE });
   isEditMode = signal(false);
   isLoading = signal(false);
+  /** Set when the record could not be loaded; the form is then replaced by an error state. */
+  loadFailed = signal(false);
   isSaving = signal(false);
 
   deliveryTypeOptions = signal<SelectOption[]>([]);
@@ -111,8 +115,17 @@ export class FuelSurchargesEditComponent implements OnInit {
     });
   }
 
+  /** Loads the record again after a failed load. */
+  retryLoad(): void {
+    const id = this.fuelSurchargeId;
+    if (id) {
+      this.loadFuelSurcharge(id);
+    }
+  }
+
   private loadFuelSurcharge(id: string): void {
     this.isLoading.set(true);
+    this.loadFailed.set(false);
 
     this.fuelSurchargeService.getFuelSurchargeById(id).subscribe({
       next: (fuelSurcharge) => {
@@ -144,6 +157,8 @@ export class FuelSurchargesEditComponent implements OnInit {
       error: (error) => {
         this.logger.error('Error loading fuel surcharge:', error);
         this.isLoading.set(false);
+        this.loadFailed.set(true);
+        this.toastService.error('Failed to load fuel surcharge');
         this.cdr.markForCheck();
       }
     });
@@ -175,7 +190,7 @@ export class FuelSurchargesEditComponent implements OnInit {
 
   onFuelSurchargeChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.fuelSurcharge.update(fs => ({ ...fs, fuelSurcharge: clampNonNegative(input.value) }));
+    this.fuelSurcharge.update(fs => ({ ...fs, fuelSurcharge: coerceInputValue(input, clampNonNegative) }));
     this.markFieldTouched('fuelSurcharge');
   }
 
@@ -210,7 +225,7 @@ export class FuelSurchargesEditComponent implements OnInit {
       return;
     }
 
-    if (this.isSaving()) return;
+    if (this.isSaving() || this.loadFailed()) return;
 
     const formData = this.fuelSurcharge();
 

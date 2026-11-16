@@ -21,6 +21,8 @@ import { Client, ClientAddress } from '@core/models/client.model';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 import { AlertService } from '@services/alert.service';
 import { LoggerService } from '@core/services/logger.service';
+import { formatMoneySymbolFirst } from '@shared/utils/money.utils';
+import { loadFailureMessage } from '@shared/utils/api-error.utils';
 
 // Interfaces
 interface OrderProduct {
@@ -87,6 +89,8 @@ interface ShopOrderDetail {
   subtotalBeforeDiscount: number;
   totalDiscount: number;
   orderTotal: number;
+  /** ISO 4217 code of every amount of the order. */
+  currency: string;
   logMessages: LogMessage[];
   // Agent (on-behalf-of) presentation
   isAgentOrder: boolean;
@@ -127,6 +131,7 @@ const EMPTY_ORDER: ShopOrderDetail = {
   subtotalBeforeDiscount: 0,
   totalDiscount: 0,
   orderTotal: 0,
+  currency: 'EUR',
   logMessages: [],
   isAgentOrder: false,
   agentName: '',
@@ -170,6 +175,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
   isLoading = signal(true);
   isSaving = signal(false);
   loadError = signal<string | null>(null);
+  private routeOrderId: string | null = null;
 
   // Template references for custom cell rendering
   @ViewChild('unitPriceTemplate') unitPriceTemplate!: TemplateRef<any>;
@@ -280,6 +286,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       .subscribe(params => {
         const orderId = params.get('id');
         if (orderId) {
+          this.routeOrderId = orderId;
           this.loadOrder(orderId);
         }
       });
@@ -464,7 +471,10 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
 
           this.cdr.markForCheck();
         },
-        error: (err) => this.logger.error('[ShopOrdersEdit] Error loading addresses:', err)
+        error: (err) => {
+          this.logger.error('[ShopOrdersEdit] Error loading addresses:', err);
+          this.toastService.error('The addresses of this customer could not be loaded');
+        }
       });
   }
 
@@ -529,6 +539,13 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     this.destroy$.complete();
   }
 
+  /** Loads the order again after a failed load. */
+  retryLoad(): void {
+    if (this.routeOrderId) {
+      this.loadOrder(this.routeOrderId);
+    }
+  }
+
   private loadOrder(id: string): void {
     this.isLoading.set(true);
     this.loadError.set(null);
@@ -571,7 +588,8 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
         this.cdr.markForCheck();
       },
       error: (err) => {
-        this.loadError.set(err?.message || 'Order not found');
+        this.logger.error('[ShopOrdersEdit] Error loading order:', err);
+        this.loadError.set(loadFailureMessage(err, 'order'));
         this.isLoading.set(false);
         this.cdr.markForCheck();
       }
@@ -671,6 +689,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       subtotalBeforeDiscount: (o.subtotalBeforeDiscount && o.subtotalBeforeDiscount > 0) ? o.subtotalBeforeDiscount : (o.totalAmount ?? 0),
       totalDiscount: o.totalDiscount ?? 0,
       orderTotal: o.totalAmount ?? 0,
+      currency: o.currency || 'EUR',
       logMessages,
       isAgentOrder,
       agentName: userName,
@@ -1099,6 +1118,6 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
   }
 
   formatCurrency(value: number): string {
-    return `€ ${value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return formatMoneySymbolFirst(value, this.order().currency);
   }
 }

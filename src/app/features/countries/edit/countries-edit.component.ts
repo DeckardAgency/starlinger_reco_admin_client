@@ -7,6 +7,7 @@ import { FormFieldComponent } from '@app/ui-kit/molecules/form-field/form-field.
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { DetailHeaderComponent } from '@app/ui-kit/molecules/detail-header/detail-header.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
+import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 import { SelectComponent } from '@app/ui-kit/atoms/select/select.component';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 import { DHL_ZONES } from '@core/models/country.model';
@@ -44,6 +45,7 @@ interface SelectOption {
     BreadcrumbsComponent,
     DetailHeaderComponent,
     MobileFooterComponent,
+    LoadErrorComponent,
     SelectComponent
   ],
   templateUrl: './countries-edit.component.html',
@@ -60,6 +62,8 @@ export class CountriesEditComponent implements OnInit, OnDestroy {
   country = signal<CountryDetail>({ ...EMPTY_COUNTRY });
   isEditMode = signal(false);
   isLoading = signal(false);
+  /** Set when the record could not be loaded; the form is then replaced by an error state. */
+  loadFailed = signal(false);
   isSaving = signal(false);
 
   // Validation state
@@ -114,8 +118,16 @@ export class CountriesEditComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
+  /** Loads the record again after a failed load. */
+  retryLoad(): void {
+    if (this.countryId) {
+      this.loadCountry(this.countryId);
+    }
+  }
+
   private loadCountry(id: string): void {
     this.isLoading.set(true);
+    this.loadFailed.set(false);
 
     this.countryService.getCountryById(id).subscribe({
       next: (country) => {
@@ -136,6 +148,8 @@ export class CountriesEditComponent implements OnInit, OnDestroy {
       error: (error) => {
         this.logger.error('Error loading country:', error);
         this.isLoading.set(false);
+        this.loadFailed.set(true);
+        this.toastService.error('Failed to load country');
         this.cdr.markForCheck();
       }
     });
@@ -220,7 +234,7 @@ export class CountriesEditComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.isSaving()) return;
+    if (this.isSaving() || this.loadFailed()) return;
 
     const c = this.country();
     const payload: Record<string, unknown> = {

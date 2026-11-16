@@ -43,7 +43,8 @@ export interface UpdateAddressDto {
     street?: string;
     city?: string;
 
-    postalCode?: string;
+    /** null clears the stored postal code. */
+    postalCode?: string | null;
     country?: string; // IRI reference to country
     isBilling?: boolean;
     isDelivery?: boolean;

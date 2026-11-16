@@ -20,6 +20,8 @@ import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobil
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
+import { updateRowOptimistically } from '@shared/utils/optimistic-update.utils';
 
 @Component({
   selector: 'app-delivery-types-list',
@@ -41,6 +43,7 @@ import { LoggerService } from '@core/services/logger.service';
 })
 export class DeliveryTypesListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private deliveryTypeService = inject(DeliveryTypeService);
@@ -318,14 +321,12 @@ export class DeliveryTypesListComponent implements OnInit, AfterViewInit {
   }
 
   toggleActive(deliveryType: DeliveryType, value: boolean): void {
-    this.deliveryTypeService.updateDeliveryType(String(deliveryType.id), { isActive: value }).subscribe({
-      next: () => {
-        this.deliveryTypes.update(list => list.map(d =>
-          d.id === deliveryType.id ? { ...d, isActive: value } : d
-        ));
-        this.cdr.markForCheck();
-      },
-      error: (error) => this.logger.error('Error toggling active:', error)
-    });
+    updateRowOptimistically(
+      this.deliveryTypes,
+      deliveryType.id,
+      { isActive: value },
+      this.deliveryTypeService.updateDeliveryType(String(deliveryType.id), { isActive: value }),
+      error => this.apiFeedback.failed('Failed to update delivery type', error)
+    );
   }
 }

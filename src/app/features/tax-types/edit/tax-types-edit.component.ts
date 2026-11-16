@@ -7,8 +7,10 @@ import { FormFieldComponent } from '@app/ui-kit/molecules/form-field/form-field.
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { DetailHeaderComponent } from '@app/ui-kit/molecules/detail-header/detail-header.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
+import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 import { TaxTypeService } from '@core/services/http/tax-type.service';
 import { LoggerService } from '@core/services/logger.service';
+import { coerceInputValue } from '@shared/utils/number.utils';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 
 interface TaxTypeDetail {
@@ -34,7 +36,8 @@ const EMPTY_TAX_TYPE: TaxTypeDetail = {
     FormFieldComponent,
     BreadcrumbsComponent,
     DetailHeaderComponent,
-    MobileFooterComponent
+    MobileFooterComponent,
+    LoadErrorComponent
   ],
   templateUrl: './tax-types-edit.component.html',
   styleUrls: ['./tax-types-edit.component.scss'],
@@ -53,6 +56,8 @@ export class TaxTypesEditComponent implements OnInit, OnDestroy {
 
   // Loading state
   isLoading = signal(false);
+  /** Set when the record could not be loaded; the form is then replaced by an error state. */
+  loadFailed = signal(false);
   isSaving = signal(false);
 
   // Validation state
@@ -94,8 +99,17 @@ export class TaxTypesEditComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
+  /** Loads the record again after a failed load. */
+  retryLoad(): void {
+    const id = this.taxTypeId;
+    if (id) {
+      this.loadTaxType(id);
+    }
+  }
+
   private loadTaxType(id: string): void {
     this.isLoading.set(true);
+    this.loadFailed.set(false);
 
     this.taxTypeService.getTaxTypeById(id).subscribe({
       next: (taxType) => {
@@ -112,6 +126,8 @@ export class TaxTypesEditComponent implements OnInit, OnDestroy {
       error: (error) => {
         this.logger.error('Error loading tax type:', error);
         this.isLoading.set(false);
+        this.loadFailed.set(true);
+        this.toastService.error('Failed to load tax type');
         this.cdr.markForCheck();
       }
     });
@@ -149,7 +165,7 @@ export class TaxTypesEditComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.isSaving()) return;
+    if (this.isSaving() || this.loadFailed()) return;
 
     const detail = this.taxType();
 
@@ -189,7 +205,8 @@ export class TaxTypesEditComponent implements OnInit, OnDestroy {
 
   onPercentChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.taxType.update(t => ({ ...t, percent: this.clampPercent(input.value) }));
+    const percent = coerceInputValue(input, value => this.clampPercent(value));
+    this.taxType.update(t => ({ ...t, percent }));
     this.markFieldTouched('percent');
   }
 

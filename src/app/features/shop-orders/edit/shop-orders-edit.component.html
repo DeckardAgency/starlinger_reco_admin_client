@@ -6,6 +6,7 @@
   } @else if (loadError()) {
     <div class="page-content">
       <p class="error-message">{{ loadError() }}</p>
+      <button type="button" class="btn btn--outline" (click)="retryLoad()">Retry</button>
       <button type="button" class="btn btn--outline" (click)="goBack()">Back to shop orders</button>
     </div>
   } @else {

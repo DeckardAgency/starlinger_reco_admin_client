@@ -15,117 +15,124 @@
     [showDiscard]="false"
     (back)="onBack()"
     [isSaving]="isSaving()"
+    [saveDisabled]="loadFailed()"
     (save)="onSave()"
     (saveAndContinue)="onSaveAndContinue()"
   ></ui-detail-header>
 
-  <div class="detail-content">
-    <div class="form-card">
-      <div class="form-card__toggles">
-        <ui-toggle label="Active" labelPosition="left" [checked]="discount().active" (toggleChange)="onActiveChange($event)"></ui-toggle>
-      </div>
-
-      <div class="form-card__fields">
-        <ui-form-field label="Name" layout="horizontal" [required]="true" [error]="getError('name')">
-          <input type="text" [ngModel]="discount().name" (ngModelChange)="onNameChange($event)" placeholder="Enter name">
-        </ui-form-field>
-
-        <!-- Signed percentage: Discount = negative (price goes down), Markup = positive (price goes up) -->
-        <ui-form-field
-          label="Adjustment"
-          layout="horizontal"
-          [required]="true"
-          [error]="getError('adjustmentPercent')"
-          hint="Discount lowers the client's price; a markup raises it and is shown to the client as their regular price.">
-          <div class="adjustment">
-            <div class="adjustment__kind" role="radiogroup" aria-label="Adjustment type">
-              <label class="adjustment__option" [class.adjustment__option--active]="adjustmentKind() === 'discount'">
-                <input
-                  type="radio"
-                  name="adjustmentKind"
-                  value="discount"
-                  [checked]="adjustmentKind() === 'discount'"
-                  (change)="onAdjustmentKindChange('discount')">
-                Discount
-              </label>
-              <label class="adjustment__option" [class.adjustment__option--active]="adjustmentKind() === 'markup'">
-                <input
-                  type="radio"
-                  name="adjustmentKind"
-                  value="markup"
-                  [checked]="adjustmentKind() === 'markup'"
-                  (change)="onAdjustmentKindChange('markup')">
-                Markup
-              </label>
-            </div>
-            <div class="adjustment__percent">
-              <input
-                type="number"
-                inputmode="decimal"
-                step="0.01"
-                min="0.01"
-                [max]="percentMax()"
-                aria-label="Percent"
-                placeholder="Percent"
-                [value]="percentText()"
-                (input)="onPercentInput($event)"
-                (blur)="markFieldTouched('adjustmentPercent')">
-              <span class="adjustment__unit">%</span>
-            </div>
-          </div>
-        </ui-form-field>
-
-        <ui-form-field label="Clients" layout="horizontal" [required]="true" [error]="getError('clients')">
-          <ui-select
-            variant="pill"
-            [multiple]="true"
-            [searchable]="true"
-            [options]="clientOptions()"
-            [ngModel]="discount().clients"
-            (ngModelChange)="onClientsChange($event)"
-            (searchChange)="onClientSearch($event)"
-            placeholder="Select clients">
-          </ui-select>
-        </ui-form-field>
-
-        <ui-form-field label="Product types" layout="horizontal">
-          <ui-select
-            variant="pill"
-            [multiple]="true"
-            [options]="productTypeOptions"
-            [ngModel]="discount().productTypes"
-            (ngModelChange)="onProductTypesChange($event)"
-            placeholder="All product types">
-          </ui-select>
-        </ui-form-field>
-      </div>
+  @if (loadFailed()) {
+    <div class="detail-content">
+      <ui-load-error message="The discount could not be loaded." (retry)="retryLoad()"></ui-load-error>
     </div>
-
-    @if (isEditMode()) {
-      <div class="products-section">
-        <div class="section-title-header">
-          <div class="section-title-header__left">
-            <h2 class="section-title-header__title">Products that match criteria</h2>
-            <span class="section-title-header__count">{{ totalItems() }}</span>
-          </div>
-          <div class="section-title-header__right">
-            <button type="button" class="add-product-btn" (click)="openProductModal()">
-              <ui-icon name="plus" size="sm"></ui-icon>
-              <span>Add product</span>
-            </button>
-          </div>
+  } @else {
+    <div class="detail-content">
+      <div class="form-card">
+        <div class="form-card__toggles">
+          <ui-toggle label="Active" labelPosition="left" [checked]="discount().active" (toggleChange)="onActiveChange($event)"></ui-toggle>
         </div>
 
-        <div class="table-container">
-          <ui-data-table [columns]="productColumns" [data]="products()" [sortColumn]="sortColumn" [sortDirection]="sortDirection" (sort)="onSortChange($event)"></ui-data-table>
-        </div>
+        <div class="form-card__fields">
+          <ui-form-field label="Name" layout="horizontal" [required]="true" [error]="getError('name')">
+            <input type="text" [ngModel]="discount().name" (ngModelChange)="onNameChange($event)" placeholder="Enter name">
+          </ui-form-field>
 
-        <ui-table-footer [currentPage]="currentPage()" [totalItems]="totalItems()" [itemsPerPage]="itemsPerPage()" (pageChange)="onPageChange($event)"></ui-table-footer>
+          <!-- Signed percentage: Discount = negative (price goes down), Markup = positive (price goes up) -->
+          <ui-form-field
+            label="Adjustment"
+            layout="horizontal"
+            [required]="true"
+            [error]="getError('adjustmentPercent')"
+            hint="Discount lowers the client's price; a markup raises it and is shown to the client as their regular price.">
+            <div class="adjustment">
+              <div class="adjustment__kind" role="radiogroup" aria-label="Adjustment type">
+                <label class="adjustment__option" [class.adjustment__option--active]="adjustmentKind() === 'discount'">
+                  <input
+                    type="radio"
+                    name="adjustmentKind"
+                    value="discount"
+                    [checked]="adjustmentKind() === 'discount'"
+                    (change)="onAdjustmentKindChange('discount')">
+                  Discount
+                </label>
+                <label class="adjustment__option" [class.adjustment__option--active]="adjustmentKind() === 'markup'">
+                  <input
+                    type="radio"
+                    name="adjustmentKind"
+                    value="markup"
+                    [checked]="adjustmentKind() === 'markup'"
+                    (change)="onAdjustmentKindChange('markup')">
+                  Markup
+                </label>
+              </div>
+              <div class="adjustment__percent">
+                <input
+                  type="number"
+                  inputmode="decimal"
+                  step="0.01"
+                  min="0.01"
+                  [max]="percentMax()"
+                  aria-label="Percent"
+                  placeholder="Percent"
+                  [value]="percentText()"
+                  (input)="onPercentInput($event)"
+                  (blur)="markFieldTouched('adjustmentPercent')">
+                <span class="adjustment__unit">%</span>
+              </div>
+            </div>
+          </ui-form-field>
+
+          <ui-form-field label="Clients" layout="horizontal" [required]="true" [error]="getError('clients')">
+            <ui-select
+              variant="pill"
+              [multiple]="true"
+              [searchable]="true"
+              [options]="clientOptions()"
+              [ngModel]="discount().clients"
+              (ngModelChange)="onClientsChange($event)"
+              (searchChange)="onClientSearch($event)"
+              placeholder="Select clients">
+            </ui-select>
+          </ui-form-field>
+
+          <ui-form-field label="Product types" layout="horizontal">
+            <ui-select
+              variant="pill"
+              [multiple]="true"
+              [options]="productTypeOptions"
+              [ngModel]="discount().productTypes"
+              (ngModelChange)="onProductTypesChange($event)"
+              placeholder="All product types">
+            </ui-select>
+          </ui-form-field>
+        </div>
       </div>
-    }
-  </div>
 
-  <ui-mobile-footer [isSaving]="isSaving()" (primaryClick)="onSave()" (secondaryClick)="onSaveAndContinue()"></ui-mobile-footer>
+      @if (isEditMode()) {
+        <div class="products-section">
+          <div class="section-title-header">
+            <div class="section-title-header__left">
+              <h2 class="section-title-header__title">Products that match criteria</h2>
+              <span class="section-title-header__count">{{ totalItems() }}</span>
+            </div>
+            <div class="section-title-header__right">
+              <button type="button" class="add-product-btn" (click)="openProductModal()">
+                <ui-icon name="plus" size="sm"></ui-icon>
+                <span>Add product</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <ui-data-table [columns]="productColumns" [data]="products()" [sortColumn]="sortColumn" [sortDirection]="sortDirection" (sort)="onSortChange($event)"></ui-data-table>
+          </div>
+
+          <ui-table-footer [currentPage]="currentPage()" [totalItems]="totalItems()" [itemsPerPage]="itemsPerPage()" (pageChange)="onPageChange($event)"></ui-table-footer>
+        </div>
+      }
+    </div>
+  }
+
+  <ui-mobile-footer [isSaving]="isSaving()" [disabled]="loadFailed()" (primaryClick)="onSave()" (secondaryClick)="onSaveAndContinue()"></ui-mobile-footer>
 </div>
 
 <ui-modal

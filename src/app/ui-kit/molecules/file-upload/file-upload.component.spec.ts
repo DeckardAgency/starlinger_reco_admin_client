@@ -317,6 +317,58 @@ describe('FileUploadComponent', () => {
     });
   });
 
+  describe('accepted types', () => {
+    it('rejects a dropped file whose type is not accepted', () => {
+      create({ accept: 'image/png,image/jpeg', multiple: true });
+
+      drop(file('photo.png', 4, 'image/png'), file('script.exe', 4, 'application/x-msdownload'));
+
+      expect(selected.map(names)).toEqual([['photo.png']]);
+      expect(rejected.map(rejections)).toEqual([[['script.exe', 'type']]]);
+      expect(listedNames()).toEqual(['photo.png']);
+    });
+
+    it('emits no selection when every dropped file has the wrong type', () => {
+      create({ accept: 'image/png' });
+
+      drop(file('manual.pdf'));
+
+      expect(selected).toEqual([]);
+      expect(rejected.map(rejections)).toEqual([[['manual.pdf', 'type']]]);
+    });
+
+    it('understands wildcard types and file extensions', () => {
+      create({ accept: 'image/*, .CSV', multiple: true });
+
+      drop(
+        file('photo.webp', 4, 'image/webp'),
+        file('prices.csv', 4, ''),
+        file('notes.txt', 4, 'text/plain')
+      );
+
+      expect(selected.map(names)).toEqual([['photo.webp', 'prices.csv']]);
+      expect(rejected.map(rejections)).toEqual([[['notes.txt', 'type']]]);
+    });
+
+    it('does not let a file of the wrong type use up the file count limit', () => {
+      create({ accept: 'image/png', multiple: true, maxFiles: 1 });
+
+      drop(file('manual.pdf'), file('photo.png', 4, 'image/png'));
+
+      expect(selected.map(names)).toEqual([['photo.png']]);
+      expect(rejected.map(rejections)).toEqual([[['manual.pdf', 'type']]]);
+    });
+
+    it('accepts every type by default', () => {
+      create({ multiple: true });
+
+      drop(file('anything.bin', 4, 'application/octet-stream'), file('untyped', 4, ''));
+
+      expect(selected.map(names)).toEqual([['anything.bin', 'untyped']]);
+      expect(rejected).toEqual([]);
+    });
+  });
+
   describe('disabled', () => {
     it('disables the native input and marks the dropzone', () => {
       create({ disabled: true });

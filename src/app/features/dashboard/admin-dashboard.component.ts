@@ -5,6 +5,7 @@ import { Subject, fromEvent, takeUntil } from 'rxjs';
 import { PerformanceOverviewComponent } from '@shared/components/performance-overview/performance-overview.component';
 import { IconComponent } from '@app/ui-kit';
 import { DashboardService, DashboardOrder, StatusDistribution } from '@core/services/http/dashboard.service';
+import { formatMoney } from '@shared/utils/money.utils';
 
 /** Precomputed display row so the template avoids per-row method calls. */
 interface DashboardOrderRow {
@@ -146,7 +147,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
             order,
             title: order.orderNumber || String(order.id),
             initials: this.getInitials(order),
-            amountLabel: this.formatCurrency(order.totalAmount || 0),
+            amountLabel: formatMoney(order.totalAmount, order.currency),
             statusLabel: this.dashboardService.getStatusLabel(order.status),
             statusClass: this.dashboardService.getStatusClass(order.status),
             dateLabel: this.formatDate(order.createdAt)
@@ -171,13 +172,6 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
             hour: '2-digit',
             minute: '2-digit'
         });
-    }
-
-    formatCurrency(amount: number): string {
-        return new Intl.NumberFormat('de-DE', {
-            style: 'currency',
-            currency: 'EUR'
-        }).format(amount);
     }
 
     getInitials(order: DashboardOrder): string {

@@ -20,6 +20,8 @@ import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobil
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
+import { updateRowOptimistically } from '@shared/utils/optimistic-update.utils';
 
 @Component({
   selector: 'app-payment-types-list',
@@ -41,6 +43,7 @@ import { LoggerService } from '@core/services/logger.service';
 })
 export class PaymentTypesListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private paymentTypeService = inject(PaymentTypeService);
@@ -317,14 +320,12 @@ export class PaymentTypesListComponent implements OnInit, AfterViewInit {
   }
 
   toggleActive(paymentType: PaymentType, value: boolean): void {
-    this.paymentTypeService.updatePaymentType(String(paymentType.id), { isActive: value }).subscribe({
-      next: () => {
-        this.paymentTypes.update(list => list.map(p =>
-          p.id === paymentType.id ? { ...p, isActive: value } : p
-        ));
-        this.cdr.markForCheck();
-      },
-      error: (error) => this.logger.error('Error toggling active:', error)
-    });
+    updateRowOptimistically(
+      this.paymentTypes,
+      paymentType.id,
+      { isActive: value },
+      this.paymentTypeService.updatePaymentType(String(paymentType.id), { isActive: value }),
+      error => this.apiFeedback.failed('Failed to update payment type', error)
+    );
   }
 }

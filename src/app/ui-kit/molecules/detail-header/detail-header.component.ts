@@ -56,6 +56,11 @@ export class DetailHeaderComponent {
    */
   @Input({ transform: booleanAttribute }) isSaving = false;
 
+  /**
+   * Disables both save buttons, for example while there is no loaded record to save
+   */
+  @Input({ transform: booleanAttribute }) saveDisabled = false;
+
   // Events
   @Output() back = new EventEmitter<void>();
   @Output() save = new EventEmitter<void>();

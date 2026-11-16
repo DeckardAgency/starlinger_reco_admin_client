@@ -221,13 +221,29 @@ describe('ProductCategoriesEditComponent', () => {
     });
 
     it('does not send a category without a name', () => {
-      pending('The required name is not validated, so an empty category is sent to the API');
       create(null);
 
       click(saveButton());
 
       httpMock.expectNone({ method: 'POST', url: CATEGORIES });
-      expect(toast.error).toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledOnceWith('Please fix validation errors before saving');
+      expect(text(one('.ui-form-field__error'))).toBe('Name is required');
+    });
+
+    it('does not send a category whose name is only spaces and sends a trimmed name', () => {
+      create(null);
+
+      type('Name', '   ');
+      click(saveButton());
+      httpMock.expectNone({ method: 'POST', url: CATEGORIES });
+
+      type('Name', ' Belts ');
+      expect(all('.ui-form-field__error').length).toBe(0);
+      click(saveButton());
+
+      const request = expectCreate();
+      expect(request.request.body.name).toBe('Belts');
+      request.flush(apiCategory({ id: 9, name: 'Belts' }));
     });
 
     it('reports a rejected create and keeps the entered values', () => {
@@ -373,13 +389,29 @@ describe('ProductCategoriesEditComponent', () => {
     });
 
     it('tells the user when the category cannot be loaded', () => {
-      pending('A failed category load shows no message and leaves a blank form whose save overwrites the category');
       create('5');
 
       expectLoad().flush(null, { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
 
-      expect(toast.error).toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledOnceWith('Failed to load product category');
+      expect(text(one('ui-load-error .load-error__message'))).toBe('The product category could not be loaded.');
+      expect(all('.form-card').length).toBe(0);
+      expect(saveButton().disabled).toBeTrue();
+      expect(saveAndContinueButton().disabled).toBeTrue();
+    });
+
+    it('loads the category again from the Retry button', () => {
+      create('5');
+      expectLoad().flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      click(one('ui-load-error .load-error__retry'));
+      expectLoad().flush(apiCategory());
+      fixture.detectChanges();
+
+      expect(all('ui-load-error').length).toBe(0);
+      expect(saveButton().disabled).toBeFalse();
     });
 
     it('returns to the category list from the back button without saving', () => {

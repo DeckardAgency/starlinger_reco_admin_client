@@ -7,11 +7,12 @@ import { PackagingPrice } from '@core/models/packaging-price.model';
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { DetailHeaderComponent } from '@app/ui-kit/molecules/detail-header/detail-header.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
+import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 import { FormFieldComponent } from '@app/ui-kit/molecules/form-field/form-field.component';
 import { PackagingPriceService } from '@core/services/http/packaging-price.service';
 import { LoggerService } from '@core/services/logger.service';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
-import { clampNonNegative } from '@shared/utils/number.utils';
+import { clampNonNegative, coerceInputValue } from '@shared/utils/number.utils';
 
 const EMPTY_PACKAGING_PRICE: PackagingPrice = {
   id: 0,
@@ -28,6 +29,7 @@ const EMPTY_PACKAGING_PRICE: PackagingPrice = {
     BreadcrumbsComponent,
     DetailHeaderComponent,
     MobileFooterComponent,
+    LoadErrorComponent,
     FormFieldComponent
   ],
   templateUrl: './packaging-prices-edit.component.html',
@@ -46,6 +48,8 @@ export class PackagingPricesEditComponent {
   packagingPriceId = signal<string | null>(null);
   packagingPrice = signal<PackagingPrice>(EMPTY_PACKAGING_PRICE);
   isLoading = signal(false);
+  /** Set when the record could not be loaded; the form is then replaced by an error state. */
+  loadFailed = signal(false);
   isSaving = signal(false);
 
   // Validation state
@@ -79,8 +83,17 @@ export class PackagingPricesEditComponent {
     });
   }
 
+  /** Loads the record again after a failed load. */
+  retryLoad(): void {
+    const id = this.packagingPriceId();
+    if (id) {
+      this.loadPackagingPrice(id);
+    }
+  }
+
   private loadPackagingPrice(id: string): void {
     this.isLoading.set(true);
+    this.loadFailed.set(false);
 
     this.packagingPriceService.getPackagingPriceById(id).subscribe({
       next: (packagingPrice) => {
@@ -97,6 +110,8 @@ export class PackagingPricesEditComponent {
       error: (error) => {
         this.logger.error('Error loading packaging price:', error);
         this.isLoading.set(false);
+        this.loadFailed.set(true);
+        this.toastService.error('Failed to load packaging price');
         this.cdr.markForCheck();
       }
     });
@@ -109,19 +124,19 @@ export class PackagingPricesEditComponent {
 
   onSizeFromChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const value = input.value.trim();
-    this.packagingPrice.update(pp => ({ ...pp, sizeFrom: value === '' ? null : clampNonNegative(value) }));
+    const value = coerceInputValue(input, text => clampNonNegative(text.trim()));
+    this.packagingPrice.update(pp => ({ ...pp, sizeFrom: value === '' ? null : value }));
   }
 
   onSizeToChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const value = input.value.trim();
-    this.packagingPrice.update(pp => ({ ...pp, sizeTo: value === '' ? null : clampNonNegative(value) }));
+    const value = coerceInputValue(input, text => clampNonNegative(text.trim()));
+    this.packagingPrice.update(pp => ({ ...pp, sizeTo: value === '' ? null : value }));
   }
 
   onPriceBaseChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.packagingPrice.update(pp => ({ ...pp, priceBase: clampNonNegative(input.value) }));
+    this.packagingPrice.update(pp => ({ ...pp, priceBase: coerceInputValue(input, clampNonNegative) }));
     this.markFieldTouched('priceBase');
   }
 
@@ -145,7 +160,7 @@ export class PackagingPricesEditComponent {
       return;
     }
 
-    if (this.isSaving()) return;
+    if (this.isSaving() || this.loadFailed()) return;
 
     const data = this.packagingPrice();
     const payload: Record<string, unknown> = {

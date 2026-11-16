@@ -19,7 +19,7 @@
       <button 
         class="btn btn--outline" 
         (click)="onSaveAndContinue()" 
-        [disabled]="isSaving"
+        [disabled]="isSaving || saveDisabled"
         type="button"
       >
         <span>{{ saveAndContinueLabel }}</span>
@@ -31,7 +31,7 @@
     <button 
       class="btn btn--primary" 
       (click)="onSave()" 
-      [disabled]="isSaving"
+      [disabled]="isSaving || saveDisabled"
       [class.btn--loading]="isSaving"
       type="button"
     >

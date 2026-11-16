@@ -560,14 +560,32 @@ CRUD_LISTS.forEach(config => {
         });
 
         it('shows the previous state again when the update fails', () => {
-          pending('A failed update leaves the toggle in the new position although nothing was saved');
           list.start();
 
           list.clickRowSwitch(0);
+          expect(list.rowSwitch(0)?.getAttribute('aria-checked')).toBe('false');
           list.expectPatch(FIRST_ROW_ID).flush({ detail: 'Server error' }, SERVER_ERROR);
           list.fixture.detectChanges();
 
           expect(list.rowSwitch(0)?.getAttribute('aria-checked')).toBe('true');
+          expect(ctx.toastError).toHaveBeenCalledTimes(1);
+          expect(ctx.toastError.calls.mostRecent().args[0]).toMatch(/^Failed to update .+: Server error$/);
+          list.expectNoLoad();
+        });
+
+        it('can be switched again after a failed update', () => {
+          list.start();
+          list.clickRowSwitch(0);
+          list.expectPatch(FIRST_ROW_ID).flush({ detail: 'Server error' }, SERVER_ERROR);
+          list.fixture.detectChanges();
+
+          list.clickRowSwitch(0);
+          const retry = list.expectPatch(FIRST_ROW_ID);
+
+          expect(retry.request.body).toEqual({ isActive: false });
+          retry.flush({ ...firstRow, isActive: false });
+          list.fixture.detectChanges();
+          expect(list.rowSwitch(0)?.getAttribute('aria-checked')).toBe('false');
         });
       });
     }

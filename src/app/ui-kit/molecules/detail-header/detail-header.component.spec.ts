@@ -148,6 +148,19 @@ describe('DetailHeaderComponent', () => {
       expect(saveAndContinue).not.toHaveBeenCalled();
     });
 
+    it('blocks both save buttons while saving is disabled by the parent', () => {
+      create({ saveDisabled: true });
+
+      expect(actionButton('Save')!.disabled).toBeTrue();
+      expect(actionButton('Save')!.classList).not.toContain('btn--loading');
+      expect(actionButton('Save and continue')!.disabled).toBeTrue();
+
+      set({ saveDisabled: false });
+
+      expect(actionButton('Save')!.disabled).toBeFalse();
+      expect(actionButton('Save and continue')!.disabled).toBeFalse();
+    });
+
     it('enables the save buttons again after saving', () => {
       create({ isSaving: true });
 

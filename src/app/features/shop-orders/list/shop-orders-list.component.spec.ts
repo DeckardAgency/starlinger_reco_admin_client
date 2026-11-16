@@ -261,7 +261,6 @@ describe('ShopOrdersListComponent', () => {
     });
 
     it('formats the amount of a USD order in US dollars', () => {
-      pending('Defect: the order currency is ignored and every amount is formatted as EUR');
       load([makeOrder(1, { totalAmount: 1234.5, currency: 'USD' })]);
 
       expect(rows()[0][5]).not.toContain('€');
@@ -269,7 +268,6 @@ describe('ShopOrdersListComponent', () => {
     });
 
     it('formats the amount of a GBP order in pounds sterling', () => {
-      pending('Defect: the order currency is ignored and every amount is formatted as EUR');
       load([makeOrder(1, { totalAmount: 1234.5, currency: 'GBP' })]);
 
       expect(rows()[0][5]).not.toContain('€');

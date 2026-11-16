@@ -12,6 +12,7 @@
     [title]="isEditMode() ? 'Edit tax type' : 'New tax type'"
     [isEditMode]="isEditMode()"
     [isSaving]="isSaving()"
+    [saveDisabled]="loadFailed()"
     [showSaveAndContinue]="true"
     [showDiscard]="false"
     (back)="onBack()"
@@ -19,20 +20,26 @@
     (saveAndContinue)="onSaveAndContinue()"
   ></ui-detail-header>
 
-  <div class="detail-content">
-    <div class="form-card">
-      <h2 class="form-card__title">Tax type details</h2>
-      <div class="form-card__content">
-        <ui-form-field label="Name" layout="horizontal" [required]="true" [error]="getError('name')">
-          <input type="text" [value]="taxType().name" (input)="onNameChange($event)" placeholder="Enter name">
-        </ui-form-field>
+  @if (loadFailed()) {
+    <div class="detail-content">
+      <ui-load-error message="The tax type could not be loaded." (retry)="retryLoad()"></ui-load-error>
+    </div>
+  } @else {
+    <div class="detail-content">
+      <div class="form-card">
+        <h2 class="form-card__title">Tax type details</h2>
+        <div class="form-card__content">
+          <ui-form-field label="Name" layout="horizontal" [required]="true" [error]="getError('name')">
+            <input type="text" [value]="taxType().name" (input)="onNameChange($event)" placeholder="Enter name">
+          </ui-form-field>
 
-        <ui-form-field label="Percent" layout="horizontal" [required]="true" [error]="getError('percent')">
-          <input type="text" [value]="taxType().percent" (input)="onPercentChange($event)" placeholder="0">
-        </ui-form-field>
+          <ui-form-field label="Percent" layout="horizontal" [required]="true" [error]="getError('percent')">
+            <input type="text" [value]="taxType().percent" (input)="onPercentChange($event)" placeholder="0">
+          </ui-form-field>
+        </div>
       </div>
     </div>
-  </div>
+  }
 
-  <ui-mobile-footer [isSaving]="isSaving()" (primaryClick)="onSave()" (secondaryClick)="onSaveAndContinue()"></ui-mobile-footer>
+  <ui-mobile-footer [isSaving]="isSaving()" [disabled]="loadFailed()" (primaryClick)="onSave()" (secondaryClick)="onSaveAndContinue()"></ui-mobile-footer>
 </div>

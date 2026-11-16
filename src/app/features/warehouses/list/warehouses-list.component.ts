@@ -20,6 +20,8 @@ import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobil
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
+import { updateRowOptimistically } from '@shared/utils/optimistic-update.utils';
 
 @Component({
   selector: 'app-warehouses-list',
@@ -41,6 +43,7 @@ import { LoggerService } from '@core/services/logger.service';
 })
 export class WarehousesListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private warehouseService = inject(WarehouseService);
@@ -318,14 +321,12 @@ export class WarehousesListComponent implements OnInit, AfterViewInit {
   }
 
   toggleActive(warehouse: Warehouse, value: boolean): void {
-    this.warehouseService.updateWarehouse(String(warehouse.id), { isActive: value }).subscribe({
-      next: () => {
-        this.warehouses.update(list => list.map(w =>
-          w.id === warehouse.id ? { ...w, isActive: value } : w
-        ));
-        this.cdr.markForCheck();
-      },
-      error: (error) => this.logger.error('Error toggling active:', error)
-    });
+    updateRowOptimistically(
+      this.warehouses,
+      warehouse.id,
+      { isActive: value },
+      this.warehouseService.updateWarehouse(String(warehouse.id), { isActive: value }),
+      error => this.apiFeedback.failed('Failed to update warehouse', error)
+    );
   }
 }

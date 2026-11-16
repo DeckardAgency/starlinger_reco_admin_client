@@ -17,6 +17,8 @@ export class MobileFooterComponent {
   @Input() secondaryIcon = 'chevron-right';
   @Input() showSecondary = true;
   @Input({ transform: booleanAttribute }) isSaving = false;
+  /** Disables both buttons, for example while there is no loaded record to save. */
+  @Input({ transform: booleanAttribute }) disabled = false;
 
   @Output() primaryClick = new EventEmitter<void>();
   @Output() secondaryClick = new EventEmitter<void>();

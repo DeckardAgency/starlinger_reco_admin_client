@@ -1,4 +1,4 @@
-import { clampNonNegative } from './number.utils';
+import { clampNonNegative, coerceInputValue } from './number.utils';
 
 describe('clampNonNegative', () => {
   it('keeps an empty value so the field can be cleared', () => {
@@ -28,5 +28,27 @@ describe('clampNonNegative', () => {
     expect(clampNonNegative('-')).toBe('0');
     expect(clampNonNegative('.')).toBe('0');
     expect(clampNonNegative(' ')).toBe('0');
+  });
+});
+
+describe('coerceInputValue', () => {
+  const inputWith = (value: string): HTMLInputElement => {
+    const input = document.createElement('input');
+    input.value = value;
+    return input;
+  };
+
+  it('returns the coerced value and writes it back to the element', () => {
+    const input = inputWith('-3');
+
+    expect(coerceInputValue(input, clampNonNegative)).toBe('0');
+    expect(input.value).toBe('0');
+  });
+
+  it('leaves the element alone when the value is accepted as typed', () => {
+    const input = inputWith('12.');
+
+    expect(coerceInputValue(input, clampNonNegative)).toBe('12.');
+    expect(input.value).toBe('12.');
   });
 });

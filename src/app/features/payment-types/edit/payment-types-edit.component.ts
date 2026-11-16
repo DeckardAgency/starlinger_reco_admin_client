@@ -1,5 +1,4 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, signal, computed, ChangeDetectorRef, ViewChild, TemplateRef, AfterViewInit, ElementRef, inject } from '@angular/core';
-import { HttpEventType } from '@angular/common/http';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil, finalize } from 'rxjs/operators';
@@ -10,6 +9,7 @@ import { ModalComponent } from '@app/ui-kit/organisms/modal/modal.component';
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { DetailHeaderComponent } from '@app/ui-kit/molecules/detail-header/detail-header.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
+import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 import { ToggleComponent } from '@app/ui-kit/atoms/toggle/toggle.component';
 import { IconComponent } from '@app/ui-kit/atoms/icon/icon.component';
 import { TabsComponent, TabItem } from '@app/ui-kit/molecules/tabs/tabs.component';
@@ -20,6 +20,7 @@ import { PaymentTypeDocument } from '@core/models/payment-type.model';
 import { PaymentTypeService } from '@core/services/http/payment-type.service';
 import { MediaService } from '@core/services/http/media.service';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
 import { environment } from '@env/environment';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 import { getFileType, formatFileSize, splitFilename } from '@shared/utils/file.utils';
@@ -64,6 +65,7 @@ const EMPTY_PAYMENT_TYPE: PaymentTypeDetail = {
     BreadcrumbsComponent,
     DetailHeaderComponent,
     MobileFooterComponent,
+    LoadErrorComponent,
     ToggleComponent,
     IconComponent,
     TabsComponent,
@@ -78,6 +80,7 @@ const EMPTY_PAYMENT_TYPE: PaymentTypeDetail = {
 export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewInit {
   private destroy$ = new Subject<void>();
   private toastService = inject(ToastService);
+  private apiFeedback = inject(ApiFeedbackService);
 
   @ViewChild('checkboxTemplate') checkboxTemplate!: TemplateRef<any>;
   @ViewChild('checkboxHeaderTemplate') checkboxHeaderTemplate!: TemplateRef<any>;
@@ -93,6 +96,8 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
 
   // Loading state
   isLoading = signal(false);
+  /** Set when the record could not be loaded; the form is then replaced by an error state. */
+  loadFailed = signal(false);
   isSaving = signal(false);
 
   // Validation state
@@ -179,8 +184,17 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
     ];
   }
 
+  /** Loads the record again after a failed load. */
+  retryLoad(): void {
+    const id = this.paymentTypeId;
+    if (id) {
+      this.loadPaymentType(id);
+    }
+  }
+
   private loadPaymentType(id: string): void {
     this.isLoading.set(true);
+    this.loadFailed.set(false);
 
     this.paymentTypeService.getPaymentTypeById(id).subscribe({
       next: (paymentType) => {
@@ -209,6 +223,8 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
       error: (error) => {
         this.logger.error('Error loading payment type:', error);
         this.isLoading.set(false);
+        this.loadFailed.set(true);
+        this.toastService.error('Failed to load payment type');
         this.cdr.markForCheck();
       }
     });
@@ -246,7 +262,7 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
       return;
     }
 
-    if (this.isSaving()) return;
+    if (this.isSaving() || this.loadFailed()) return;
 
     const detail = this.paymentType();
     // Build payload with only writable fields
@@ -348,34 +364,35 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
     if (!input.files?.length) return;
 
     const files = Array.from(input.files);
-    let uploaded = 0;
+    let uploadedAny = false;
 
-    files.forEach(file => {
-      this.mediaService.uploadFile(file)
-        .pipe(takeUntil(this.destroy$))
-        .subscribe({
-          next: (httpEvent) => {
-            if (httpEvent.type === HttpEventType.Response && httpEvent.body) {
-              const media = httpEvent.body;
-              this.paymentType.update(p => ({
-                ...p,
-                documents: [...p.documents, {
-                  id: media.id,
-                  fileType: getFileType(media.mimeType || '', media.filename || file.name),
-                  name: media.filename || file.name,
-                  size: formatFileSize(file.size)
-                }]
-              }));
-              uploaded++;
-              if (uploaded === files.length) {
-                this.updatePaymentTypeMedia();
-              }
-              this.cdr.markForCheck();
-            }
-          },
-          error: (err) => this.logger.error('Error uploading document:', err)
-        });
-    });
+    this.mediaService.uploadEach(files)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: ({ file, media, error }) => {
+          if (!media) {
+            this.apiFeedback.failed(`Failed to upload ${file.name}`, error);
+            return;
+          }
+          uploadedAny = true;
+          this.paymentType.update(p => ({
+            ...p,
+            documents: [...p.documents, {
+              id: media.id,
+              fileType: getFileType(media.mimeType || '', media.filename || file.name),
+              name: media.filename || file.name,
+              size: formatFileSize(file.size)
+            }]
+          }));
+          this.cdr.markForCheck();
+        },
+        // Link what did upload even when another file of the batch was rejected.
+        complete: () => {
+          if (uploadedAny) {
+            this.updatePaymentTypeMedia();
+          }
+        }
+      });
 
     input.value = '';
   }

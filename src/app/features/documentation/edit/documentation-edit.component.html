@@ -65,7 +65,7 @@
       <button
         class="documentation-edit__btn documentation-edit__btn--secondary"
         (click)="saveDocumentation(true)"
-        [disabled]="isSaving"
+        [disabled]="isSaving || loadFailed"
         type="button"
       >
         {{ isSaving ? 'Saving...' : 'Save & Continue' }}
@@ -73,7 +73,7 @@
       <button
         class="documentation-edit__btn documentation-edit__btn--primary"
         (click)="saveDocumentation(false)"
-        [disabled]="isSaving"
+        [disabled]="isSaving || loadFailed"
         type="button"
       >
         {{ isSaving ? 'Saving...' : 'Save' }}
@@ -88,6 +88,10 @@
       <div class="documentation-edit__shimmer documentation-edit__shimmer--input"></div>
       <div class="documentation-edit__shimmer documentation-edit__shimmer--textarea"></div>
     </div>
+  }
+
+  @if (loadFailed) {
+    <ui-load-error message="The documentation page could not be loaded." (retry)="retryLoad()"></ui-load-error>
   }
 
   <!-- Form -->

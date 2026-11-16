@@ -10,6 +10,7 @@ export interface DashboardOrder {
     status: string;
     createdAt: string;
     totalAmount: number;
+    currency?: string;
     itemsCount?: number;
     totalQuantity?: number;
     user?: {

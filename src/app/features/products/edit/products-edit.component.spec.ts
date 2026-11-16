@@ -388,7 +388,6 @@ describe('ProductsEditComponent', () => {
     });
 
     it('tells the user when the product cannot be loaded', () => {
-      pending('A failed product load shows no message and leaves a blank form that can still be saved');
       create('42');
       expectCategories().flush(collection(CATEGORY_LIST));
       expectAvailable().flush(collection(AVAILABLE));
@@ -396,7 +395,39 @@ describe('ProductsEditComponent', () => {
       httpMock.expectOne(`${PRODUCTS}/42`).flush(null, { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
 
-      expect(toast.error).toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledOnceWith('Failed to load product');
+    });
+
+    it('shows an error state with the save buttons disabled when the product cannot be loaded', () => {
+      create('42');
+      expectCategories().flush(collection(CATEGORY_LIST));
+      expectAvailable().flush(collection(AVAILABLE));
+      httpMock.expectOne(`${PRODUCTS}/42`).flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(text(one('ui-load-error .load-error__message'))).toBe('The product could not be loaded.');
+      expect(all('.form-cards').length).toBe(0);
+      expect(headerButton('Save').disabled).toBeTrue();
+      expect(headerButton('Save and continue').disabled).toBeTrue();
+
+      component.onSave();
+      httpMock.expectNone(request => request.method !== 'GET');
+    });
+
+    it('loads the product again from the Retry button', () => {
+      create('42');
+      expectCategories().flush(collection(CATEGORY_LIST));
+      expectAvailable().flush(collection(AVAILABLE));
+      httpMock.expectOne(`${PRODUCTS}/42`).flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      click(one('ui-load-error .load-error__retry'));
+      flushProduct(apiProduct());
+      fixture.detectChanges();
+
+      expect(all('ui-load-error').length).toBe(0);
+      expect(input('Name').value).toBe(apiProduct()['name'] as string);
+      expect(headerButton('Save').disabled).toBeFalse();
     });
   });
 
@@ -1127,7 +1158,6 @@ describe('ProductsEditComponent', () => {
     });
 
     it('applies the 50 image limit to files dropped on the gallery area', () => {
-      pending('Files dropped on the gallery grid bypass the 50 image limit that the upload box enforces');
       openGallery();
       const files = Array.from({ length: 51 }, (_, index) => file(`${index + 1}.png`));
 
@@ -1214,7 +1244,6 @@ describe('ProductsEditComponent', () => {
     });
 
     it('keeps the featured image when deleting the primary image fails', () => {
-      pending('The featured image is cleared before the delete succeeds, so a failed delete drops it on the next save');
       openGallery();
 
       imageAction('front.png', 'Delete');
@@ -1364,7 +1393,6 @@ describe('ProductsEditComponent', () => {
     });
 
     it('links the documents that uploaded when another one in the batch fails', () => {
-      pending('A failed document upload is not reported and the uploaded documents of the batch are never linked to the product');
       openDocuments();
 
       pickDocuments([file('prices.csv', 'text/csv'), file('broken.pdf', 'application/pdf')]);
@@ -1372,7 +1400,7 @@ describe('ProductsEditComponent', () => {
       requests[0].flush(media(22, 'prices.csv', 'text/csv'));
       requests[1].flush({ detail: 'File is empty' }, { status: 400, statusText: 'Bad Request' });
 
-      expect(toast.error).toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledOnceWith('Failed to upload broken.pdf: File is empty');
       const patch = httpMock.expectOne({ method: 'PATCH', url: `${PRODUCTS}/42` });
       expect((patch.request.body as Json)['documents']).toEqual([MEDIA_IRI + 21, MEDIA_IRI + 22]);
     });

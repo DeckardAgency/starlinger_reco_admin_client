@@ -16,6 +16,7 @@
     [showSaveAndContinue]="true"
     [showDiscard]="false"
     [isSaving]="isSaving()"
+    [saveDisabled]="loadFailed()"
     (back)="goBack()"
     (save)="onSave()"
     (saveAndContinue)="onSaveAndContinue()"
@@ -27,6 +28,10 @@
         <p>Loading...</p>
       </div>
     </div>
+  } @else if (loadFailed()) {
+    <div class="page-content">
+      <ui-load-error message="The product category could not be loaded." (retry)="retryLoad()"></ui-load-error>
+    </div>
   } @else {
     <!-- Form Card -->
     <div class="page-content">
@@ -35,7 +40,7 @@
 
         <!-- Form Fields -->
         <div class="form-card__fields">
-          <ui-form-field label="Name" layout="horizontal" [required]="true">
+          <ui-form-field label="Name" layout="horizontal" [required]="true" [error]="nameError()">
             <input
               type="text"
               [value]="productCategory().name"
@@ -133,7 +138,7 @@
 
   <!-- Mobile Sticky Footer -->
   <ui-mobile-footer
-    [isSaving]="isSaving()"
+    [isSaving]="isSaving()" [disabled]="loadFailed()"
     (primaryClick)="onSave()"
     (secondaryClick)="onSaveAndContinue()"
   ></ui-mobile-footer>

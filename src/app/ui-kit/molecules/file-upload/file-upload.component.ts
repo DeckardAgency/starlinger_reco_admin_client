@@ -19,10 +19,10 @@ export interface UploadedFile {
   previewUrl?: string;
 }
 
-/** A file the dropzone refused: over `maxSize`, or beyond the `maxFiles` cap of one selection. */
+/** A file the dropzone refused: not matching `accept`, over `maxSize`, or beyond the `maxFiles` cap of one selection. */
 export interface RejectedFile {
   file: File;
-  reason: 'size' | 'count';
+  reason: 'type' | 'size' | 'count';
 }
 
 @Component({
@@ -122,12 +122,36 @@ export class FileUploadComponent {
     this.fileRemoved.emit(file);
   }
 
+  /** Mirrors the `accept` attribute, which the browser applies to the picker but not to dropped files. */
+  private matchesAccept(file: File): boolean {
+    const tokens = this.accept.split(',').map(token => token.trim().toLowerCase()).filter(Boolean);
+    if (tokens.length === 0 || tokens.includes('*') || tokens.includes('*/*')) {
+      return true;
+    }
+    const type = file.type.toLowerCase();
+    const name = file.name.toLowerCase();
+    return tokens.some(token => {
+      if (token.startsWith('.')) return name.endsWith(token);
+      if (token.endsWith('/*')) return type.startsWith(token.slice(0, -1));
+      return type === token;
+    });
+  }
+
   private handleFiles(newFiles: File[]): void {
+    const rejected: RejectedFile[] = [];
+    const accepted = newFiles.filter(file => {
+      if (!this.matchesAccept(file)) {
+        rejected.push({ file, reason: 'type' });
+        return false;
+      }
+      return true;
+    });
+
     // Files beyond the cap are truncated (not the whole selection) and reported via filesRejected.
     const limit = this.multiple ? Math.max(this.maxFiles - this.files().length, 0) : 1;
-    const rejected: RejectedFile[] = newFiles.slice(limit).map(file => ({ file, reason: 'count' as const }));
+    rejected.push(...accepted.slice(limit).map(file => ({ file, reason: 'count' as const })));
 
-    const validFiles = newFiles.slice(0, limit).filter(file => {
+    const validFiles = accepted.slice(0, limit).filter(file => {
       if (file.size > this.maxSize) {
         rejected.push({ file, reason: 'size' });
         return false;

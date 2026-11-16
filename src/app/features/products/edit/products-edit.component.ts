@@ -18,6 +18,7 @@ import { TableFooterComponent } from '@app/ui-kit/molecules/table-footer/table-f
 import { TextEditorComponent } from '@shared/components/text-editor/text-editor.component';
 import { TableActionsDropdownComponent, TableAction, ActionClickEvent } from '@app/ui-kit/molecules/table-actions-dropdown/table-actions-dropdown.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
+import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 import { FileUploadComponent, RejectedFile } from '@app/ui-kit/molecules/file-upload/file-upload.component';
 import { ProductService } from '@core/services/http/product.service';
 import { ProductCategoryService } from '@core/services/http/product-category.service';
@@ -27,6 +28,7 @@ import { MediaService } from '@core/services/http/media.service';
 import { environment } from '@env/environment';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
 import { splitFilename } from '@shared/utils/file.utils';
 
 interface ProductDetail {
@@ -129,6 +131,7 @@ const EMPTY_PRODUCT: ProductDetail = {
     TableFooterComponent,
     TextEditorComponent,
     MobileFooterComponent,
+    LoadErrorComponent,
     TableActionsDropdownComponent,
     FileUploadComponent
   ],
@@ -139,11 +142,15 @@ const EMPTY_PRODUCT: ProductDetail = {
 export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   private destroy$ = new Subject<void>();
   private toastService = inject(ToastService);
+  private apiFeedback = inject(ApiFeedbackService);
 
   // State
   product = signal<ProductDetail>(EMPTY_PRODUCT);
   isEditMode = signal(false);
   isSaving = signal(false);
+  /** Set when the product could not be loaded; the form is then replaced by an error state. */
+  loadFailed = signal(false);
+  private productId: string | null = null;
   private lastSaveAt = 0;
   activeTab = signal('shortDescription');
 
@@ -401,7 +408,16 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     ];
   }
 
+  /** Loads the product again after a failed load. */
+  retryLoad(): void {
+    if (this.productId) {
+      this.loadProduct(this.productId);
+    }
+  }
+
   private loadProduct(id: string): void {
+    this.productId = id;
+    this.loadFailed.set(false);
     this.productService.getProductById(id).subscribe({
       next: (apiProduct) => {
         const productData = this.mapApiProductToDetail(apiProduct);
@@ -439,8 +455,10 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
         this.cdr.markForCheck();
       },
-      error: () => {
-        this.product.set({ ...EMPTY_PRODUCT, id: Number(id) });
+      error: (error) => {
+        this.logger.error('Error loading product:', error);
+        this.loadFailed.set(true);
+        this.toastService.error('Failed to load product');
         this.cdr.markForCheck();
       }
     });
@@ -878,7 +896,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     // Double-submit guard: block while a save is in flight AND for a short cooldown
     // afterwards, so a rapid second click can't fire a second save once the (fast)
     // first request has already returned and re-enabled the button.
-    if (this.isSaving() || (Date.now() - this.lastSaveAt) < 1200) return;
+    if (this.loadFailed() || this.isSaving() || (Date.now() - this.lastSaveAt) < 1200) return;
     this.lastSaveAt = Date.now();
 
     const product = this.product();
@@ -1050,19 +1068,19 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   deleteImage(imageId: number): void {
-    // If deleting the primary image, clear it
-    if (this.primaryImageId() === imageId) {
-      this.primaryImageId.set(null);
-    }
     this.mediaService.deleteMediaItem(String(imageId))
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
+          // The featured image is released only once the image is really gone.
+          if (this.primaryImageId() === imageId) {
+            this.primaryImageId.set(null);
+          }
           this.galleryImages.update(images => images.filter(img => img.id !== imageId));
           this.updateProductMedia();
           this.cdr.markForCheck();
         },
-        error: (err) => this.logger.error('Error deleting image:', err)
+        error: (err) => this.apiFeedback.failed('Failed to delete image', err)
       });
     this.activeImageDropdown.set(null);
   }
@@ -1150,13 +1168,13 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     });
   }
 
-  /** Files the dropzone itself refused (over its size cap, or beyond maxFiles in one selection). */
+  /** Files the dropzone itself refused (wrong type, over its size cap, or beyond maxFiles in one selection). */
   onImagesRejected(rejected: RejectedFile[]): void {
     const skipped = rejected.filter(r => r.reason === 'count').length;
     if (skipped > 0) {
       this.toastService.error(`Only ${MAX_IMAGES_PER_UPLOAD} images can be uploaded at once (${skipped} file${skipped === 1 ? ' was' : 's were'} skipped)`);
     }
-    this.validateImageFiles(rejected.filter(r => r.reason === 'size').map(r => r.file));
+    this.validateImageFiles(rejected.filter(r => r.reason !== 'count').map(r => r.file));
   }
 
   // Drop-anywhere on the gallery grid. Non-file drags (text, links) are ignored so they keep default behaviour.
@@ -1183,7 +1201,10 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     if (!ProductsEditComponent.hasFiles(event)) return;
     event.preventDefault();
     const files = Array.from(event.dataTransfer?.files ?? []);
-    if (files.length > 0) this.uploadImages(files);
+    if (files.length === 0) return;
+    // Same cap as the upload box, which reports the surplus through onImagesRejected.
+    this.onImagesRejected(files.slice(MAX_IMAGES_PER_UPLOAD).map(file => ({ file, reason: 'count' as const })));
+    this.uploadImages(files.slice(0, MAX_IMAGES_PER_UPLOAD));
   }
 
   async downloadAllImages(): Promise<void> {
@@ -1261,31 +1282,32 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     if (!productId) return;
 
     const files = Array.from(input.files);
-    let uploaded = 0;
+    let uploadedAny = false;
 
-    files.forEach(file => {
-      this.mediaService.uploadFile(file)
-        .pipe(takeUntil(this.destroy$))
-        .subscribe({
-          next: (httpEvent) => {
-            if (httpEvent.type === HttpEventType.Response && httpEvent.body) {
-              const media = httpEvent.body;
-              this.productDocuments.update(docs => [...docs, {
-                id: media.id,
-                fileType: (media.mimeType || '').split('/').pop()?.toUpperCase() || 'FILE',
-                name: media.filename || file.name,
-                size: '-'
-              }]);
-              uploaded++;
-              if (uploaded === files.length) {
-                this.updateProductMedia();
-              }
-              this.cdr.markForCheck();
-            }
-          },
-          error: (err) => this.logger.error('Error uploading document:', err)
-        });
-    });
+    this.mediaService.uploadEach(files)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: ({ file, media, error }) => {
+          if (!media) {
+            this.apiFeedback.failed(`Failed to upload ${file.name}`, error);
+            return;
+          }
+          uploadedAny = true;
+          this.productDocuments.update(docs => [...docs, {
+            id: media.id,
+            fileType: (media.mimeType || '').split('/').pop()?.toUpperCase() || 'FILE',
+            name: media.filename || file.name,
+            size: '-'
+          }]);
+          this.cdr.markForCheck();
+        },
+        // Link what did upload even when another file of the batch was rejected.
+        complete: () => {
+          if (uploadedAny) {
+            this.updateProductMedia();
+          }
+        }
+      });
 
     input.value = '';
   }

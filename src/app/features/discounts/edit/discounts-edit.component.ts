@@ -11,6 +11,7 @@ import { FormFieldComponent } from '@app/ui-kit/molecules/form-field/form-field.
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { DetailHeaderComponent } from '@app/ui-kit/molecules/detail-header/detail-header.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
+import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 import { TableFooterComponent } from '@app/ui-kit/molecules/table-footer/table-footer.component';
 import { TableActionsDropdownComponent, TableAction, ActionClickEvent } from '@app/ui-kit/molecules/table-actions-dropdown/table-actions-dropdown.component';
 import { DataTableComponent, TableColumn, SortEvent } from '@app/ui-kit/organisms/data-table/data-table.component';
@@ -77,6 +78,7 @@ const MAX_MARKUP_PERCENT = 999;    // inclusive
     BreadcrumbsComponent,
     DetailHeaderComponent,
     MobileFooterComponent,
+    LoadErrorComponent,
     TableFooterComponent,
     TableActionsDropdownComponent,
     DataTableComponent,
@@ -97,6 +99,8 @@ export class DiscountsEditComponent implements OnInit, OnDestroy, AfterViewInit 
   discount = signal<DiscountDetail>({ ...EMPTY_DISCOUNT });
   isEditMode = signal(false);
   isLoading = signal(false);
+  /** Set when the record could not be loaded; the form is then replaced by an error state. */
+  loadFailed = signal(false);
   isSaving = signal(false);
 
   // Adjustment control: the kind is the sign of adjustmentPercent, kept separately so the
@@ -267,8 +271,16 @@ export class DiscountsEditComponent implements OnInit, OnDestroy, AfterViewInit 
     ];
   }
 
+  /** Loads the record again after a failed load. */
+  retryLoad(): void {
+    if (this.discountId) {
+      this.loadDiscount(this.discountId);
+    }
+  }
+
   private loadDiscount(id: string): void {
     this.isLoading.set(true);
+    this.loadFailed.set(false);
 
     this.discountService.getDiscountById(id).subscribe({
       next: (discount) => {
@@ -294,6 +306,8 @@ export class DiscountsEditComponent implements OnInit, OnDestroy, AfterViewInit 
       error: (error) => {
         this.logger.error('Error loading discount:', error);
         this.isLoading.set(false);
+        this.loadFailed.set(true);
+        this.toastService.error('Failed to load discount');
         this.cdr.markForCheck();
       }
     });
@@ -458,7 +472,7 @@ export class DiscountsEditComponent implements OnInit, OnDestroy, AfterViewInit 
       this.cdr.markForCheck();
       return;
     }
-    if (this.isSaving()) return;
+    if (this.isSaving() || this.loadFailed()) return;
 
     const data = this.discount();
     const payload: Partial<Discount> = {

@@ -27,6 +27,9 @@ import { ClientDetail, ClientAddress } from '@core/models/client.model';
 import { Order } from '@core/models/order.model';
 import { CountryService } from '@core/services/http/country.service';
 import { LoggerService } from '@core/services/logger.service';
+import { formatMoney } from '@shared/utils/money.utils';
+import { loadFailureMessage } from '@shared/utils/api-error.utils';
+import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 import { CountryOption } from '../../../shared/components/modals/address-modal/address-modal.component';
 
 // Interfaces for tab data
@@ -101,6 +104,7 @@ const EMPTY_ACCOUNT: Account = {
     TableActionsDropdownComponent,
     DataTableComponent,
     MobileFooterComponent,
+    LoadErrorComponent,
     ModalComponent,
     AddressModalComponent
   ],
@@ -178,6 +182,8 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   addresses = signal<Address[]>([]);
   /** False until the client's addresses were fetched, so the warning never flashes while loading. */
   addressesLoaded = signal(false);
+  /** The address request failed: the tab shows an error state instead of an empty table. */
+  addressesLoadFailed = signal(false);
   /**
    * Mirrors the server's Client.hasActiveDeliveryAddress, but derived from the loaded
    * list so it clears the moment an address is added here. Users of such a client
@@ -229,6 +235,9 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // Managed clients (client-agent only)
   managedClients = signal<ManagedClientRow[]>([]);
+  /** Last list confirmed by the server; restored when an update fails. */
+  private savedManagedClients: ManagedClientRow[] = [];
+  private managedClientsRequest = 0;
   isManagedClientModalOpen = signal(false);
   /** Latest server-side search results for the "Add managed clients" picker. */
   availableClients = signal<ManagedClientRow[]>([]);
@@ -264,6 +273,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     if (!account.name?.trim()) errs['name'] = 'Title is required';
     if (!account.code?.trim()) errs['code'] = 'Code is required';
     else if (account.code.trim().length < 2) errs['code'] = 'Code must be at least 2 characters';
+    if ((account.purchaseLimit ?? 0) < 0) errs['purchaseLimit'] = 'Purchase limit cannot be negative';
     return errs;
   });
 
@@ -408,6 +418,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     this.clientUsers.set([]);
     this.addresses.set([]);
     this.addressesLoaded.set(false);
+    this.addressesLoadFailed.set(false);
     this.shopOrders.set([]);
     this.ordersPage.set(1);
     this.ordersTotalItems.set(0);
@@ -415,7 +426,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     this.manualEntries.set([]);
     this.isActive.set(true);
     this.isClientAgent.set(kind === 'agent');
-    this.managedClients.set([]);
+    this.setSavedManagedClients([]);
     this.activeTab.set('users');
     this.touched.set({});
     this.markClean();
@@ -457,6 +468,14 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     });
   }
 
+  /** Loads the company again after a failed load. */
+  retryLoad(): void {
+    const id = this.accountId();
+    if (id) {
+      this.loadAccount(id);
+    }
+  }
+
   private loadAccount(id: string): void {
     this.isLoading.set(true);
     this.loadError.set(null);
@@ -486,7 +505,8 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
         }
       },
       error: (err) => {
-        this.loadError.set(err?.message || 'Client not found');
+        this.logger.error('Error loading client:', err);
+        this.loadError.set(loadFailureMessage(err, 'company'));
         this.markClean(); // nothing editable was loaded, so nothing can be lost on Back
         this.isLoading.set(false);
         this.cdr.markForCheck();
@@ -494,7 +514,16 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     });
   }
 
+  /** Requests the addresses again after a failed load. */
+  retryLoadAddresses(): void {
+    const id = this.accountId();
+    if (id) {
+      this.loadClientAddresses(id);
+    }
+  }
+
   private loadClientAddresses(clientId: string): void {
+    this.addressesLoadFailed.set(false);
     this.addressService.getAddressesByClient(clientId).subscribe({
       next: (addresses) => {
         this.addresses.set(this.mapClientAddressesToAddresses(addresses));
@@ -506,6 +535,8 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
         this.addresses.set([]);
         // Unknown state: don't claim the client has no address
         this.addressesLoaded.set(false);
+        this.addressesLoadFailed.set(true);
+        this.cdr.markForCheck();
       }
     });
   }
@@ -594,7 +625,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
         initials: order.user ? this.getInitials(order.user.firstName, order.user.lastName) : '??'
       },
       partsOrdered: order.totalQuantity ?? order.itemsCount ?? 0,
-      amount: new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(order.totalAmount ?? 0),
+      amount: formatMoney(order.totalAmount, order.currency),
       status: order.status,
       statusLabel: this.orderStatusLabel(order.status),
       statusVariant: this.orderStatusVariant(order.status)
@@ -689,6 +720,17 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   });
 
+  /** Users, addresses and customers are stored against the company, so it has to exist first. */
+  canAddTabItems = computed(() => this.isEditMode() && !!this.accountId());
+
+  saveFirstHint = computed(() => {
+    switch (this.activeTab()) {
+      case 'addresses': return 'Save the company first to add addresses.';
+      case 'managed-clients': return 'Save the company first to add customers.';
+      default: return 'Save the company first to add users.';
+    }
+  });
+
   onActiveChange(value: boolean): void {
     this.isActive.set(value);
   }
@@ -708,7 +750,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   markAllTouched(): void {
-    this.touched.set({ name: true, code: true, email: true });
+    this.touched.set({ name: true, code: true, email: true, purchaseLimit: true });
   }
 
   getError(field: string): string {
@@ -811,7 +853,8 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       otherEmail: account.otherEmail?.trim() || null,
       fax: account.fax?.trim() || null,
       web: account.web?.trim() || null,
-      purchaseLimit: account.purchaseLimit?.toString() || null,
+      // The API treats null as "no limit"; an empty or zero field must not be stored as "0".
+      purchaseLimit: account.purchaseLimit ? account.purchaseLimit.toString() : null,
       isActive: this.isActive(),
       isClientAgent: this.isClientAgent()
     };
@@ -847,6 +890,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   onAddTabItem(): void {
+    if (!this.canAddTabItems()) return;
     if (this.activeTab() === 'addresses') {
       this.openAddressModal();
     } else if (this.activeTab() === 'users') {
@@ -877,7 +921,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
    */
   private setManagedClientsFromDetail(client: ClientDetail): void {
     if (Array.isArray(client.managedClientSummaries)) {
-      this.managedClients.set(
+      this.setSavedManagedClients(
         client.managedClientSummaries.map(s => ({ id: s.id, name: s.name, code: s.code ?? '' }))
       );
       return;
@@ -896,6 +940,12 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
           : null;
       })
       .filter((r): r is ManagedClientRow => r !== null);
+    this.setSavedManagedClients(rows);
+  }
+
+  /** Shows the list the server holds and remembers it for a rollback. */
+  private setSavedManagedClients(rows: ManagedClientRow[]): void {
+    this.savedManagedClients = rows;
     this.managedClients.set(rows);
   }
 
@@ -983,15 +1033,23 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     if (!clientId) {
       return;
     }
-    const managedClients = this.managedClients().map(c => `/api/v1/clients/${c.id}`);
+    const sent = this.managedClients();
+    const request = ++this.managedClientsRequest;
+    const managedClients = sent.map(c => `/api/v1/clients/${c.id}`);
     this.clientService.updateClient(clientId, { managedClients }).subscribe({
       next: () => {
+        this.savedManagedClients = sent;
         this.toastService.success('Customers updated');
         this.cdr.markForCheck();
       },
       error: (err) => {
         this.logger.error('Error updating managed clients:', err);
+        // A newer request already carries this change; only the latest failure restores the table.
+        if (request === this.managedClientsRequest) {
+          this.managedClients.set(this.savedManagedClients);
+        }
         this.toastService.error('Failed to update customers');
+        this.cdr.markForCheck();
       }
     });
   }
@@ -1120,7 +1178,8 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       this.addressService.updateAddress(String(formData.id), {
         street: formData.street,
         city: formData.city,
-        postalCode: formData.postalCode || undefined,
+        // A merge patch drops the stored value only for an explicit null.
+        postalCode: formData.postalCode?.trim() || null,
         country: countryIri,
         isBilling: formData.isBilling,
         isDelivery: formData.isDelivery
@@ -1179,6 +1238,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   updatePurchaseLimit(event: Event): void {
     const value = parseFloat((event.target as HTMLInputElement).value) || 0;
     this.account.update(a => ({ ...a, purchaseLimit: value }));
+    this.touched.update(t => ({ ...t, purchaseLimit: true }));
   }
 
   formatCurrency(value: number | undefined): string {

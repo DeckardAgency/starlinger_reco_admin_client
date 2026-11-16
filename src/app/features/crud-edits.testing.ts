@@ -300,6 +300,19 @@ export class EditPage<T = any> {
     this.click('.detail-header__actions .btn--secondary');
   }
 
+  /** Text of the load-error state, or null when the form is shown. */
+  loadError(): string | null {
+    return this.root.querySelector('ui-load-error .load-error__message')?.textContent?.trim() ?? null;
+  }
+
+  retryLoad(): void {
+    this.click('ui-load-error .load-error__retry');
+  }
+
+  mobileButtons(): HTMLButtonElement[] {
+    return Array.from(this.root.querySelectorAll<HTMLButtonElement>('.mobile-footer__btn'));
+  }
+
   /** Validation messages currently shown, in template order. */
   errors(): string[] {
     return Array.from(this.root.querySelectorAll('.ui-form-field__error')).map(e => e.textContent?.trim() ?? '');

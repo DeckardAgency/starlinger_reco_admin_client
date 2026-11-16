@@ -13,3 +13,4 @@ export * from './table-actions-dropdown/table-actions-dropdown.component';
 export * from './detail-header/detail-header.component';
 export * from './table-footer/table-footer.component';
 export * from './table-checkbox-selection/table-checkbox-selection.component';
+export * from './load-error/load-error.component';

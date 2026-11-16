@@ -5,7 +5,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { environment } from '@env/environment';
 import { Order } from '@core/models/order.model';
@@ -307,10 +307,29 @@ describe('ShopOrdersEditComponent', () => {
       tick(CLIENT_SEARCH_DEBOUNCE_MS);
       fixture.detectChanges();
 
-      expect(text('.error-message').length).toBeGreaterThan(0);
+      expect(text('.error-message')).toBe('The order was not found.');
       expect(text()).not.toContain('Loading order...');
       expect(hasButton('Save')).toBeFalse();
       expect(fixture.nativeElement.querySelector('.form-cards')).toBeNull();
+    }));
+
+    it('does not show the raw HTTP failure text and loads the order again on Retry', fakeAsync(() => {
+      fixture = TestBed.createComponent(ShopOrdersEditComponent);
+      fixture.detectChanges();
+      expectOrderRequest('GET').flush(null, { status: 500, statusText: 'Server Error' });
+      tick(CLIENT_SEARCH_DEBOUNCE_MS);
+      fixture.detectChanges();
+
+      expect(text('.error-message')).toBe('The order could not be loaded.');
+
+      button('Retry').click();
+      fixture.detectChanges();
+      expectOrderRequest('GET').flush(makeOrder());
+      tick(CLIENT_SEARCH_DEBOUNCE_MS);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.error-message')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.form-cards')).not.toBeNull();
     }));
 
     it('navigates back to the list from the load error', fakeAsync(() => {
@@ -552,6 +571,13 @@ describe('ShopOrdersEditComponent', () => {
         'Account is required\nContact is required\nBilling address is required\nShipping address is required',
         'Validation Error'
       );
+    }));
+
+    it('tells the user when the addresses of the customer cannot be loaded', fakeAsync(() => {
+      addressService.getAddressesByClient.and.returnValue(throwError(() => new Error('offline')));
+      load();
+
+      expect(toast.error).toHaveBeenCalledWith('The addresses of this customer could not be loaded');
     }));
 
     it('shows no field errors before the user touches anything', fakeAsync(() => {
@@ -1014,7 +1040,6 @@ describe('ShopOrdersEditComponent', () => {
     }));
 
     it('shows the amounts of a USD order in US dollars', fakeAsync(() => {
-      pending('Defect: the order currency is ignored and every amount is rendered with a euro sign');
       load(makeOrder({ currency: 'USD', currencyRate: 1.08 }));
 
       expect(fieldInput('Total price').value).not.toContain('€');
@@ -1025,7 +1050,6 @@ describe('ShopOrdersEditComponent', () => {
     }));
 
     it('shows the amounts of a GBP order in pounds sterling', fakeAsync(() => {
-      pending('Defect: the order currency is ignored and every amount is rendered with a euro sign');
       load(makeOrder({ currency: 'GBP', currencyRate: 0.85 }));
 
       expect(fieldInput('Total price').value).not.toContain('€');

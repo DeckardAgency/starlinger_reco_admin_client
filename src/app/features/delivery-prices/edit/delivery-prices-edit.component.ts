@@ -7,6 +7,7 @@ import { FormFieldComponent } from '@app/ui-kit/molecules/form-field/form-field.
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { DetailHeaderComponent } from '@app/ui-kit/molecules/detail-header/detail-header.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
+import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 import { SelectComponent } from '@app/ui-kit/atoms/select/select.component';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 import { DeliveryPrice, DeliveryPriceDeliveryType } from '@core/models/delivery-price.model';
@@ -14,7 +15,7 @@ import { DeliveryPriceService } from '@core/services/http/delivery-price.service
 import { DeliveryTypeService } from '@core/services/http/delivery-type.service';
 import { LoggerService } from '@core/services/logger.service';
 import { DHL_ZONES } from '@core/models/country.model';
-import { clampNonNegative } from '@shared/utils/number.utils';
+import { clampNonNegative, coerceInputValue } from '@shared/utils/number.utils';
 
 interface DeliveryPriceDetail {
   id: number;
@@ -56,6 +57,7 @@ interface SelectOption {
     BreadcrumbsComponent,
     DetailHeaderComponent,
     MobileFooterComponent,
+    LoadErrorComponent,
     SelectComponent
   ],
   templateUrl: './delivery-prices-edit.component.html',
@@ -75,6 +77,8 @@ export class DeliveryPricesEditComponent implements OnInit, OnDestroy {
 
   // Loading state
   isLoading = signal(false);
+  /** Set when the record could not be loaded; the form is then replaced by an error state. */
+  loadFailed = signal(false);
   isSaving = signal(false);
 
   // Validation state
@@ -138,8 +142,16 @@ export class DeliveryPricesEditComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
+  /** Loads the record again after a failed load. */
+  retryLoad(): void {
+    if (this.deliveryPriceId) {
+      this.loadDeliveryPrice(this.deliveryPriceId);
+    }
+  }
+
   private loadDeliveryPrice(id: string): void {
     this.isLoading.set(true);
+    this.loadFailed.set(false);
 
     this.deliveryPriceService.getDeliveryPriceById(id).subscribe({
       next: (deliveryPrice) => {
@@ -175,6 +187,8 @@ export class DeliveryPricesEditComponent implements OnInit, OnDestroy {
       error: (error) => {
         this.logger.error('Error loading delivery price:', error);
         this.isLoading.set(false);
+        this.loadFailed.set(true);
+        this.toastService.error('Failed to load delivery price');
         this.cdr.markForCheck();
       }
     });
@@ -212,7 +226,7 @@ export class DeliveryPricesEditComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.isSaving()) return;
+    if (this.isSaving() || this.loadFailed()) return;
 
     const data = this.deliveryPrice();
 
@@ -258,33 +272,33 @@ export class DeliveryPricesEditComponent implements OnInit, OnDestroy {
 
   onSizeFromChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.deliveryPrice.update(dp => ({ ...dp, sizeFrom: clampNonNegative(input.value) }));
+    this.deliveryPrice.update(dp => ({ ...dp, sizeFrom: coerceInputValue(input, clampNonNegative) }));
   }
 
   onSizeToChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.deliveryPrice.update(dp => ({ ...dp, sizeTo: clampNonNegative(input.value) }));
+    this.deliveryPrice.update(dp => ({ ...dp, sizeTo: coerceInputValue(input, clampNonNegative) }));
   }
 
   onPriceBaseChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.deliveryPrice.update(dp => ({ ...dp, priceBase: clampNonNegative(input.value) }));
+    this.deliveryPrice.update(dp => ({ ...dp, priceBase: coerceInputValue(input, clampNonNegative) }));
     this.markFieldTouched('priceBase');
   }
 
   onStepStartsAtChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.deliveryPrice.update(dp => ({ ...dp, stepStartsAt: clampNonNegative(input.value) }));
+    this.deliveryPrice.update(dp => ({ ...dp, stepStartsAt: coerceInputValue(input, clampNonNegative) }));
   }
 
   onForEveryNextSizeChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.deliveryPrice.update(dp => ({ ...dp, forEveryNextSize: clampNonNegative(input.value) }));
+    this.deliveryPrice.update(dp => ({ ...dp, forEveryNextSize: coerceInputValue(input, clampNonNegative) }));
   }
 
   onPriceBaseStepChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.deliveryPrice.update(dp => ({ ...dp, priceBaseStep: clampNonNegative(input.value) }));
+    this.deliveryPrice.update(dp => ({ ...dp, priceBaseStep: coerceInputValue(input, clampNonNegative) }));
   }
 
   // Select handlers

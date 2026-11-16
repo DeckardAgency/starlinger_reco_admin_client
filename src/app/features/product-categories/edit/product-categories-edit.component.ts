@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, signal, ChangeDetectorRef, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, signal, computed, ChangeDetectorRef, inject } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil, finalize } from 'rxjs/operators';
@@ -7,6 +7,7 @@ import { FormFieldComponent } from '@app/ui-kit/molecules/form-field/form-field.
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { DetailHeaderComponent } from '@app/ui-kit/molecules/detail-header/detail-header.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
+import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 import { ProductCategoryService } from '@core/services/http/product-category.service';
 import { LoggerService } from '@core/services/logger.service';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
@@ -44,7 +45,8 @@ const EMPTY_PRODUCT_CATEGORY: ProductCategoryDetail = {
     FormFieldComponent,
     BreadcrumbsComponent,
     DetailHeaderComponent,
-    MobileFooterComponent
+    MobileFooterComponent,
+    LoadErrorComponent
   ],
   templateUrl: './product-categories-edit.component.html',
   styleUrls: ['./product-categories-edit.component.scss'],
@@ -59,7 +61,15 @@ export class ProductCategoriesEditComponent implements OnInit, OnDestroy {
   productCategory = signal<ProductCategoryDetail>({ ...EMPTY_PRODUCT_CATEGORY });
   isEditMode = signal(false);
   isLoading = signal(false);
+  /** Set when the record could not be loaded; the form is then replaced by an error state. */
+  loadFailed = signal(false);
   isSaving = signal(false);
+
+  // The name error appears once a save was attempted.
+  private saveAttempted = signal(false);
+  nameError = computed(() =>
+    this.saveAttempted() && !this.productCategory().name.trim() ? 'Name is required' : ''
+  );
 
   constructor(
     private router: Router,
@@ -87,8 +97,17 @@ export class ProductCategoriesEditComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
+  /** Loads the record again after a failed load. */
+  retryLoad(): void {
+    const id = this.productCategoryId;
+    if (id) {
+      this.loadProductCategory(id);
+    }
+  }
+
   private loadProductCategory(id: string): void {
     this.isLoading.set(true);
+    this.loadFailed.set(false);
 
     this.productCategoryService.getProductCategoryById(id).subscribe({
       next: (pc) => {
@@ -110,6 +129,8 @@ export class ProductCategoriesEditComponent implements OnInit, OnDestroy {
       error: (error) => {
         this.logger.error('Error loading product category:', error);
         this.isLoading.set(false);
+        this.loadFailed.set(true);
+        this.toastService.error('Failed to load product category');
         this.cdr.markForCheck();
       }
     });
@@ -176,10 +197,16 @@ export class ProductCategoriesEditComponent implements OnInit, OnDestroy {
   }
 
   private saveProductCategory(navigateToList: boolean): void {
-    if (this.isSaving()) return;
+    if (this.isSaving() || this.loadFailed()) return;
+
+    this.saveAttempted.set(true);
+    if (this.nameError()) {
+      this.toastService.error('Please fix validation errors before saving');
+      return;
+    }
 
     this.isSaving.set(true);
-    const formData = this.productCategory();
+    const formData = { ...this.productCategory(), name: this.productCategory().name.trim() };
     const isCreating = !this.isEditMode();
 
     // Exclude id when creating (let backend generate it)

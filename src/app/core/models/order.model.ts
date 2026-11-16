@@ -81,6 +81,9 @@ export interface Order {
     subtotalBeforeDiscount?: number;
     totalDiscount?: number;
     totalTax?: number;
+    /** ISO 4217 code of the order's amounts; EUR when absent. */
+    currency?: string;
+    currencyRate?: number;
     notes?: string;
     shippingAddress: string;
     billingAddress: string;

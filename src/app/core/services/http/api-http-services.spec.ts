@@ -258,6 +258,20 @@ describe('API services with their own endpoints', () => {
       expect(result).toEqual([{ id: 1, city: 'Vienna' }]);
     });
 
+    it('passes a failed address list on to the caller instead of an empty list', () => {
+      let result: unknown = 'nothing emitted';
+      let error: HttpErrorResponse | undefined;
+      service.getAddressesByClient('4').subscribe({
+        next: value => (result = value),
+        error: (e: HttpErrorResponse) => (error = e)
+      });
+
+      httpMock.expectOne(`${API}/clients/4/addresses`).flush(null, { status: 500, statusText: 'Server Error' });
+
+      expect(result).toBe('nothing emitted');
+      expect(error?.status).toBe(500);
+    });
+
     it('creates an address linked to its client by IRI', () => {
       service.createAddressForClient('4', { street: 'Main St 1', city: 'Vienna', isDelivery: true } as any).subscribe();
 
@@ -322,6 +336,43 @@ describe('API services with their own endpoints', () => {
 
       expect(events).toContain(HttpEventType.UploadProgress);
       expect(uploaded).toEqual({ id: 77, originalName: 'drawing.pdf' });
+    });
+
+    it('uploads a batch file by file and reports a rejected file without failing the batch', () => {
+      const outcomes: Array<{ name: string; id: number | null; status?: number }> = [];
+      let completed = false;
+      const files = [new File(['a'], 'a.pdf'), new File(['b'], 'b.exe'), new File(['c'], 'c.pdf')];
+
+      service.uploadEach(files).subscribe({
+        next: outcome => outcomes.push({
+          name: outcome.file.name,
+          id: outcome.media?.id ?? null,
+          status: (outcome.error as HttpErrorResponse | undefined)?.status
+        }),
+        complete: () => (completed = true)
+      });
+
+      const requests = httpMock.match(r => r.method === 'POST' && r.url === url);
+      expect(requests.length).toBe(3);
+      requests[0].flush({ id: 1 });
+      requests[1].flush({ detail: 'File type not allowed' }, { status: 422, statusText: 'Unprocessable Entity' });
+      expect(completed).toBeFalse();
+      requests[2].flush({ id: 3 });
+
+      expect(outcomes).toEqual([
+        { name: 'a.pdf', id: 1, status: undefined },
+        { name: 'b.exe', id: null, status: 422 },
+        { name: 'c.pdf', id: 3, status: undefined }
+      ]);
+      expect(completed).toBeTrue();
+    });
+
+    it('completes at once for an empty batch', () => {
+      let completed = false;
+
+      service.uploadEach([]).subscribe({ complete: () => (completed = true) });
+
+      expect(completed).toBeTrue();
     });
 
     it('reads, renames and deletes a media item', () => {

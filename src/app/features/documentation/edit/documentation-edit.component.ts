@@ -2,9 +2,10 @@ import { Component, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectionStr
 import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
+import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 import { DocumentationService } from '@core/services/http/documentation.service';
-import { switchMap, finalize, delay, takeUntil } from 'rxjs/operators';
-import { of, Subject } from 'rxjs';
+import { switchMap, finalize, delay, takeUntil, catchError } from 'rxjs/operators';
+import { EMPTY, Observable, of, Subject } from 'rxjs';
 import { Documentation, DocumentationRevision, DocumentationMedia } from '@core/models/documentation.model';
 import { environment } from '@env/environment';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
@@ -13,7 +14,7 @@ import { AlertService } from '@services/alert.service';
 @Component({
   selector: 'app-documentation-edit',
   standalone: true,
-  imports: [FormsModule, ReactiveFormsModule, BreadcrumbsComponent],
+  imports: [FormsModule, ReactiveFormsModule, BreadcrumbsComponent, LoadErrorComponent],
   templateUrl: './documentation-edit.component.html',
   styleUrls: ['./documentation-edit.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -38,6 +39,9 @@ export class DocumentationEditComponent implements OnInit, OnDestroy {
   isSaving = false;
   isEditMode = false;
   currentDocumentation: Documentation | null = null;
+  /** Set when the page could not be loaded; saving is blocked until a retry succeeds. */
+  loadFailed = false;
+  private documentationId: string | null = null;
 
   showRevisions = false;
   revisions: DocumentationRevision[] = [];
@@ -73,30 +77,48 @@ export class DocumentationEditComponent implements OnInit, OnDestroy {
           return of(null);
         }
         this.isEditMode = true;
-        this.isLoading = true;
-        return this.documentationService.getDocumentation(id).pipe(
-          delay(200),
-          finalize(() => { this.isLoading = false; })
-        );
+        this.documentationId = id;
+        return this.fetchDocumentation(id);
       })
-    ).subscribe({
-      next: (data: Documentation | null) => {
-        if (data) {
-          this.currentDocumentation = data;
-          this.updateFormWithData(data);
-          this.breadcrumbs[1] = { label: `Edit: ${data.title}` };
-          if (data.revisions?.length) this.revisions = data.revisions;
-          if (data.media?.length) this.mediaItems = data.media;
-        }
-        this.dataLoaded = true;
-        this.cdr.markForCheck();
-      },
-      error: () => {
+    ).subscribe(data => this.applyLoaded(data));
+  }
+
+  /** Loads the page again after a failed load. */
+  retryLoad(): void {
+    if (this.documentationId) {
+      this.fetchDocumentation(this.documentationId)
+        .pipe(takeUntil(this.destroy$))
+        .subscribe(data => this.applyLoaded(data));
+    }
+  }
+
+  /** Emits the page, or nothing when the request fails; a failure switches to the error state. */
+  private fetchDocumentation(id: string): Observable<Documentation> {
+    this.isLoading = true;
+    this.loadFailed = false;
+    return this.documentationService.getDocumentation(id).pipe(
+      delay(200),
+      finalize(() => { this.isLoading = false; }),
+      catchError(() => {
         this.isLoading = false;
+        this.loadFailed = true;
         this.cdr.markForCheck();
         this.toastService.show({ message: 'Failed to load documentation', type: 'error' });
-      }
-    });
+        return EMPTY;
+      })
+    );
+  }
+
+  private applyLoaded(data: Documentation | null): void {
+    if (data) {
+      this.currentDocumentation = data;
+      this.updateFormWithData(data);
+      this.breadcrumbs[1] = { label: `Edit: ${data.title}` };
+      if (data.revisions?.length) this.revisions = data.revisions;
+      if (data.media?.length) this.mediaItems = data.media;
+    }
+    this.dataLoaded = true;
+    this.cdr.markForCheck();
   }
 
   ngOnDestroy(): void {
@@ -125,6 +147,7 @@ export class DocumentationEditComponent implements OnInit, OnDestroy {
   }
 
   saveDocumentation(andContinue = false): void {
+    if (this.loadFailed) return;
     if (this.documentationForm.invalid) {
       this.markFormGroupTouched(this.documentationForm);
       this.toastService.show({ message: 'Please fill in all required fields', type: 'error' });

@@ -539,14 +539,24 @@ describe('AccountsEditComponent', () => {
     });
 
     it('offers no way to add users, addresses or customers before the company exists', () => {
-      pending('Add user, Add address and Add customer are offered on the new form but need a saved company; what is entered there is silently lost');
       openNew('agent');
 
       expect(tabButton('Add user')).toBeUndefined();
+      expect(textOf(host.querySelector('.tabs-hint'))).toBe('Save the company first to add users.');
       selectTab('Addresses');
       expect(tabButton('Add address')).toBeUndefined();
+      expect(textOf(host.querySelector('.tabs-hint'))).toBe('Save the company first to add addresses.');
       selectTab('Customers');
       expect(tabButton('Add customer')).toBeUndefined();
+      expect(textOf(host.querySelector('.tabs-hint'))).toBe('Save the company first to add customers.');
+      expect(host.querySelector('.tabs-action-row')).toBeNull();
+    });
+
+    it('offers the add actions without a hint once the company exists', () => {
+      openExisting(customer);
+
+      expect(tabButton('Add user')).toBeDefined();
+      expect(host.querySelector('.tabs-hint')).toBeNull();
     });
   });
 
@@ -687,9 +697,10 @@ describe('AccountsEditComponent', () => {
       fixture.detectChanges();
       const confirmSpy = spyOn(window, 'confirm');
 
-      expect(host.querySelector('.error-message')).not.toBeNull();
+      expect(host.querySelector('.error-message')?.textContent).toBe('The company was not found.');
       expect(host.querySelector('.form-cards')).toBeNull();
       expect(host.querySelector('.loading-message')).toBeNull();
+      expect(buttonByText(host, 'Retry')).toBeDefined();
 
       (buttonByText(host, 'Back to customers') as HTMLButtonElement).click();
 
@@ -948,6 +959,56 @@ describe('AccountsEditComponent', () => {
       req.flush(customer);
     });
 
+    it('sends no limit as null, not as "0"', () => {
+      openExisting(customer);
+      setField('Purchase limit', '');
+
+      clickSave();
+
+      const req = expectRequest(httpMock, `${CLIENTS_URL}/7`, 'PATCH');
+      expect(req.request.body.purchaseLimit).toBeNull();
+      req.flush(customer);
+    });
+
+    it('sends a limit of 0 as no limit', () => {
+      openExisting(customer);
+      setField('Purchase limit', '0');
+
+      clickSave();
+
+      const req = expectRequest(httpMock, `${CLIENTS_URL}/7`, 'PATCH');
+      expect(req.request.body.purchaseLimit).toBeNull();
+      req.flush(customer);
+    });
+
+    it('shows an empty field for a company without a limit and keeps it unlimited on save', () => {
+      openExisting(apiClient({ id: 7, purchaseLimit: null, amountSpent: '80.00' }));
+
+      expect(input('Purchase limit').value).toBe('');
+      expect(input('Purchase limit').placeholder).toBe('No limit');
+
+      clickSave();
+
+      const req = expectRequest(httpMock, `${CLIENTS_URL}/7`, 'PATCH');
+      expect(req.request.body.purchaseLimit).toBeNull();
+      req.flush(customer);
+    });
+
+    it('rejects a negative limit with a field error and sends nothing', () => {
+      openExisting(customer);
+
+      setField('Purchase limit', '-50');
+
+      expect(fieldErrors()).toEqual(['Purchase limit cannot be negative']);
+
+      clickSave();
+
+      httpMock.expectNone(request => request.method === 'PATCH');
+
+      setField('Purchase limit', '50');
+      expect(fieldErrors()).toEqual([]);
+    });
+
     it('does not validate the limit field as touched text', () => {
       openExisting(customer);
 
@@ -1079,9 +1140,24 @@ describe('AccountsEditComponent', () => {
     });
 
     it('does not warn when the addresses could not be loaded', () => {
-      pending('AddressService.getAddressesByClient turns a failed request into an empty list, so the page claims the customer has no delivery address');
       openExisting(customer, { addresses: 'error' });
 
+      expect(warning()).toBeNull();
+    });
+
+    it('shows a load error with Retry on the addresses tab instead of an empty table', () => {
+      openExisting(customer, { addresses: 'error' });
+      selectTab('Addresses');
+
+      expect(textOf(host.querySelector('ui-load-error .load-error__message'))).toBe('The addresses could not be loaded.');
+      expect(tableRows()).toEqual([]);
+
+      (host.querySelector('ui-load-error .load-error__retry') as HTMLButtonElement).click();
+      expectRequest(httpMock, `${CLIENTS_URL}/7/addresses`).flush(collection([deliveryAddress]));
+      fixture.detectChanges();
+
+      expect(host.querySelector('ui-load-error')).toBeNull();
+      expect(tableRows().length).toBe(1);
       expect(warning()).toBeNull();
     });
 
@@ -1257,7 +1333,6 @@ describe('AccountsEditComponent', () => {
     });
 
     it('removes the postal code when it is emptied on an existing address', () => {
-      pending('An emptied postal code is left out of the PATCH body, so the old value survives the update');
       openAddresses();
       clickRowAction(fixture, 'Sonnenuhrgasse 4', 'Edit');
       fillAddress({ postalCode: '' });
@@ -1528,7 +1603,6 @@ describe('AccountsEditComponent', () => {
     }));
 
     it('does not keep a customer in the table when the assignment failed', fakeAsync(() => {
-      pending('The managed customers table is updated before the PATCH and never rolled back when it fails');
       openAgent();
       openCustomerPicker(candidates);
 
@@ -1539,6 +1613,19 @@ describe('AccountsEditComponent', () => {
       expect(tableRows().length).toBe(2);
       expect(tableRows().join(' ')).not.toContain('Gamma Foils');
     }));
+
+    it('puts a customer back in the table when removing it failed', () => {
+      openAgent();
+      selectTab('Customers');
+      const before = tableRows();
+
+      clickRowAction(fixture, 'Alpha Plastics', 'Remove');
+      expectRequest(httpMock, `${CLIENTS_URL}/7`, 'PATCH').flush('boom', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(tableRows()).toEqual(before);
+      expect(toast.error).toHaveBeenCalledOnceWith('Failed to update customers');
+    });
 
     it('does not mark the company form as changed when customers are assigned', () => {
       const confirmSpy = spyOn(window, 'confirm');

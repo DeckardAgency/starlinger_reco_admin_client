@@ -1,9 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, map, catchError, of } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { ClientAddress, CreateAddressDto, UpdateAddressDto } from '@models/client.model';
 import { environment } from '@env/environment';
-import { LoggerService } from '@core/services/logger.service';
 
 export interface AddressesResponse {
     '@context'?: string;
@@ -25,16 +24,13 @@ export class AddressService {
         })
     };
 
-    constructor(private http: HttpClient, private logger: LoggerService) {}
+    constructor(private http: HttpClient) {}
 
     getAddressesByClient(clientId: string): Observable<ClientAddress[]> {
         const url = `${environment.apiBaseUrl}/api/v1/clients/${clientId}/addresses`;
+        // Errors reach the caller: an empty list would read as "this client has no addresses".
         return this.http.get<AddressesResponse>(url).pipe(
-            map(response => response.member || []),
-            catchError(error => {
-                this.logger.error('Error loading addresses:', error);
-                return of([]);
-            })
+            map(response => response.member || [])
         );
     }
 
