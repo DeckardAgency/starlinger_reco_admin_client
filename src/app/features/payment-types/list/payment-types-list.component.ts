@@ -21,6 +21,7 @@ import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/co
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
 import { ApiFeedbackService } from '@core/services/api-feedback.service';
+import { settleAll } from '@shared/utils/settle-all.utils';
 import { updateRowOptimistically } from '@shared/utils/optimistic-update.utils';
 
 @Component({
@@ -68,6 +69,8 @@ export class PaymentTypesListComponent implements OnInit, AfterViewInit {
 
   // Loading state
   isLoading = signal(true);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
 
   // Sort state
   sortColumn = signal<string | null>(null);
@@ -136,12 +139,18 @@ export class PaymentTypesListComponent implements OnInit, AfterViewInit {
         this.paymentTypes.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
   }
 
   ngOnInit(): void {
+    this.loadPaymentTypes();
+  }
+
+  /** Requests the current page again after a failed load. */
+  retryLoad(): void {
     this.loadPaymentTypes();
   }
 
@@ -269,7 +278,7 @@ export class PaymentTypesListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadPaymentTypes();
       },
-      error: (error) => this.logger.error('Error deleting payment type:', error)
+      error: (error) => this.apiFeedback.failed('Failed to delete payment type', error)
     });
     this.closeDropdown();
   }
@@ -280,15 +289,10 @@ export class PaymentTypesListComponent implements OnInit, AfterViewInit {
     const confirmed = await this.alertService.confirm(`Are you sure you want to delete ${selected.length} payment type(s)?`, 'Delete');
     if (!confirmed) return;
 
-    const deleteOps = selected.map(p =>
-      this.paymentTypeService.deletePaymentType(String(p.id)).toPromise()
-    );
-    Promise.all(deleteOps).then(() => {
+    settleAll(selected.map(p => this.paymentTypeService.deletePaymentType(String(p.id)))).subscribe(batch => {
       this.selectAll.set(false);
       this.loadPaymentTypes();
-    }).catch(error => {
-      this.logger.error('Error bulk deleting payment types:', error);
-      this.loadPaymentTypes();
+      this.apiFeedback.deletesFailed('payment types', batch);
     });
   }
 

@@ -48,6 +48,8 @@
                             <div class="dashboard__spinner"></div>
                             <span>Loading orders...</span>
                         </div>
+                    } @else if (ordersLoadFailed) {
+                        <ui-load-error message="The recent orders could not be loaded." (retry)="loadDashboardData()"></ui-load-error>
                     } @else if (recentOrders.length === 0) {
                         <div class="dashboard__empty">
                             <ui-icon name="cart" size="xl"></ui-icon>
@@ -93,6 +95,8 @@
                             <div class="dashboard__spinner"></div>
                             <span>Loading...</span>
                         </div>
+                    } @else if (distributionLoadFailed) {
+                        <ui-load-error message="The order status distribution could not be loaded." (retry)="loadDashboardData()"></ui-load-error>
                     } @else if (orderDistribution.length === 0) {
                         <div class="dashboard__empty">
                             <span>No data available</span>

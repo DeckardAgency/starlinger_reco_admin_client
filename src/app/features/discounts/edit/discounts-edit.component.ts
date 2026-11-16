@@ -1,8 +1,8 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, signal, computed, ViewChild, TemplateRef, AfterViewInit, ChangeDetectorRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
-import { Subject, forkJoin } from 'rxjs';
-import { takeUntil, debounceTime, distinctUntilChanged, switchMap, finalize } from 'rxjs/operators';
+import { EMPTY, Subject, forkJoin } from 'rxjs';
+import { takeUntil, debounceTime, distinctUntilChanged, switchMap, finalize, catchError } from 'rxjs/operators';
 
 import { ToggleComponent } from '@app/ui-kit/atoms/toggle/toggle.component';
 import { SelectComponent } from '@app/ui-kit/atoms/select/select.component';
@@ -190,7 +190,13 @@ export class DiscountsEditComponent implements OnInit, OnDestroy, AfterViewInit 
         itemsPerPage: 20,
         'order[name]': 'asc',
         ...(term.trim() ? { search: term.trim() } : {})
-      })),
+      }).pipe(
+        // A failed lookup keeps the current options and must not end the typeahead.
+        catchError(error => {
+          this.logger.error('Error searching clients:', error);
+          return EMPTY;
+        })
+      )),
       takeUntil(this.destroy$)
     ).subscribe(response => {
       this.clientSearchResults = (response.clients || []).map(c => {

@@ -393,7 +393,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       { key: 'checkbox', label: '', width: '56px', headerTemplate: this.relatedCheckboxHeaderTemplate, template: this.relatedCheckboxTemplate },
       { key: 'productId', label: 'Product ID', width: '112px' },
       { key: 'code', label: 'Code', width: '128px' },
-      { key: 'name', label: 'Product', sortable: true },
+      { key: 'name', label: 'Product' },
       { key: 'status', label: 'Status', width: '96px', template: this.statusTemplate },
       { key: 'sortOrder', label: 'Sort order', width: '128px', template: this.sortOrderTemplate },
       { key: 'actions', label: '', width: '134px', template: this.removeActionsTemplate }
@@ -487,12 +487,18 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private loadAvailableProducts(): void {
+    // Search, paging and sorting travel together, so paging through search results works.
+    const params: Record<string, string | number> = { page: this.currentPage(), itemsPerPage: this.itemsPerPage };
     const query = this.searchQuery();
-    const obs = query
-      ? this.productService.searchProducts(query)
-      : this.productService.getProducts({ page: this.currentPage(), itemsPerPage: this.itemsPerPage });
+    if (query) {
+      params['name'] = query;
+    }
+    const sortDirection = this.sortDirection();
+    if (this.sortColumn() === 'name' && sortDirection) {
+      params['order[name]'] = sortDirection;
+    }
 
-    obs.pipe(takeUntil(this.destroy$))
+    this.productService.getProducts(params).pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (response) => {
           this.availableProducts.set((response.member || []).map(p => this.toRelatedProduct(p)));
@@ -861,6 +867,8 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   onSort(event: SortEvent): void {
     this.sortColumn.set(event.column);
     this.sortDirection.set(event.direction);
+    this.currentPage.set(1);
+    this.loadAvailableProducts();
   }
 
   // Pagination

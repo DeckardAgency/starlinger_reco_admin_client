@@ -12,8 +12,9 @@ export class CountryService extends BaseHttpService {
   // Cache observable to avoid repeated API calls for reference data
   private allCountries$: Observable<CountriesCollection> | null = null;
 
+  /** The countries collection is not paginated on the server: every call returns all matching countries. */
   getCountries(params: Record<string, string | number | boolean> = {}): Observable<CountriesCollection> {
-    const httpParams = this.buildParams({ page: 1, itemsPerPage: 30, ...params });
+    const httpParams = this.buildParams(params);
     return this.getWithJsonLd<CountriesCollection>(this.endpoint, httpParams);
   }
 
@@ -23,7 +24,6 @@ export class CountryService extends BaseHttpService {
    */
   getAllCountries(): Observable<CountriesCollection> {
     if (!this.allCountries$) {
-      // The countries endpoint has pagination disabled server-side: one call returns them all.
       this.allCountries$ = this.getCountries({ 'order[name]': 'asc' }).pipe(
         catchError(error => {
           this.allCountries$ = null;

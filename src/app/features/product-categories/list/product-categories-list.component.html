@@ -26,10 +26,12 @@
     <div class="table-container">
       @if (isLoading()) {
         <p>Loading product categories...</p>
-      } @else if (productCategories().length === 0) {
+      } @else if (productCategories().length === 0 && !loadFailed()) {
         <p class="empty-state">No product categories found</p>
       } @else {
         <ui-data-table
+          [loadError]="loadFailed() ? 'The product categories could not be loaded.' : null"
+          (retry)="retryLoad()"
           [columns]="columns"
           [data]="productCategories()"
           [sortColumn]="sortColumn()"

@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, OnInit, OnDestroy, inject, ViewChild, TemplateRef, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged, switchMap, finalize } from 'rxjs';
+import { EMPTY, Subject, catchError, takeUntil, debounceTime, distinctUntilChanged, switchMap, finalize } from 'rxjs';
 
 import { BreadcrumbsComponent, BreadcrumbItem } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { BadgeComponent, BadgeVariant } from '@app/ui-kit/atoms/badge/badge.component';
@@ -333,7 +333,13 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
         itemsPerPage: 20,
         'order[name]': 'asc',
         ...(term.trim() ? { search: term.trim() } : {})
-      })),
+      }).pipe(
+        // A failed lookup keeps the current options and must not end the typeahead.
+        catchError(error => {
+          this.logger.error('[ShopOrdersEdit] Error searching clients:', error);
+          return EMPTY;
+        })
+      )),
       takeUntil(this.destroy$)
     ).subscribe(response => this.applyClientSearchResults(response.clients));
 
@@ -1011,11 +1017,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     const orderData = this.order();
     if (!orderData.id) return;
     const orderNumber = orderData.internalRef || String(orderData.id);
-    this.orderService.exportOrdersToExcel(
-      undefined,
-      undefined,
-      { query: orderNumber }
-    ).subscribe({
+    this.orderService.exportOrdersToExcel({ orderNumber }).subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');

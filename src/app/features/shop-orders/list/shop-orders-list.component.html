@@ -23,9 +23,11 @@
         [columns]="columnDefs"
         (columnsChange)="onColumnsChange($event)">
       </app-column-selector>
-      <button class="btn btn--icon" (click)="onExport()" type="button">
-        <ui-icon name="download" size="sm"></ui-icon>
-      </button>
+      @if (canExport()) {
+        <button class="btn btn--icon" (click)="onExport()" type="button" title="Export the orders of this tab" aria-label="Export the orders of this tab">
+          <ui-icon name="download" size="sm"></ui-icon>
+        </button>
+      }
     </ui-list-header>
 
     <!-- Table Container -->
@@ -40,10 +42,12 @@
 
       @if (isLoading()) {
         <div class="loading-state">Loading shop orders...</div>
-      } @else if (orders().length === 0) {
+      } @else if (orders().length === 0 && !loadFailed()) {
         <div class="empty-state">No shop orders found</div>
       } @else {
         <ui-data-table
+          [loadError]="loadFailed() ? 'The orders could not be loaded.' : null"
+          (retry)="retryLoad()"
           [columns]="columns"
           [data]="orders()"
           [sortColumn]="sortColumn()"

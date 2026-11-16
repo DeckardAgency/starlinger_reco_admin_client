@@ -41,7 +41,7 @@
 
     <!-- Export Button -->
     @if (showExportButton) {
-      <button class="btn btn--icon" (click)="onExport()" type="button">
+      <button class="btn btn--icon" (click)="onExport()" type="button" [title]="exportLabel" [attr.aria-label]="exportLabel">
         <ui-icon name="export" size="sm"></ui-icon>
       </button>
     }

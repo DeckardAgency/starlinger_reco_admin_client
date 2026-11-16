@@ -5,6 +5,7 @@ import { ActivatedRoute, Route, Router, provideRouter } from '@angular/router';
 
 import { LoggerService } from '@core/services/logger.service';
 import { AlertService } from '@services/alert.service';
+import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 import { routes } from '../../../app.routes';
 import {
   CLIENTS_URL,
@@ -28,6 +29,7 @@ describe('AccountsListComponent', () => {
   let router: Router;
   let route: RouteStub;
   let confirm: jasmine.Spy;
+  let toastError: jasmine.Spy;
 
   const acme = apiClient({ id: 7, name: 'Acme Recycling', code: 'ACME', purchaseLimit: '1500.00', amountSpent: '250.50' });
   const borealis = apiClient({ id: 8, name: 'Borealis', code: 'BOR', email: null, vatNumber: null, isActive: false });
@@ -108,6 +110,7 @@ describe('AccountsListComponent', () => {
     router = TestBed.inject(Router);
     spyOn(router, 'navigate').and.resolveTo(true);
     confirm = spyOn(TestBed.inject(AlertService), 'confirm');
+    toastError = spyOn(TestBed.inject(ToastService), 'error').and.returnValue('toast-id');
   });
 
   afterEach(() => {
@@ -325,7 +328,7 @@ describe('AccountsListComponent', () => {
       expect(textOf(host.querySelector('.empty-state'))).toBe('No agents found');
     });
 
-    it('stops loading and drops the rows when the request fails', () => {
+    it('stops loading and shows a load error with Retry when the request fails', () => {
       createLoaded('customer', [acme], { totalItems: 65 });
 
       (buttonByText(host.querySelector('ui-pagination') as HTMLElement, '2') as HTMLButtonElement).click();
@@ -333,8 +336,17 @@ describe('AccountsListComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.isLoading()).toBeFalse();
-      expect(rows()).toEqual([]);
+      expect(host.querySelectorAll('tbody tr:not(.data-table__row--empty)').length).toBe(0);
+      expect(textOf(host.querySelector('ui-load-error .load-error__message'))).toBe('The companies could not be loaded.');
+      expect(host.querySelector('.empty-state')).toBeNull();
       expect(textOf(host.querySelector('.table-container'))).not.toContain('Loading');
+
+      (host.querySelector('ui-load-error .load-error__retry') as HTMLButtonElement).click();
+      const retry = listRequest();
+      expect(retry.request.params.get('page')).toBe('2');
+      respond(retry, [acme]);
+
+      expect(host.querySelector('ui-load-error')).toBeNull();
     });
 
     it('reloads the page and the counter on refresh', () => {
@@ -491,6 +503,17 @@ describe('AccountsListComponent', () => {
       expect(cleared.request.params.has('order[name]')).toBeFalse();
       expect(cleared.request.params.get('order[id]')).toBe('desc');
       respond(cleared, [acme, borealis]);
+    });
+
+    it('sorts the Status column by the isActive flag', () => {
+      createLoaded('customer', [acme, borealis]);
+
+      clickHeader('Status');
+      const request = listRequest();
+
+      expect(request.request.params.get('order[isActive]')).toBe('asc');
+      expect(request.request.params.has('order[status]')).toBeFalse();
+      respond(request, [acme, borealis]);
     });
 
     it('returns to the first page when the sort changes', () => {
@@ -711,6 +734,8 @@ describe('AccountsListComponent', () => {
 
       expect(listRequests().length).toBe(0);
       expect(rows().length).toBe(2);
+      expect(toastError).toHaveBeenCalledTimes(1);
+      expect(toastError.calls.mostRecent().args[0]).toMatch(/^Failed to delete ".+": In use$/);
     }));
 
     it('closes the row menu after an action was chosen', () => {
@@ -719,6 +744,37 @@ describe('AccountsListComponent', () => {
       clickRowAction(fixture, 'Acme Recycling', 'Edit');
 
       expect(host.querySelector('.dropdown-menu')).toBeNull();
+    });
+  });
+
+  describe('export', () => {
+    const EXPORT_URL = CLIENTS_URL.replace('/api/v1/clients', '/api/clients/export/excel');
+
+    function exportButton(): HTMLButtonElement {
+      return host.querySelector('ui-list-header button[aria-label="Export all"]') as HTMLButtonElement;
+    }
+
+    it('is labelled "Export all" and sends no list filter, because the export ignores them', () => {
+      spyOn(HTMLAnchorElement.prototype, 'click');
+      createLoaded('customer', [acme, borealis]);
+      clickHeader('Name');
+      respond(listRequest(), [acme, borealis]);
+
+      expect(exportButton().title).toBe('Export all');
+      exportButton().click();
+      const request = httpMock.expectOne(r => r.url === EXPORT_URL);
+
+      expect(request.request.params.keys()).toEqual([]);
+      request.flush(new Blob(['xlsx']));
+    });
+
+    it('tells the user when the export fails', () => {
+      createLoaded('customer', [acme]);
+
+      exportButton().click();
+      httpMock.expectOne(r => r.url === EXPORT_URL).flush(new Blob([]), { status: 500, statusText: 'Server Error' });
+
+      expect(toastError).toHaveBeenCalledOnceWith('Failed to export the companies');
     });
   });
 });

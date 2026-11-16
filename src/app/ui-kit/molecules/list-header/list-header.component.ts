@@ -57,6 +57,11 @@ export class ListHeaderComponent {
   @Input({ transform: booleanAttribute }) showExportButton = false;
 
   /**
+   * Tooltip and accessible name of the export button; "Export all" where the export ignores the list filters
+   */
+  @Input() exportLabel = 'Export';
+
+  /**
    * Whether to show the bulk delete button
    */
   @Input({ transform: booleanAttribute }) showBulkDeleteButton = false;

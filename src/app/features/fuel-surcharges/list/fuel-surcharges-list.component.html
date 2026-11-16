@@ -23,6 +23,8 @@
 
     <div class="table-container">
       <ui-data-table
+        [loadError]="loadFailed() ? 'The fuel surcharges could not be loaded.' : null"
+        (retry)="retryLoad()"
         [columns]="columns"
         [data]="fuelSurcharges()"
         [sortColumn]="sortColumn()"

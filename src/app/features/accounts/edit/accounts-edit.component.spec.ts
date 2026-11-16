@@ -40,7 +40,7 @@ interface LoadOptions {
   query?: Record<string, string>;
   addresses?: Record<string, unknown>[] | 'error';
   users?: Record<string, unknown>[];
-  orders?: Record<string, unknown>[];
+  orders?: Record<string, unknown>[] | 'error';
   ordersTotal?: number;
 }
 
@@ -133,8 +133,13 @@ describe('AccountsEditComponent', () => {
       addresses.flush(collection(options.addresses ?? [deliveryAddress]));
     }
     expectRequest(httpMock, `${CLIENTS_URL}/${id}`).flush(client);
-    const orders = options.orders ?? [];
-    expectRequest(httpMock, ORDERS_URL).flush(collection(orders, options.ordersTotal ?? orders.length));
+    const ordersRequest = expectRequest(httpMock, ORDERS_URL);
+    if (options.orders === 'error') {
+      ordersRequest.flush('boom', { status: 500, statusText: 'Server Error' });
+    } else {
+      const orders = options.orders ?? [];
+      ordersRequest.flush(collection(orders, options.ordersTotal ?? orders.length));
+    }
     fixture.detectChanges();
   }
 
@@ -1143,6 +1148,19 @@ describe('AccountsEditComponent', () => {
       openExisting(customer, { addresses: 'error' });
 
       expect(warning()).toBeNull();
+    });
+
+    it('shows a load error with Retry on the shop orders tab instead of an empty table', () => {
+      openExisting(customer, { orders: 'error' });
+      selectTab('Shop orders');
+
+      expect(textOf(host.querySelector('ui-load-error .load-error__message'))).toBe('The orders could not be loaded.');
+
+      (host.querySelector('ui-load-error .load-error__retry') as HTMLButtonElement).click();
+      expectRequest(httpMock, ORDERS_URL).flush(collection([]));
+      fixture.detectChanges();
+
+      expect(host.querySelector('ui-load-error')).toBeNull();
     });
 
     it('shows a load error with Retry on the addresses tab instead of an empty table', () => {

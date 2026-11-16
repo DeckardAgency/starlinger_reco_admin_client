@@ -1,5 +1,6 @@
 import { Component, ChangeDetectionStrategy, Input, Output, EventEmitter, TemplateRef, HostBinding, ViewChild, ElementRef, OnDestroy, NgZone, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { LoadErrorComponent } from '../../molecules/load-error/load-error.component';
 
 export interface TableColumn {
   key: string;
@@ -33,7 +34,7 @@ export interface SortEvent {
 @Component({
   selector: 'ui-data-table',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, LoadErrorComponent],
   templateUrl: './data-table.component.html',
   styleUrls: ['./data-table.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -50,6 +51,11 @@ export class DataTableComponent implements OnDestroy {
   @Input() showHeaders: boolean = true;
   @Input() emptyMessage: string = 'No results';
   @Input() trackByKey: string = 'id';
+  /**
+   * Message of a failed load. While set, the table shows it with a Retry button
+   * instead of rows, so a failed request cannot be mistaken for an empty list.
+   */
+  @Input() loadError: string | null = null;
 
   // Styling inputs - these set CSS custom properties on the host element
   @Input() border?: string;
@@ -78,6 +84,7 @@ export class DataTableComponent implements OnDestroy {
   get rowHoverBackgroundStyle() { return this.rowHoverBackground; }
 
   @Output() sort = new EventEmitter<SortEvent>();
+  @Output() retry = new EventEmitter<void>();
 
   // Drag-to-scroll state
   isDragging = false;

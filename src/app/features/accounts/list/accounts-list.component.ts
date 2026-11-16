@@ -20,6 +20,7 @@ import { TableActionsDropdownComponent, TableAction } from '@app/ui-kit/molecule
 import { TableFooterComponent } from '@app/ui-kit/molecules/table-footer/table-footer.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
 
 @Component({
   selector: 'app-accounts-list',
@@ -42,6 +43,7 @@ import { LoggerService } from '@core/services/logger.service';
 })
 export class AccountsListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private cdr = inject(ChangeDetectorRef);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -81,6 +83,8 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
     { value: 'missing-address', label: 'Missing delivery address' }
   ];
   isLoading = signal(true);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
   sortColumn = signal<string | null>(null);
   sortDirection = signal<'asc' | 'desc' | null>(null);
   openDropdownId: string | null = null;
@@ -135,6 +139,7 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
         this.clients.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
@@ -207,6 +212,11 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
     );
   }
 
+  /** Requests the current page again after a failed load. */
+  retryLoad(): void {
+    this.loadClients();
+  }
+
   private loadClients(): void {
     this.isLoading.set(true);
     this.loadRequest$.next();
@@ -225,9 +235,13 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
     }
     this.clientService.getClients({ isClientAgent: false, hasActiveDeliveryAddress: false, itemsPerPage: 1 })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(response => {
-        this.missingAddressCount.set(response.totalClients || 0);
-        this.cdr.markForCheck();
+      .subscribe({
+        next: response => {
+          this.missingAddressCount.set(response.totalClients || 0);
+          this.cdr.markForCheck();
+        },
+        // The count is only a hint above the list; the list itself reports a failed load.
+        error: error => this.logger.error('Failed to load the missing-address count:', error)
       });
   }
 
@@ -250,7 +264,8 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
     const sortCol = this.sortColumn();
     const sortDir = this.sortDirection();
     if (sortCol && sortDir) {
-      params[`order[${sortCol}]`] = sortDir;
+      // The Status column shows the isActive flag.
+      params[`order[${sortCol === 'status' ? 'isActive' : sortCol}]`] = sortDir;
     } else {
       // Default: newest clients first
       params['order[id]'] = 'desc';
@@ -297,11 +312,7 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
   }
 
   onExport(): void {
-    this.clientService.exportToExcel(
-      this.sortColumn() || undefined,
-      this.sortDirection() || undefined,
-      this.searchQuery() || undefined
-    ).subscribe({
+    this.clientService.exportToExcel().subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -310,7 +321,7 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
         a.click();
         window.URL.revokeObjectURL(url);
       },
-      error: (err) => this.logger.error('Export failed:', err)
+      error: (err) => this.apiFeedback.failed('Failed to export the companies', err)
     });
   }
 
@@ -347,7 +358,7 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadClients();
       },
-      error: (error) => this.logger.error('Error deleting client:', error)
+      error: (error) => this.apiFeedback.failed(`Failed to delete "${account.name}"`, error)
     });
   }
 

@@ -26,10 +26,12 @@
     <div class="table-container">
       @if (isLoading()) {
         <p>Loading countries...</p>
-      } @else if (countries().length === 0) {
+      } @else if (countries().length === 0 && !loadFailed()) {
         <p class="empty-state">No countries found</p>
       } @else {
         <ui-data-table
+          [loadError]="loadFailed() ? 'The countries could not be loaded.' : null"
+          (retry)="retryLoad()"
           [columns]="columns"
           [data]="countries()"
           [sortColumn]="sortColumn()"
@@ -40,13 +42,9 @@
     </div>
 
     <ui-table-footer
-      [showingFrom]="showingFrom()"
-      [showingTo]="showingTo()"
+      [showingFrom]="1"
+      [showingTo]="totalItems()"
       [totalItems]="totalItems()"
-      [showPagination]="true"
-      [currentPage]="currentPage()"
-      [itemsPerPage]="itemsPerPage()"
-      (pageChange)="onPageChange($event)"
     ></ui-table-footer>
   </main>
 </div>

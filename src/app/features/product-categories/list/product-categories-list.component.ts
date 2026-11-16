@@ -16,11 +16,12 @@ import {
 import { ProductCategory } from '@core/models/product-category.model';
 import { ProductCategoryService } from '@core/services/http/product-category.service';
 import { AlertService } from '@services/alert.service';
-import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
+import { settleAll } from '@shared/utils/settle-all.utils';
 
 interface ProductCategoryRow extends ProductCategory {
   selected?: boolean;
@@ -46,11 +47,11 @@ interface ProductCategoryRow extends ProductCategory {
 })
 export class ProductCategoriesListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private productCategoryService = inject(ProductCategoryService);
   private alertService = inject(AlertService);
-  private toastService = inject(ToastService);
   private destroyRef = inject(DestroyRef);
   private columnSettingsService = inject(ColumnSettingsService);
 
@@ -68,6 +69,8 @@ export class ProductCategoriesListComponent implements OnInit, AfterViewInit {
 
   // Loading state
   isLoading = signal(true);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
 
   // Sort state
   sortColumn = signal<string | null>(null);
@@ -144,12 +147,18 @@ export class ProductCategoriesListComponent implements OnInit, AfterViewInit {
         this.productCategories.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
   }
 
   ngOnInit(): void {
+    this.loadProductCategories();
+  }
+
+  /** Requests the current page again after a failed load. */
+  retryLoad(): void {
     this.loadProductCategories();
   }
 
@@ -200,7 +209,8 @@ export class ProductCategoriesListComponent implements OnInit, AfterViewInit {
       { key: 'id', label: 'ID', sortable: true, width: '112px' },
       { key: 'name', label: 'Name', sortable: true },
       { key: 'productGroupCode', label: 'Code', sortable: true, width: '120px' },
-      { key: 'totalProducts', label: 'Products', sortable: true, width: '100px' },
+      // A computed count: the API cannot order by it.
+      { key: 'totalProducts', label: 'Products', sortable: false, width: '100px' },
       { key: 'isActive', label: 'Active', sortable: true, width: '100px', template: this.activeTemplate },
       { key: 'showOnHomepage', label: 'Homepage', sortable: true, width: '120px', template: this.homepageTemplate },
       { key: 'actions', label: '', sortable: false, width: '64px', template: this.actionsTemplate }
@@ -278,10 +288,7 @@ export class ProductCategoriesListComponent implements OnInit, AfterViewInit {
         next: () => {
           this.loadProductCategories();
         },
-        error: (error) => {
-          this.logger.error('Failed to delete product category:', error);
-          this.toastService.error('Failed to delete product category');
-        }
+        error: (error) => this.apiFeedback.failed('Failed to delete product category', error)
       });
     }
     this.closeDropdown();
@@ -291,12 +298,9 @@ export class ProductCategoriesListComponent implements OnInit, AfterViewInit {
     const selected = this.productCategories().filter(p => p.selected);
     const confirmed = await this.alertService.confirm(`Are you sure you want to delete ${selected.length} product category(ies)?`, 'Delete');
     if (confirmed) {
-      selected.forEach(p => {
-        this.productCategoryService.deleteProductCategory(String(p.id)).subscribe({
-          next: () => {
-            this.loadProductCategories();
-          }
-        });
+      settleAll(selected.map(p => this.productCategoryService.deleteProductCategory(String(p.id)))).subscribe(batch => {
+        this.loadProductCategories();
+        this.apiFeedback.deletesFailed('product categories', batch);
       });
     }
     this.selectAll.set(false);

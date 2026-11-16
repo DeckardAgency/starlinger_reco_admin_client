@@ -24,6 +24,8 @@
 
     <div class="table-container">
       <ui-data-table
+        [loadError]="loadFailed() ? 'The payment types could not be loaded.' : null"
+        (retry)="retryLoad()"
         [columns]="columns"
         [data]="paymentTypes()"
         [sortColumn]="sortColumn()"

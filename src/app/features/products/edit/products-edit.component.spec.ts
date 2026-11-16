@@ -1555,8 +1555,10 @@ describe('ProductsEditComponent', () => {
       type(searchBox(), 'gasket');
 
       const request = expectAvailable();
-      expect(request.request.params.keys()).toEqual(['name']);
+      expect(request.request.params.keys().sort()).toEqual(['itemsPerPage', 'name', 'page']);
       expect(request.request.params.get('name')).toBe('gasket');
+      expect(request.request.params.get('page')).toBe('1');
+      expect(request.request.params.get('itemsPerPage')).toBe('13');
       request.flush(collection([listProduct(50, 'Gasket', 'GA-50')]));
       fixture.detectChanges();
 
@@ -1594,7 +1596,6 @@ describe('ProductsEditComponent', () => {
     });
 
     it('requests the chosen page while a search is active', () => {
-      pending('Paging through search results repeats the first page because the search request carries no page');
       openLinks();
       type(searchBox(), 'gasket');
       expectAvailable().flush(collection([listProduct(50, 'Gasket', 'GA-50')], 40));
@@ -1604,6 +1605,25 @@ describe('ProductsEditComponent', () => {
       const request = expectAvailable();
       expect(request.request.params.get('name')).toBe('gasket');
       expect(request.request.params.get('page')).toBe('2');
+    });
+
+    it('sorts the available products by name on the server and returns to the first page', () => {
+      openLinks();
+      fixture.debugElement.query(By.directive(TableFooterComponent)).triggerEventHandler('pageChange', 2);
+      expectAvailable().flush(collection(AVAILABLE, 40));
+      fixture.detectChanges();
+
+      click(byText('th', 'Name', one(AVAILABLE_TABLE)));
+
+      const request = expectAvailable();
+      expect(request.request.params.get('order[name]')).toBe('asc');
+      expect(request.request.params.get('page')).toBe('1');
+    });
+
+    it('offers no sort on the linked parts, which are listed in their sort order', () => {
+      openLinks('Alternative parts');
+
+      expect(all('.data-table__header-cell--sortable').map(text)).toEqual(['Name']);
     });
 
     it('adds a product as an alternative after the last sort position', () => {

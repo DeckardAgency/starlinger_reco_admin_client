@@ -6,6 +6,8 @@ import { PerformanceOverviewComponent } from '@shared/components/performance-ove
 import { IconComponent } from '@app/ui-kit';
 import { DashboardService, DashboardOrder, StatusDistribution } from '@core/services/http/dashboard.service';
 import { formatMoney } from '@shared/utils/money.utils';
+import { LoggerService } from '@core/services/logger.service';
+import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 
 /** Precomputed display row so the template avoids per-row method calls. */
 interface DashboardOrderRow {
@@ -24,7 +26,8 @@ interface DashboardOrderRow {
     imports: [
         CommonModule,
         PerformanceOverviewComponent,
-        IconComponent
+        IconComponent,
+        LoadErrorComponent
     ],
     templateUrl: './admin-dashboard.component.html',
     styleUrls: ['./admin-dashboard.component.scss'],
@@ -34,10 +37,13 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     private router = inject(Router);
     private dashboardService = inject(DashboardService);
     private cdr = inject(ChangeDetectorRef);
+    private logger = inject(LoggerService);
     private destroy$ = new Subject<void>();
 
     isLoadingOrders = true;
     isLoadingDistribution = true;
+    ordersLoadFailed = false;
+    distributionLoadFailed = false;
 
     recentOrders: DashboardOrderRow[] = [];
     orderDistribution: StatusDistribution[] = [];
@@ -108,12 +114,15 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (orders) => {
+                    this.ordersLoadFailed = false;
                     this.recentOrders = orders.map(order => this.mapOrderToRow(order));
                     this.isLoadingOrders = false;
                     this.cdr.markForCheck();
                 },
-                error: () => {
+                error: (error) => {
+                    this.logger.error('Error loading recent orders:', error);
                     this.isLoadingOrders = false;
+                    this.ordersLoadFailed = true;
                     this.cdr.markForCheck();
                 }
             });
@@ -122,13 +131,16 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (data) => {
+                    this.distributionLoadFailed = false;
                     this.orderDistribution = data.distribution;
                     this.totalOrders = data.total;
                     this.isLoadingDistribution = false;
                     this.cdr.markForCheck();
                 },
-                error: () => {
+                error: (error) => {
+                    this.logger.error('Error loading the order status distribution:', error);
                     this.isLoadingDistribution = false;
+                    this.distributionLoadFailed = true;
                     this.cdr.markForCheck();
                 }
             });

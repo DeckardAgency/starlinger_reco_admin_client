@@ -19,6 +19,8 @@
 
     <div class="table-container">
       <ui-data-table
+        [loadError]="loadFailed() ? 'The discounts could not be loaded.' : null"
+        (retry)="retryLoad()"
         [columns]="columns"
         [data]="discounts()"
         [sortColumn]="sortColumn()"

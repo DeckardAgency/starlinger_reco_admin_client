@@ -25,12 +25,17 @@
       </tr>
     </thead>
     <tbody class="data-table__body">
-      <tr *ngIf="data.length === 0" class="data-table__row data-table__row--empty">
+      <tr *ngIf="loadError" class="data-table__row data-table__row--empty data-table__row--error">
+        <td class="data-table__cell data-table__cell--empty" [attr.colspan]="columns.length">
+          <ui-load-error [message]="loadError" (retry)="retry.emit()"></ui-load-error>
+        </td>
+      </tr>
+      <tr *ngIf="!loadError && data.length === 0" class="data-table__row data-table__row--empty">
         <td class="data-table__cell data-table__cell--empty" [attr.colspan]="columns.length">
           {{ emptyMessage }}
         </td>
       </tr>
-      <tr *ngFor="let row of data; trackBy: trackByRow" class="data-table__row">
+      <tr *ngFor="let row of loadError ? [] : data; trackBy: trackByRow" class="data-table__row">
         <td
           *ngFor="let column of columns; trackBy: trackByColumn"
           class="data-table__cell"

@@ -23,6 +23,7 @@ import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobil
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
 
 // Filter types
 type HasClientFilter = 'all' | 'yes' | 'no';
@@ -54,6 +55,7 @@ interface RoleOption {
 })
 export class UsersListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private userService = inject(UserService);
@@ -75,6 +77,8 @@ export class UsersListComponent implements OnInit, AfterViewInit {
 
   // Loading state
   isLoading = signal(true);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
 
   // Sort state
   sortColumn = signal<string | null>(null);
@@ -167,6 +171,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
         this.users.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
@@ -174,6 +179,11 @@ export class UsersListComponent implements OnInit, AfterViewInit {
 
   ngOnInit(): void {
     this.loadAttentionCount();
+    this.loadUsers();
+  }
+
+  /** Requests the current page again after a failed load. */
+  retryLoad(): void {
     this.loadUsers();
   }
 
@@ -212,7 +222,8 @@ export class UsersListComponent implements OnInit, AfterViewInit {
     const sortCol = this.sortColumn();
     const sortDir = this.sortDirection();
     if (sortCol && sortDir) {
-      params[`order[${sortCol}]`] = sortDir;
+      // The API has no combined name to sort by; the column shows the first name first.
+      params[`order[${sortCol === 'name' ? 'firstName' : sortCol}]`] = sortDir;
     }
 
     return params;
@@ -366,7 +377,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadUsers();
       },
-      error: (error) => this.logger.error('Error deleting user:', error)
+      error: (error) => this.apiFeedback.failed('Failed to delete user', error)
     });
     this.closeDropdown();
   }
@@ -415,11 +426,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
   }
 
   onExport(): void {
-    this.userService.exportToExcel(
-      this.sortColumn() || undefined,
-      this.sortDirection() || undefined,
-      this.searchQuery() || undefined
-    ).subscribe({
+    this.userService.exportToExcel().subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -428,7 +435,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
         a.click();
         window.URL.revokeObjectURL(url);
       },
-      error: (err) => this.logger.error('Export failed:', err)
+      error: (err) => this.apiFeedback.failed('Failed to export the users', err)
     });
   }
 }

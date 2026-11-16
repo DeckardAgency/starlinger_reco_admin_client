@@ -19,6 +19,8 @@ import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobil
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
+import { settleAll } from '@shared/utils/settle-all.utils';
 
 @Component({
   selector: 'app-packaging-prices-list',
@@ -39,6 +41,7 @@ import { LoggerService } from '@core/services/logger.service';
 })
 export class PackagingPricesListComponent implements AfterViewInit, OnInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private packagingPriceService = inject(PackagingPriceService);
@@ -65,6 +68,8 @@ export class PackagingPricesListComponent implements AfterViewInit, OnInit {
 
   // Loading state
   isLoading = signal(false);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
 
   // Sort state
   sortColumn = signal<string | null>(null);
@@ -136,12 +141,18 @@ export class PackagingPricesListComponent implements AfterViewInit, OnInit {
         this.packagingPrices.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
   }
 
   ngOnInit(): void {
+    this.loadPackagingPrices();
+  }
+
+  /** Requests the current page again after a failed load. */
+  retryLoad(): void {
     this.loadPackagingPrices();
   }
 
@@ -271,9 +282,7 @@ export class PackagingPricesListComponent implements AfterViewInit, OnInit {
       next: () => {
         this.loadPackagingPrices();
       },
-      error: (error) => {
-        this.logger.error('Error deleting packaging price:', error);
-      }
+      error: (error) => this.apiFeedback.failed('Failed to delete packaging price', error)
     });
     this.closeDropdown();
   }
@@ -284,16 +293,10 @@ export class PackagingPricesListComponent implements AfterViewInit, OnInit {
     const confirmed = await this.alertService.confirm(`Are you sure you want to delete ${selected.length} packaging price(s)?`, 'Delete');
     if (!confirmed) return;
 
-    const deletePromises = selected.map(pp =>
-      this.packagingPriceService.deletePackagingPrice(String(pp.id)).toPromise()
-    );
-
-    Promise.all(deletePromises).then(() => {
+    settleAll(selected.map(pp => this.packagingPriceService.deletePackagingPrice(String(pp.id)))).subscribe(batch => {
       this.selectAll.set(false);
       this.loadPackagingPrices();
-    }).catch(error => {
-      this.logger.error('Error bulk deleting packaging prices:', error);
-      this.loadPackagingPrices();
+      this.apiFeedback.deletesFailed('packaging prices', batch);
     });
   }
 

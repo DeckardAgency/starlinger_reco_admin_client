@@ -89,6 +89,17 @@ describe('API services with their own endpoints', () => {
       expect(result.totalPages).toBe(1);
     });
 
+    it('passes a failed list request on to the caller instead of an empty page', () => {
+      let result: unknown = 'nothing emitted';
+      let error: HttpErrorResponse | undefined;
+      service.getClients().subscribe({ next: value => (result = value), error: (e: HttpErrorResponse) => (error = e) });
+
+      httpMock.expectOne(r => r.url === url).flush(null, { status: 500, statusText: 'Server Error' });
+
+      expect(result).toBe('nothing emitted');
+      expect(error?.status).toBe(500);
+    });
+
     it('reads, creates, updates and deletes a client', () => {
       service.getClient('4').subscribe();
       httpMock.expectOne(`${url}/4`).flush({ id: 4 });
@@ -128,14 +139,14 @@ describe('API services with their own endpoints', () => {
 
     it('exports to Excel as a blob', () => {
       let blob: Blob | undefined;
-      service.exportToExcel('name', 'asc', 'acme').subscribe(value => (blob = value));
+      service.exportToExcel().subscribe(value => (blob = value));
 
       const req = httpMock.expectOne(r => r.url === `${environment.apiBaseUrl}/api/clients/export/excel`);
       expect(req.request.method).toBe('GET');
       expect(req.request.headers.get('Accept')).toBe(XLSX);
       expect(req.request.responseType).toBe('blob');
-      expect(req.request.params.get('order[name]')).toBe('asc');
-      expect(req.request.params.get('name')).toBe('acme');
+      // The export endpoint reads no parameters, so none are sent.
+      expect(req.request.params.keys()).toEqual([]);
       req.flush(new Blob(['abc']));
 
       expect(blob?.size).toBe(3);
@@ -147,6 +158,17 @@ describe('API services with their own endpoints', () => {
     const url = `${API}/orders`;
 
     beforeEach(() => (service = TestBed.inject(OrderService)));
+
+    it('passes a failed list request on to the caller instead of an empty page', () => {
+      let result: unknown = 'nothing emitted';
+      let error: HttpErrorResponse | undefined;
+      service.getOrders().subscribe({ next: value => (result = value), error: (e: HttpErrorResponse) => (error = e) });
+
+      httpMock.expectOne(r => r.url === url).flush(null, { status: 503, statusText: 'Service Unavailable' });
+
+      expect(result).toBe('nothing emitted');
+      expect(error?.status).toBe(503);
+    });
 
     it('lists with paging, filters and a status filter, mapping member and totalItems', () => {
       let result: any;
@@ -214,17 +236,14 @@ describe('API services with their own endpoints', () => {
     });
 
     it('exports the filtered list to Excel as a blob', () => {
-      service.exportOrdersToExcel('createdAt', 'desc', { query: 'RE-100', clientId: '4' }, { status: ['paid', 'shipped'], isDraft: false })
-        .subscribe();
+      service.exportOrdersToExcel({ orderNumber: 'RE-100', status: ['paid', 'shipped'] }).subscribe();
 
       const req = httpMock.expectOne(r => r.url === `${environment.apiBaseUrl}/api/orders/export/excel`);
       expect(req.request.headers.get('Accept')).toBe(XLSX);
       expect(req.request.responseType).toBe('blob');
-      expect(req.request.params.get('order[createdAt]')).toBe('desc');
+      // Only the parameters the export endpoint reads.
+      expect(req.request.params.keys().sort()).toEqual(['orderNumber', 'status[]']);
       expect(req.request.params.get('orderNumber')).toBe('RE-100');
-      expect(req.request.params.get('clientId')).toBe('4');
-      expect(req.request.params.has('query')).toBeFalse();
-      expect(req.request.params.get('isDraft')).toBe('false');
       expect(req.request.params.getAll('status[]')).toEqual(['paid', 'shipped']);
       req.flush(new Blob(['x']));
     });
@@ -415,6 +434,18 @@ describe('API services with their own endpoints', () => {
 
     beforeEach(() => (service = TestBed.inject(DashboardService)));
 
+    it('passes failed dashboard requests on to the caller', () => {
+      const statuses: number[] = [];
+      const record = { error: (e: HttpErrorResponse) => statuses.push(e.status) };
+      service.getRecentOrders().subscribe(record);
+      service.getOrderStatusDistribution().subscribe(record);
+
+      httpMock.expectOne(r => r.url === `${API}/orders`).flush(null, { status: 500, statusText: 'Server Error' });
+      httpMock.expectOne(`${API}/dashboard/order-status-distribution`).flush(null, { status: 502, statusText: 'Bad Gateway' });
+
+      expect(statuses).toEqual([500, 502]);
+    });
+
     it('loads the latest non-draft orders, five by default', () => {
       let result: unknown;
       service.getRecentOrders().subscribe(value => (result = value));
@@ -466,6 +497,20 @@ describe('API services with their own endpoints', () => {
     const url = `${API}/documentations`;
 
     beforeEach(() => (service = TestBed.inject(DocumentationService)));
+
+    it('passes failed list, revision and media requests on to the caller', () => {
+      const statuses: number[] = [];
+      const record = { error: (e: HttpErrorResponse) => statuses.push(e.status) };
+      service.getDocumentations().subscribe(record);
+      service.getRevisions('5').subscribe(record);
+      service.getMedia('5').subscribe(record);
+
+      httpMock.expectOne(r => r.url === url).flush(null, { status: 500, statusText: 'Server Error' });
+      httpMock.expectOne(`${url}/5/revisions`).flush(null, { status: 404, statusText: 'Not Found' });
+      httpMock.expectOne(`${url}/5/media`).flush(null, { status: 403, statusText: 'Forbidden' });
+
+      expect(statuses).toEqual([500, 404, 403]);
+    });
 
     it('lists a page with search, sort and filters, mapping member and totalItems', () => {
       let result: any;

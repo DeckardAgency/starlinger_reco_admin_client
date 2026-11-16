@@ -19,6 +19,7 @@ import { TableCheckboxSelectionComponent } from '@app/ui-kit/molecules/table-che
 import { TableFooterComponent } from '@app/ui-kit/molecules/table-footer/table-footer.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
 
 interface DiscountRow extends Discount {
   status: 'active' | 'inactive';
@@ -49,6 +50,7 @@ interface DiscountRow extends Discount {
 })
 export class DiscountsListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private discountService = inject(DiscountService);
@@ -70,6 +72,8 @@ export class DiscountsListComponent implements OnInit, AfterViewInit {
 
   // Loading state
   isLoading = signal(false);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
 
   // Sort state
   sortColumn = signal<string | null>(null);
@@ -145,6 +149,7 @@ export class DiscountsListComponent implements OnInit, AfterViewInit {
         this.discounts.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.detectChanges();
     });
@@ -157,6 +162,11 @@ export class DiscountsListComponent implements OnInit, AfterViewInit {
   ngAfterViewInit(): void {
     this.initColumns();
     this.cdr.detectChanges();
+  }
+
+  /** Requests the current page again after a failed load. */
+  retryLoad(): void {
+    this.loadDiscounts();
   }
 
   private loadDiscounts(): void {
@@ -286,7 +296,7 @@ export class DiscountsListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadDiscounts();
       },
-      error: (error) => this.logger.error('Error deleting discount:', error)
+      error: (error) => this.apiFeedback.failed('Failed to delete discount', error)
     });
     this.closeDropdown();
   }

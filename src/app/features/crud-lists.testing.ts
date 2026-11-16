@@ -38,6 +38,8 @@ export interface CrudListConfig {
   /** Key passed to ColumnSettingsService. */
   columnsKey: string;
   addLabel: string;
+  /** False when the API returns the whole collection at once: no paging parameters, no page buttons. */
+  paginated?: boolean;
   /** Whether the header shows the total count next to the title. */
   showsCount: boolean;
   /** Text shown instead of the table while loading; absent when the table stays rendered. */
@@ -62,12 +64,8 @@ export interface CrudListConfig {
   hideable: { key: string; label: string };
   /** Confirmation message for deleting the first row. */
   deleteMessage: string;
-  /** How a failed delete is reported to the user. */
-  deleteFailureFeedback: 'toast' | 'none';
   /** Confirmation message for bulk-deleting both rows; absent when there is no bulk delete. */
   bulkDeleteMessage?: string;
-  /** Set when a failed delete inside a bulk delete is not handled. */
-  bulkDeleteFailureDefect?: string;
   /** Whether the Active column is an inline toggle that patches `isActive`. */
   activeToggle?: boolean;
   /** Extra collection requested alongside every list load. */
@@ -216,6 +214,16 @@ export class CrudListHarness {
     return Array.from(this.root.querySelectorAll('.data-table__header-text')).map(text).filter(label => label !== '');
   }
 
+  /** Message of the load-error state, or null when the table shows rows or its empty state. */
+  loadError(): string | null {
+    const el = this.root.querySelector('ui-load-error .load-error__message');
+    return el ? text(el) : null;
+  }
+
+  clickRetry(): void {
+    this.click(this.root.querySelector('ui-load-error .load-error__retry'), 'Retry button');
+  }
+
   containerText(): string {
     return text(this.root.querySelector('.table-container'));
   }
@@ -333,6 +341,7 @@ export const CRUD_LISTS: CrudListConfig[] = [
     resource: 'countries',
     route: '/admin/countries',
     columnsKey: 'countries',
+    paginated: false,
     addLabel: 'Add country',
     showsCount: true,
     loadingText: 'Loading countries...',
@@ -348,7 +357,6 @@ export const CRUD_LISTS: CrudListConfig[] = [
     lockedLabel: 'Name',
     hideable: { key: 'code', label: 'Code' },
     deleteMessage: 'Are you sure you want to delete "Austria"?',
-    deleteFailureFeedback: 'none',
     bulkDeleteMessage: 'Are you sure you want to delete 2 country/countries?'
   },
   {
@@ -371,7 +379,6 @@ export const CRUD_LISTS: CrudListConfig[] = [
     lockedLabel: 'Name',
     hideable: { key: 'isActive', label: 'Active' },
     deleteMessage: 'Are you sure you want to delete "Vienna hub"?',
-    deleteFailureFeedback: 'none',
     bulkDeleteMessage: 'Are you sure you want to delete 2 warehouse(s)?',
     activeToggle: true
   },
@@ -395,7 +402,6 @@ export const CRUD_LISTS: CrudListConfig[] = [
     lockedLabel: 'Name',
     hideable: { key: 'percent', label: 'Percent' },
     deleteMessage: 'Are you sure you want to delete "Standard"?',
-    deleteFailureFeedback: 'none',
     bulkDeleteMessage: 'Are you sure you want to delete 2 tax type(s)?'
   },
   {
@@ -437,7 +443,6 @@ export const CRUD_LISTS: CrudListConfig[] = [
     lockedLabel: 'ID',
     hideable: { key: 'priceBase', label: 'Price base' },
     deleteMessage: 'Are you sure you want to delete this delivery price?',
-    deleteFailureFeedback: 'none',
     bulkDeleteMessage: 'Are you sure you want to delete 2 delivery price(s)?'
   },
   {
@@ -461,7 +466,6 @@ export const CRUD_LISTS: CrudListConfig[] = [
     lockedLabel: 'Date',
     hideable: { key: 'fuelSurcharge', label: 'Surcharge' },
     deleteMessage: 'Are you sure you want to delete this fuel surcharge?',
-    deleteFailureFeedback: 'none',
     bulkDeleteMessage: 'Are you sure you want to delete 2 fuel surcharge(s)?',
     lookup: {
       resource: 'delivery_types',
@@ -488,7 +492,6 @@ export const CRUD_LISTS: CrudListConfig[] = [
     lockedLabel: 'Name',
     hideable: { key: 'sizeTo', label: 'Size to' },
     deleteMessage: 'Are you sure you want to delete "Small box"?',
-    deleteFailureFeedback: 'none',
     bulkDeleteMessage: 'Are you sure you want to delete 2 packaging price(s)?'
   },
   {
@@ -517,8 +520,7 @@ export const CRUD_LISTS: CrudListConfig[] = [
     searchParam: 'name',
     lockedLabel: 'Name',
     hideable: { key: 'clientCount', label: 'Clients' },
-    deleteMessage: 'Are you sure you want to delete "Partner"?',
-    deleteFailureFeedback: 'none'
+    deleteMessage: 'Are you sure you want to delete "Partner"?'
   },
   {
     name: 'Delivery types',
@@ -540,7 +542,6 @@ export const CRUD_LISTS: CrudListConfig[] = [
     lockedLabel: 'Name',
     hideable: { key: 'isActive', label: 'Active' },
     deleteMessage: 'Are you sure you want to delete "DHL Express"?',
-    deleteFailureFeedback: 'none',
     bulkDeleteMessage: 'Are you sure you want to delete 2 delivery type(s)?',
     activeToggle: true
   },
@@ -564,7 +565,6 @@ export const CRUD_LISTS: CrudListConfig[] = [
     lockedLabel: 'Name',
     hideable: { key: 'id', label: 'ID' },
     deleteMessage: 'Are you sure you want to delete "Invoice"?',
-    deleteFailureFeedback: 'none',
     bulkDeleteMessage: 'Are you sure you want to delete 2 payment type(s)?',
     activeToggle: true
   },
@@ -585,12 +585,11 @@ export const CRUD_LISTS: CrudListConfig[] = [
     ],
     rendered: ['7', 'Extruders', 'EXT', '12', 'Yes', 'No'],
     sort: NAME_SORT,
+    unsortableLabel: 'Products',
     searchParam: 'name',
     lockedLabel: 'Name',
     hideable: { key: 'productGroupCode', label: 'Code' },
     deleteMessage: 'Are you sure you want to delete "Extruders"?',
-    deleteFailureFeedback: 'toast',
-    bulkDeleteMessage: 'Are you sure you want to delete 2 product category(ies)?',
-    bulkDeleteFailureDefect: 'A failed delete inside a bulk delete has no error handler and does not reload the list'
+    bulkDeleteMessage: 'Are you sure you want to delete 2 product category(ies)?'
   }
 ];

@@ -8,6 +8,7 @@ import { environment } from '@env/environment';
 import { LoggerService } from '@core/services/logger.service';
 import { AlertService } from '@services/alert.service';
 import { ProductsListComponent } from './products-list.component';
+import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 
 const API = `${environment.apiBaseUrl}${environment.apiPath}`;
 const PRODUCTS = `${API}/products`;
@@ -37,6 +38,7 @@ describe('ProductsListComponent', () => {
   let router: Router;
   let alert: jasmine.SpyObj<AlertService>;
   let logger: jasmine.SpyObj<LoggerService>;
+  let toastError: jasmine.Spy;
   let root: HTMLElement;
 
   function create(): void {
@@ -159,6 +161,7 @@ describe('ProductsListComponent', () => {
       ]
     });
     httpMock = TestBed.inject(HttpTestingController);
+    toastError = spyOn(TestBed.inject(ToastService), 'error').and.returnValue('toast-id');
     router = TestBed.inject(Router);
     spyOn(router, 'navigate').and.resolveTo(true);
   });
@@ -206,7 +209,6 @@ describe('ProductsListComponent', () => {
     });
 
     it('shows the quantity of each product', () => {
-      pending('The Qty column shows 1 for every product because the quantity from the API is ignored');
       open();
 
       expect(cells('Bolt')[6]).toBe('40');
@@ -236,15 +238,23 @@ describe('ProductsListComponent', () => {
       expect(text(one('.table-footer__info'))).toBe('');
     });
 
-    it('shows the empty message when the request fails', () => {
+    it('shows a load error with Retry, not the empty message, when the request fails', () => {
       create();
 
       expectList().flush(null, { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
 
-      expect(text(one('.empty-state'))).toBe('No products found');
+      expect(text(one('ui-load-error .load-error__message'))).toBe('The products could not be loaded.');
+      expect(all('.empty-state').length).toBe(0);
       expect(text(one('.list-header__count'))).toBe('0');
       expect(logger.error).toHaveBeenCalled();
+
+      click(one('ui-load-error .load-error__retry'));
+      expectList().flush({ member: [], totalItems: 0 });
+      fixture.detectChanges();
+
+      expect(all('ui-load-error').length).toBe(0);
+      expect(text(one('.empty-state'))).toBe('No products found');
     });
 
     it('still loads on the next request after a failed one', () => {
@@ -581,11 +591,12 @@ describe('ProductsListComponent', () => {
       rowAction('Bolt', 'Delete');
       tick();
       httpMock.expectOne({ method: 'DELETE', url: `${PRODUCTS}/1` })
-        .flush(null, { status: 409, statusText: 'Conflict' });
+        .flush({ detail: 'The product is part of an order.' }, { status: 409, statusText: 'Conflict' });
       fixture.detectChanges();
 
       expect(rows().length).toBe(3);
       httpMock.expectNone(r => r.method === 'GET' && r.url === PRODUCTS);
+      expect(toastError).toHaveBeenCalledOnceWith('Failed to delete product: The product is part of an order.');
     }));
 
     it('clones a product as an inactive copy and opens the copy', () => {
@@ -654,6 +665,26 @@ describe('ProductsListComponent', () => {
       expect(headerIconButtons().length).toBe(1);
     }));
 
+    it('finishes the other deletes, reloads once and reports the failure when one delete fails', fakeAsync(() => {
+      open();
+      selectRow('Bolt');
+      selectRow('Washer');
+
+      click(headerIconButtons()[1]);
+      tick();
+      const first = httpMock.expectOne({ method: 'DELETE', url: `${PRODUCTS}/1` });
+      const second = httpMock.expectOne({ method: 'DELETE', url: `${PRODUCTS}/3` });
+      first.flush({ detail: 'The product is part of an order.' }, { status: 409, statusText: 'Conflict' });
+
+      expect(second.cancelled).toBeFalse();
+      httpMock.expectNone(r => r.method === 'GET' && r.url === PRODUCTS);
+      second.flush(null);
+
+      respond([BOLT, NUT]);
+      expect(rows().length).toBe(2);
+      expect(toastError).toHaveBeenCalledOnceWith('Failed to delete 1 of 2 products: The product is part of an order.');
+    }));
+
     it('deletes nothing when the confirmation is declined', fakeAsync(() => {
       alert.confirm.and.resolveTo(false);
       open();
@@ -699,6 +730,32 @@ describe('ProductsListComponent', () => {
 
       expect(downloads.length).toBe(1);
       expect(downloads[0]).toMatch(/^products-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    });
+
+    it('is labelled "Export all" and sends no list filter, because the export ignores them', () => {
+      open();
+      spyOn(HTMLAnchorElement.prototype, 'click');
+      sortBy('Name');
+      respond([BOLT, NUT, WASHER]);
+
+      expect(headerIconButtons()[0].title).toBe('Export all');
+      expect(headerIconButtons()[0].getAttribute('aria-label')).toBe('Export all');
+
+      click(headerIconButtons()[0]);
+      const request = httpMock.expectOne(r => r.method === 'GET' && r.url === EXPORT);
+
+      expect(request.request.params.keys()).toEqual([]);
+      request.flush(new Blob(['xlsx']));
+    });
+
+    it('tells the user when the export fails', () => {
+      open();
+
+      click(headerIconButtons()[0]);
+      httpMock.expectOne(r => r.method === 'GET' && r.url === EXPORT)
+        .flush(new Blob([]), { status: 500, statusText: 'Server Error' });
+
+      expect(toastError).toHaveBeenCalledOnceWith('Failed to export the products');
     });
   });
 });

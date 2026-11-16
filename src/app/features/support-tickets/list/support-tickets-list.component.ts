@@ -264,7 +264,7 @@ export class SupportTicketsListComponent implements OnInit, OnDestroy, AfterView
   private rebuildTableColumns(): void {
     const all: TableColumn[] = [
       { key: 'id', label: 'Ticket ID', sortable: false, width: '120px', template: this.idTemplate },
-      { key: 'subject', label: 'Subject', sortable: true, template: this.subjectTemplate },
+      { key: 'subject', label: 'Subject', sortable: false, template: this.subjectTemplate },
       { key: 'createdAt', label: 'Date Created', sortable: true, width: '140px' },
       { key: 'customer', label: 'Customer', sortable: false, width: '200px', template: this.customerTemplate },
       { key: 'urgency', label: 'Urgency', sortable: false, width: '110px', template: this.urgencyTemplate },

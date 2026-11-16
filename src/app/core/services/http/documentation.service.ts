@@ -9,7 +9,6 @@ import {
   DocumentationMedia
 } from '@models/documentation.model';
 import { environment } from "@env/environment";
-import { LoggerService } from '@core/services/logger.service';
 
 interface HydraResponse<T> {
   '@context': string;
@@ -56,7 +55,7 @@ export class DocumentationService {
     })
   };
 
-  constructor(private http: HttpClient, private logger: LoggerService) {}
+  constructor(private http: HttpClient) {}
 
   getDocumentations(
     page: number = 1,
@@ -99,17 +98,8 @@ export class DocumentationService {
           totalPages: this.extractTotalPages(response)
         };
         return documentationsResponse;
-      }),
-      catchError(error => {
-        this.logger.error('API error:', error);
-        return of({
-          documentations: [],
-          totalItems: 0,
-          pagination: {},
-          currentPage: page,
-          totalPages: 1
-        });
       })
+      // Errors reach the caller: an empty page would read as "there is no documentation".
     );
   }
 
@@ -192,11 +182,7 @@ export class DocumentationService {
       map(response => ({
         revisions: response.member || [],
         totalItems: response.totalItems || 0
-      })),
-      catchError(error => {
-        this.logger.error('API error:', error);
-        return of({ revisions: [], totalItems: 0 });
-      })
+      }))
     );
   }
 
@@ -219,12 +205,7 @@ export class DocumentationService {
   }
 
   getMedia(documentationId: string): Observable<DocumentationMedia[]> {
-    return this.http.get<DocumentationMedia[]>(`${this.apiUrl}/${documentationId}/media`).pipe(
-      catchError(error => {
-        this.logger.error('Error fetching media:', error);
-        return of([]);
-      })
-    );
+    return this.http.get<DocumentationMedia[]>(`${this.apiUrl}/${documentationId}/media`);
   }
 
   deleteMedia(documentationId: string, mediaId: string): Observable<void> {

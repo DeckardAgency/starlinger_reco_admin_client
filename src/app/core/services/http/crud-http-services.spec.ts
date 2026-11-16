@@ -37,6 +37,8 @@ interface CrudConfig {
   body: Record<string, unknown>;
   /** Cached "all records" lookup, with the query it sends. */
   all?: { load: (s: any) => Observable<unknown>; query: Record<string, string> };
+  /** True when the collection has pagination disabled on the server, so no page defaults are sent. */
+  unpaginated?: boolean;
 }
 
 const SERVICES: CrudConfig[] = [
@@ -46,7 +48,8 @@ const SERVICES: CrudConfig[] = [
     create: (s, b) => s.createCountry(b), update: (s, id, b) => s.updateCountry(id, b),
     remove: (s, id) => s.deleteCountry(id),
     body: { name: 'Austria', code: 'AT', dhlZone: 1, taxType: '/api/v1/tax_types/2' },
-    all: { load: s => s.getAllCountries(), query: { page: '1', itemsPerPage: '30', 'order[name]': 'asc' } }
+    all: { load: s => s.getAllCountries(), query: { 'order[name]': 'asc' } },
+    unpaginated: true
   },
   {
     name: 'WarehouseService', resource: 'warehouses', service: WarehouseService,
@@ -150,16 +153,24 @@ describe('Resource HTTP services', () => {
         service = TestBed.inject(config.service as any);
       });
 
-      it('lists page 1 with 30 items by default and returns member and totalItems', () => {
+      const listTitle = config.unpaginated
+        ? 'lists the whole collection without paging parameters and returns member and totalItems'
+        : 'lists page 1 with 30 items by default and returns member and totalItems';
+
+      it(listTitle, () => {
         let result: any;
         config.list(service).subscribe(value => (result = value));
 
         const req = httpMock.expectOne(r => r.url === url);
         expect(req.request.method).toBe('GET');
         expect(req.request.headers.get('Accept')).toBe('application/ld+json');
-        expect(req.request.params.keys().sort()).toEqual(['itemsPerPage', 'page']);
-        expect(req.request.params.get('page')).toBe('1');
-        expect(req.request.params.get('itemsPerPage')).toBe('30');
+        if (config.unpaginated) {
+          expect(req.request.params.keys()).toEqual([]);
+        } else {
+          expect(req.request.params.keys().sort()).toEqual(['itemsPerPage', 'page']);
+          expect(req.request.params.get('page')).toBe('1');
+          expect(req.request.params.get('itemsPerPage')).toBe('30');
+        }
         req.flush({ member: [{ id: 1 }, { id: 2 }], totalItems: 62 });
 
         expect(result.member).toEqual([{ id: 1 }, { id: 2 }]);
@@ -410,37 +421,22 @@ describe('Resource HTTP services', () => {
       req.flush({ member: [], totalItems: 0 });
     });
 
-    it('searches by name', () => {
-      service.searchProducts('bolt m8').subscribe();
-
-      const req = httpMock.expectOne(r => r.url === url);
-      expect(req.request.params.get('name')).toBe('bolt m8');
-      req.flush({ member: [], totalItems: 0 });
-    });
-
     it('exports to Excel as a blob', () => {
       let blob: Blob | undefined;
-      service.exportToExcel('name', 'desc', 'bolt').subscribe(value => (blob = value));
+      service.exportToExcel().subscribe(value => (blob = value));
 
       const req = httpMock.expectOne(r => r.url === `${environment.apiBaseUrl}/api/products/export/excel`);
       expect(req.request.method).toBe('GET');
       expect(req.request.headers.get('Accept')).toBe(XLSX);
       expect(req.request.responseType).toBe('blob');
-      expect(req.request.params.get('order[name]')).toBe('desc');
-      expect(req.request.params.get('name')).toBe('bolt');
+      // The export endpoint reads no parameters, so none are sent.
+      expect(req.request.params.keys()).toEqual([]);
       req.flush(new Blob(['x'], { type: XLSX }));
 
       expect(blob instanceof Blob).toBeTrue();
       expect(blob?.size).toBe(1);
     });
 
-    it('exports without parameters when none are given', () => {
-      service.exportToExcel().subscribe();
-
-      const req = httpMock.expectOne(r => r.url === `${environment.apiBaseUrl}/api/products/export/excel`);
-      expect(req.request.params.keys()).toEqual([]);
-      req.flush(new Blob());
-    });
   });
 
   describe('UserService', () => {
@@ -472,12 +468,12 @@ describe('Resource HTTP services', () => {
 
     it('exports to Excel as a blob', () => {
       let blob: Blob | undefined;
-      service.exportToExcel('email', 'asc').subscribe(value => (blob = value));
+      service.exportToExcel().subscribe(value => (blob = value));
 
       const req = httpMock.expectOne(r => r.url === `${environment.apiBaseUrl}/api/users/export/excel`);
       expect(req.request.headers.get('Accept')).toBe(XLSX);
       expect(req.request.responseType).toBe('blob');
-      expect(req.request.params.get('order[email]')).toBe('asc');
+      expect(req.request.params.keys()).toEqual([]);
       req.flush(new Blob(['xy']));
 
       expect(blob?.size).toBe(2);

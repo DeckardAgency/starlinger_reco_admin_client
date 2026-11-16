@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
-import { Observable, of, catchError } from 'rxjs';
+import { Observable, catchError } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Order, OrdersResponse, TransformedOrdersResponse } from '@models/order.model';
 import {environment} from "@env/environment";
@@ -48,17 +48,8 @@ export class OrderService {
                 };
 
                 return ordersResponse;
-            }),
-            catchError(error => {
-                this.logger.error('API error:', error);
-                return of({
-                    orders: [],
-                    totalOrders: 0,
-                    pagination: {},
-                    currentPage: page,
-                    totalPages: 1
-                });
             })
+            // Errors reach the caller: an empty page would read as "there are no orders".
         );
     }
 
@@ -88,39 +79,17 @@ export class OrderService {
     }
 
     /**
-     * Export orders to Excel with current filters and sorting
+     * Exports the non-draft orders to Excel. The endpoint reads only the order number
+     * search and the status filter; it never exports drafts and applies its own order.
      */
-    exportOrdersToExcel(
-        sortField?: string,
-        sortDirection?: 'asc' | 'desc',
-        searchParams: Record<string, string> = {},
-        filters: { status?: string[], isDraft?: boolean } = {}
-    ): Observable<Blob> {
+    exportOrdersToExcel(filters: { orderNumber?: string; status?: string[] } = {}): Observable<Blob> {
         let params = new HttpParams();
 
-        if (sortField && sortDirection) {
-            params = params.set(`order[${sortField}]`, sortDirection);
+        if (filters.orderNumber) {
+            params = params.set('orderNumber', filters.orderNumber);
         }
-
-        if (searchParams['query']) {
-            // If general search query is provided, search in orderNumber
-            params = params.set('orderNumber', searchParams['query']);
-        }
-
-        if (filters.isDraft !== undefined) {
-            params = params.set('isDraft', filters.isDraft.toString());
-        }
-
-        if (filters.status && filters.status.length > 0) {
-            filters.status.forEach(status => {
-                params = params.append('status[]', status);
-            });
-        }
-
-        Object.keys(searchParams).forEach(key => {
-            if (key !== 'query') {
-                params = params.set(key, searchParams[key]);
-            }
+        (filters.status ?? []).forEach(status => {
+            params = params.append('status[]', status);
         });
 
         return this.http.get(

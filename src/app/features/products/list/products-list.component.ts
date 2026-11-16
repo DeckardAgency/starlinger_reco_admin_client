@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, ViewChild, TemplateRef, AfterViewInit, OnInit, inject, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { Subject, debounceTime, distinctUntilChanged, forkJoin, of, switchMap, catchError } from 'rxjs';
+import { Subject, debounceTime, distinctUntilChanged, of, switchMap, catchError } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { DataTableComponent, TableColumn, SortEvent } from '@app/ui-kit/organisms/data-table/data-table.component';
@@ -19,6 +19,8 @@ import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobil
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
+import { settleAll } from '@shared/utils/settle-all.utils';
 
 interface Product {
   id: number;
@@ -57,6 +59,7 @@ interface Product {
 })
 export class ProductsListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private productService = inject(ProductService);
@@ -78,6 +81,8 @@ export class ProductsListComponent implements OnInit, AfterViewInit {
 
   // Loading state
   isLoading = signal(true);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
 
   // Sort state
   sortColumn = signal<string | null>(null);
@@ -152,6 +157,7 @@ export class ProductsListComponent implements OnInit, AfterViewInit {
         this.products.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
@@ -164,6 +170,11 @@ export class ProductsListComponent implements OnInit, AfterViewInit {
   ngAfterViewInit(): void {
     this.initColumns();
     this.cdr.detectChanges();
+  }
+
+  /** Requests the current page again after a failed load. */
+  retryLoad(): void {
+    this.loadProducts();
   }
 
   private loadProducts(): void {
@@ -201,8 +212,8 @@ export class ProductsListComponent implements OnInit, AfterViewInit {
       code: p.partNo || '',
       name: p.name,
       shortDescription: p.shortDescription || '',
-      qty: 1,
-      qtyStep: 1,
+      qty: p.qty ?? 0,
+      qtyStep: p.qtyStep ?? 1,
       price: p.price ?? 0,
       currency: p.currency || 'EUR',
       isActive: p.isActive ?? true,
@@ -265,11 +276,7 @@ export class ProductsListComponent implements OnInit, AfterViewInit {
   }
 
   onExport(): void {
-    this.productService.exportToExcel(
-      this.sortColumn() || undefined,
-      this.sortDirection() || undefined,
-      this.searchQuery() || undefined
-    ).subscribe({
+    this.productService.exportToExcel().subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -278,7 +285,7 @@ export class ProductsListComponent implements OnInit, AfterViewInit {
         a.click();
         window.URL.revokeObjectURL(url);
       },
-      error: (err) => this.logger.error('Export failed:', err)
+      error: (err) => this.apiFeedback.failed('Failed to export the products', err)
     });
   }
 
@@ -346,10 +353,10 @@ export class ProductsListComponent implements OnInit, AfterViewInit {
           next: (newProduct) => {
             this.router.navigate(['/admin/products', newProduct.id, 'edit']);
           },
-          error: (err) => this.logger.error('Error cloning product:', err)
+          error: (err) => this.apiFeedback.failed('Failed to clone product', err)
         });
       },
-      error: (err) => this.logger.error('Error fetching product for clone:', err)
+      error: (err) => this.apiFeedback.failed('Failed to clone product', err)
     });
   }
 
@@ -363,7 +370,7 @@ export class ProductsListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadProducts();
       },
-      error: (error) => this.logger.error('Error deleting product:', error)
+      error: (error) => this.apiFeedback.failed('Failed to delete product', error)
     });
     this.closeDropdown();
   }
@@ -374,9 +381,9 @@ export class ProductsListComponent implements OnInit, AfterViewInit {
     if (confirmed && selected.length > 0) {
       // Delete in parallel and reload the list once, instead of one request +
       // one full reload per selected product.
-      forkJoin(selected.map(p => this.productService.deleteProduct(String(p.id)))).subscribe({
-        next: () => this.loadProducts(),
-        error: (error) => this.logger.error('Error deleting products:', error)
+      settleAll(selected.map(p => this.productService.deleteProduct(String(p.id)))).subscribe(batch => {
+        this.loadProducts();
+        this.apiFeedback.deletesFailed('products', batch);
       });
     }
     this.selectAll.set(false);

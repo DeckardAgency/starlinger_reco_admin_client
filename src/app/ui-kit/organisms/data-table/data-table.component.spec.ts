@@ -19,7 +19,9 @@ interface Row {
       [sortDirection]="sortDirection"
       [showHeaders]="showHeaders"
       [emptyMessage]="emptyMessage"
+      [loadError]="loadError"
       (sort)="sorts.push($event)"
+      (retry)="retries = retries + 1"
     ></ui-data-table>
 
     <ng-template #priceCell let-row>
@@ -51,6 +53,8 @@ class HostComponent {
   sortDirection: 'asc' | 'desc' | null = null;
   showHeaders = true;
   emptyMessage = 'No results';
+  loadError: string | null = null;
+  retries = 0;
   sorts: SortEvent[] = [];
   clicked: Row[] = [];
 }
@@ -169,6 +173,48 @@ describe('DataTableComponent', () => {
       fixture.detectChanges();
 
       expect(host.querySelector('.data-table__row--empty')).toBeNull();
+    });
+  });
+
+  describe('load error', () => {
+    it('shows the error with a Retry button instead of the empty message', () => {
+      hostComponent.data = [];
+      hostComponent.loadError = 'The products could not be loaded.';
+      fixture.detectChanges();
+
+      const cell = host.querySelector<HTMLTableCellElement>('.data-table__row--error td')!;
+      expect(cell.getAttribute('colspan')).toBe('3');
+      expect(cell.querySelector('.load-error__message')!.textContent).toBe('The products could not be loaded.');
+      expect(host.textContent).not.toContain('No results');
+      expect(headers().length).toBe(3);
+    });
+
+    it('hides rows of an earlier load while the error is shown', () => {
+      hostComponent.loadError = 'The products could not be loaded.';
+      fixture.detectChanges();
+
+      expect(bodyRows()).toEqual([]);
+      expect(host.querySelector('.data-table__row--error')).not.toBeNull();
+    });
+
+    it('emits retry from the Retry button', () => {
+      hostComponent.loadError = 'The products could not be loaded.';
+      fixture.detectChanges();
+
+      host.querySelector<HTMLButtonElement>('.load-error__retry')!.click();
+
+      expect(hostComponent.retries).toBe(1);
+    });
+
+    it('shows the rows again once the error is cleared', () => {
+      hostComponent.loadError = 'The products could not be loaded.';
+      fixture.detectChanges();
+
+      hostComponent.loadError = null;
+      fixture.detectChanges();
+
+      expect(host.querySelector('.data-table__row--error')).toBeNull();
+      expect(bodyRows().length).toBe(2);
     });
   });
 

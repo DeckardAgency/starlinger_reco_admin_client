@@ -12,6 +12,7 @@
       [isRefreshLoading]="isLoading()"
       (refresh)="onRefresh()"
       [showExportButton]="true"
+      exportLabel="Export all"
       (export)="onExport()"
       [hideAddButtonOnMobile]="true"
     >
@@ -55,10 +56,12 @@
     <div class="table-container">
       @if (isLoading()) {
         <p>Loading {{ kindLabel().toLowerCase() }}...</p>
-      } @else if (clients().length === 0) {
+      } @else if (clients().length === 0 && !loadFailed()) {
         <p class="empty-state">No {{ kindLabel().toLowerCase() }} found</p>
       } @else {
         <ui-data-table
+          [loadError]="loadFailed() ? 'The companies could not be loaded.' : null"
+          (retry)="retryLoad()"
           [columns]="columns"
           [data]="clients()"
           [sortColumn]="sortColumn()"

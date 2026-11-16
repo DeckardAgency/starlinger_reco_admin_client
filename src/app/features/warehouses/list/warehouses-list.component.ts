@@ -21,6 +21,7 @@ import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/co
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
 import { ApiFeedbackService } from '@core/services/api-feedback.service';
+import { settleAll } from '@shared/utils/settle-all.utils';
 import { updateRowOptimistically } from '@shared/utils/optimistic-update.utils';
 
 @Component({
@@ -68,6 +69,8 @@ export class WarehousesListComponent implements OnInit, AfterViewInit {
 
   // Loading state
   isLoading = signal(true);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
 
   // Sort state
   sortColumn = signal<string | null>(null);
@@ -136,12 +139,18 @@ export class WarehousesListComponent implements OnInit, AfterViewInit {
         this.warehouses.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
   }
 
   ngOnInit(): void {
+    this.loadWarehouses();
+  }
+
+  /** Requests the current page again after a failed load. */
+  retryLoad(): void {
     this.loadWarehouses();
   }
 
@@ -270,7 +279,7 @@ export class WarehousesListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadWarehouses();
       },
-      error: (error) => this.logger.error('Error deleting warehouse:', error)
+      error: (error) => this.apiFeedback.failed('Failed to delete warehouse', error)
     });
     this.closeDropdown();
   }
@@ -281,15 +290,10 @@ export class WarehousesListComponent implements OnInit, AfterViewInit {
     const confirmed = await this.alertService.confirm(`Are you sure you want to delete ${selected.length} warehouse(s)?`, 'Delete');
     if (!confirmed) return;
 
-    const deleteOps = selected.map(w =>
-      this.warehouseService.deleteWarehouse(String(w.id)).toPromise()
-    );
-    Promise.all(deleteOps).then(() => {
+    settleAll(selected.map(w => this.warehouseService.deleteWarehouse(String(w.id)))).subscribe(batch => {
       this.selectAll.set(false);
       this.loadWarehouses();
-    }).catch(error => {
-      this.logger.error('Error bulk deleting warehouses:', error);
-      this.loadWarehouses();
+      this.apiFeedback.deletesFailed('warehouses', batch);
     });
   }
 

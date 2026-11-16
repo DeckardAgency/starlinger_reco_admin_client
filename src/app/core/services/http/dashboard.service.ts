@@ -1,8 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, of, catchError, map } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from '@env/environment';
-import { LoggerService } from '@core/services/logger.service';
 
 export interface DashboardOrder {
     id: string;
@@ -41,7 +40,7 @@ export interface OrderStatusDistributionResponse {
 export class DashboardService {
     private apiUrl = environment.apiBaseUrl;
 
-    constructor(private http: HttpClient, private logger: LoggerService) {}
+    constructor(private http: HttpClient) {}
 
     getRecentOrders(limit: number = 5): Observable<DashboardOrder[]> {
         const params = new HttpParams()
@@ -50,25 +49,13 @@ export class DashboardService {
             .set('isDraft', 'false');
 
         return this.http.get<any>(`${this.apiUrl}/api/v1/orders`, { params }).pipe(
-            map(response => response.member || []),
-            catchError(error => {
-                this.logger.error('Error fetching recent orders:', error);
-                return of([]);
-            })
+            map(response => response.member || [])
         );
     }
 
     getOrderStatusDistribution(): Observable<OrderStatusDistributionResponse> {
         return this.http.get<OrderStatusDistributionResponse>(
             `${this.apiUrl}/api/v1/dashboard/order-status-distribution`
-        ).pipe(
-            catchError(error => {
-                this.logger.error('Error fetching order status distribution:', error);
-                return of({
-                    distribution: [],
-                    total: 0
-                });
-            })
         );
     }
 

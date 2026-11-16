@@ -19,6 +19,8 @@ import { TableFooterComponent } from '@app/ui-kit/molecules/table-footer/table-f
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
 import { BadgeComponent } from '@app/ui-kit/atoms/badge/badge.component';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
+import { settleAll } from '@shared/utils/settle-all.utils';
 
 @Component({
   selector: 'app-delivery-prices-list',
@@ -40,6 +42,7 @@ import { LoggerService } from '@core/services/logger.service';
 })
 export class DeliveryPricesListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private deliveryPriceService = inject(DeliveryPriceService);
@@ -61,6 +64,8 @@ export class DeliveryPricesListComponent implements OnInit, AfterViewInit {
 
   // Loading state
   isLoading = signal(true);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
 
   // Sort state
   sortColumn = signal<string | null>(null);
@@ -133,12 +138,18 @@ export class DeliveryPricesListComponent implements OnInit, AfterViewInit {
         this.deliveryPrices.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
   }
 
   ngOnInit(): void {
+    this.loadDeliveryPrices();
+  }
+
+  /** Requests the current page again after a failed load. */
+  retryLoad(): void {
     this.loadDeliveryPrices();
   }
 
@@ -268,7 +279,7 @@ export class DeliveryPricesListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadDeliveryPrices();
       },
-      error: (error) => this.logger.error('Error deleting delivery price:', error)
+      error: (error) => this.apiFeedback.failed('Failed to delete delivery price', error)
     });
     this.closeDropdown();
   }
@@ -279,15 +290,10 @@ export class DeliveryPricesListComponent implements OnInit, AfterViewInit {
     const confirmed = await this.alertService.confirm(`Are you sure you want to delete ${selected.length} delivery price(s)?`, 'Delete');
     if (!confirmed) return;
 
-    const deleteOps = selected.map(dp =>
-      this.deliveryPriceService.deleteDeliveryPrice(String(dp.id)).toPromise()
-    );
-    Promise.all(deleteOps).then(() => {
+    settleAll(selected.map(dp => this.deliveryPriceService.deleteDeliveryPrice(String(dp.id)))).subscribe(batch => {
       this.selectAll.set(false);
       this.loadDeliveryPrices();
-    }).catch(error => {
-      this.logger.error('Error bulk deleting delivery prices:', error);
-      this.loadDeliveryPrices();
+      this.apiFeedback.deletesFailed('delivery prices', batch);
     });
   }
 

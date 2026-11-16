@@ -15,6 +15,8 @@ import { environment } from '@env/environment';
  * The users list loads one page of users plus a separate count of accounts without a
  * functional role. Search, filters, sorting and paging are all applied by the API.
  */
+import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
+
 describe('UsersListComponent', () => {
   const usersUrl = `${environment.apiBaseUrl}${environment.apiPath}/users`;
   const exportUrl = `${environment.apiBaseUrl}/api/users/export/excel`;
@@ -25,6 +27,7 @@ describe('UsersListComponent', () => {
   let navigate: jasmine.Spy;
   let alert: jasmine.SpyObj<AlertService>;
   let logger: jasmine.SpyObj<LoggerService>;
+  let toastError: jasmine.Spy;
 
   const ada = { id: 3, firstName: 'Ada', lastName: 'Lovelace', username: 'ada', email: 'ada@example.com', roles: ['ROLE_ADMIN', 'ROLE_USER'] };
   const grace = { id: 4, firstName: 'Grace', lastName: 'Hopper', email: 'grace@example.com', roles: ['ROLE_CLIENT', 'ROLE_USER'] };
@@ -143,6 +146,7 @@ describe('UsersListComponent', () => {
 
     httpMock = TestBed.inject(HttpTestingController);
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    toastError = spyOn(TestBed.inject(ToastService), 'error').and.returnValue('toast-id');
   });
 
   afterEach(() => {
@@ -208,7 +212,7 @@ describe('UsersListComponent', () => {
       expect(root().querySelector('.table-footer__info')?.textContent?.trim()).toBe('');
     });
 
-    it('stops loading and shows no rows when the request fails', () => {
+    it('stops loading and shows a load error instead of "no users" when the request fails', () => {
       create();
       noRoleCountRequest().flush(collection([]));
 
@@ -216,9 +220,25 @@ describe('UsersListComponent', () => {
       fixture.detectChanges();
 
       expect(root().querySelector('.table-container')?.textContent).not.toContain('Loading users');
-      expect(rows().length).toBe(0);
+      expect(root().querySelector('ui-load-error .load-error__message')?.textContent).toBe('The users could not be loaded.');
+      expect(root().querySelector('.empty-state')).toBeNull();
+      expect(root().querySelectorAll('tbody tr:not(.data-table__row--empty)').length).toBe(0);
       expect(root().querySelector('.list-header__count')?.textContent?.trim()).toBe('0');
       expect(logger.error).toHaveBeenCalled();
+    });
+
+    it('loads the users again from the Retry button of the load error', () => {
+      create();
+      noRoleCountRequest().flush(collection([]));
+      listRequest().flush({}, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      click(root().querySelector<HTMLElement>('ui-load-error .load-error__retry')!);
+      listRequest().flush(collection([ada, grace]));
+      fixture.detectChanges();
+
+      expect(root().querySelector('ui-load-error')).toBeNull();
+      expect(rows().length).toBe(2);
     });
 
     it('keeps working after a failed request', () => {
@@ -432,7 +452,6 @@ describe('UsersListComponent', () => {
     });
 
     it('sorts by a property the API can order by when "Name" is clicked', () => {
-      pending('The Name column sends order[name], which the users API does not support (id, email, firstName, lastName, username), so the click does nothing');
       init();
 
       click(headerCell('Name'));
@@ -724,7 +743,6 @@ describe('UsersListComponent', () => {
     }));
 
     it('tells the admin when the delete fails', fakeAsync(() => {
-      pending('A failed delete is only logged: the admin gets no feedback and the row simply stays');
       alert.confirm.and.resolveTo(true);
       init();
 
@@ -732,7 +750,7 @@ describe('UsersListComponent', () => {
       tick();
       httpMock.expectOne(`${usersUrl}/3`).flush({ detail: 'Conflict' }, { status: 409, statusText: 'Conflict' });
 
-      expect(alert.error).toHaveBeenCalled();
+      expect(toastError).toHaveBeenCalledOnceWith('Failed to delete user: Conflict');
     }));
   });
 
@@ -919,7 +937,7 @@ describe('UsersListComponent', () => {
       expect(revokeUrl).toHaveBeenCalledOnceWith('blob:users');
     });
 
-    it('logs a failed export and downloads nothing', () => {
+    it('reports a failed export and downloads nothing', () => {
       const anchorClick = spyOn(HTMLAnchorElement.prototype, 'click');
       init();
 
@@ -929,6 +947,24 @@ describe('UsersListComponent', () => {
 
       expect(anchorClick).not.toHaveBeenCalled();
       expect(logger.error).toHaveBeenCalled();
+      expect(toastError).toHaveBeenCalledOnceWith('Failed to export the users');
     });
+
+    it('is labelled "Export all" and sends neither the search nor the sort, which the export ignores', fakeAsync(() => {
+      spyOn(HTMLAnchorElement.prototype, 'click');
+      init();
+      click(headerCell('Email'));
+      listRequest().flush(collection([ada]));
+      fixture.detectChanges();
+
+      expect(exportButton().getAttribute('title')).toBe('Export all');
+      expect(exportButton().getAttribute('aria-label')).toBe('Export all');
+
+      click(exportButton());
+      const req = httpMock.expectOne(r => r.url === exportUrl);
+
+      expect(req.request.params.keys()).toEqual([]);
+      req.flush(new Blob(['xlsx']));
+    }));
   });
 });

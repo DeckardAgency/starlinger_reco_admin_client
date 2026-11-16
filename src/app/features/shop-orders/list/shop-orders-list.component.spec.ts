@@ -10,6 +10,7 @@ import { Order } from '@core/models/order.model';
 import { LoggerService } from '@core/services/logger.service';
 import { AlertService } from '@services/alert.service';
 import { ShopOrdersListComponent } from './shop-orders-list.component';
+import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 
 describe('ShopOrdersListComponent', () => {
   const ordersUrl = `${environment.apiBaseUrl}${environment.apiPath}/orders`;
@@ -21,6 +22,7 @@ describe('ShopOrdersListComponent', () => {
   let httpMock: HttpTestingController;
   let router: Router;
   let alert: jasmine.SpyObj<AlertService>;
+  let toastError: jasmine.Spy;
 
   function makeOrder(id: number, overrides: Record<string, unknown> = {}): Order {
     return {
@@ -128,13 +130,17 @@ describe('ShopOrdersListComponent', () => {
     fixture.detectChanges();
   }
 
-  function clickExport(): void {
-    const exportButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.list-header button.btn--icon'))
+  function exportButton(): HTMLButtonElement | undefined {
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.list-header button.btn--icon'))
       .find(b => !b.closest('app-column-selector'));
-    if (!exportButton) {
+  }
+
+  function clickExport(): void {
+    const button = exportButton();
+    if (!button) {
       throw new Error('Export button not found');
     }
-    exportButton.click();
+    button.click();
     fixture.detectChanges();
   }
 
@@ -192,6 +198,7 @@ describe('ShopOrdersListComponent', () => {
     });
 
     httpMock = TestBed.inject(HttpTestingController);
+    toastError = spyOn(TestBed.inject(ToastService), 'error').and.returnValue('toast-id');
     router = TestBed.inject(Router);
     spyOn(router, 'navigate').and.resolveTo(true);
   });
@@ -289,7 +296,7 @@ describe('ShopOrdersListComponent', () => {
       expect(text('.list-header__count')).toBe('0');
     });
 
-    it('stops loading and shows no rows when the request fails', () => {
+    it('stops loading and shows a load error instead of "no orders" when the request fails', () => {
       fixture = TestBed.createComponent(ShopOrdersListComponent);
       fixture.detectChanges();
 
@@ -297,8 +304,22 @@ describe('ShopOrdersListComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('.loading-state')).toBeNull();
-      expect(fixture.nativeElement.querySelector('table')).toBeNull();
+      expect(text('ui-load-error .load-error__message')).toBe('The orders could not be loaded.');
+      expect(fixture.nativeElement.querySelector('.empty-state')).toBeNull();
       expect(text('.list-header__count')).toBe('0');
+    });
+
+    it('loads the orders again from the Retry button of the load error', () => {
+      fixture = TestBed.createComponent(ShopOrdersListComponent);
+      fixture.detectChanges();
+      expectListRequest().flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('ui-load-error .load-error__retry')!.click();
+      respond(expectListRequest());
+
+      expect(fixture.nativeElement.querySelector('ui-load-error')).toBeNull();
+      expect(rows().length).toBe(3);
     });
 
     it('can load again after a failed request', () => {
@@ -404,7 +425,6 @@ describe('ShopOrdersListComponent', () => {
     });
 
     it('sorts by creation date using the API field name', () => {
-      pending('Defect: sorting by "Date Created" sends order[dateCreated], which the API does not know, so the sort has no effect');
       load();
 
       clickHeader('Date Created');
@@ -415,7 +435,6 @@ describe('ShopOrdersListComponent', () => {
     });
 
     it('sorts by internal reference using the API field name', () => {
-      pending('Defect: sorting by "Internal reference number" sends order[internalRef], which the API does not know, so the sort has no effect');
       load();
 
       clickHeader('Internal reference number');
@@ -589,8 +608,8 @@ describe('ShopOrdersListComponent', () => {
 
       expect(request.request.responseType).toBe('blob');
       expect(request.request.headers.get('Accept')).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      expect(request.request.params.keys()).toEqual(['isDraft']);
-      expect(request.request.params.get('isDraft')).toBe('false');
+      // Latest shows every non-draft order, which is what the endpoint exports without parameters.
+      expect(request.request.params.keys()).toEqual([]);
       request.flush(new Blob(['xlsx']));
     });
 
@@ -620,7 +639,7 @@ describe('ShopOrdersListComponent', () => {
       clickExport();
       const delivered = expectExportRequest();
       expect(delivered.request.params.getAll('status[]')).toEqual(['delivered']);
-      expect(delivered.request.params.get('isDraft')).toBe('false');
+      expect(delivered.request.params.keys()).toEqual(['status[]']);
       delivered.flush(new Blob(['xlsx']));
       expect(downloaded?.download).toMatch(/^orders-delivered-\d{4}-\d{2}-\d{2}\.xlsx$/);
 
@@ -632,20 +651,26 @@ describe('ShopOrdersListComponent', () => {
       cancelled.flush(new Blob(['xlsx']));
     });
 
-    it('exports drafts on the Drafts tab', () => {
+    it('offers no export on the Drafts tab because the endpoint never exports drafts', () => {
       load();
+      expect(exportButton()).toBeDefined();
+
       clickTab('Drafts');
       respond(expectListRequest(), []);
 
-      clickExport();
-      const request = expectExportRequest();
-
-      expect(request.request.params.get('isDraft')).toBe('true');
-      expect(request.request.params.has('status[]')).toBeFalse();
-      request.flush(new Blob(['xlsx']));
+      expect(exportButton()).toBeUndefined();
+      fixture.componentInstance.onExport();
+      httpMock.expectNone(req => req.url === exportUrl);
     });
 
-    it('exports with the current sort and search', fakeAsync(() => {
+    it('names the export after what it contains', () => {
+      load();
+
+      expect(exportButton()!.title).toBe('Export the orders of this tab');
+      expect(exportButton()!.getAttribute('aria-label')).toBe('Export the orders of this tab');
+    });
+
+    it('exports with the current search and leaves out the sort the endpoint ignores', fakeAsync(() => {
       load();
       clickHeader('Order ID');
       respond(expectListRequest());
@@ -656,7 +681,7 @@ describe('ShopOrdersListComponent', () => {
       clickExport();
       const request = expectExportRequest();
 
-      expect(request.request.params.get('order[id]')).toBe('asc');
+      expect(request.request.params.keys()).toEqual(['orderNumber']);
       expect(request.request.params.get('orderNumber')).toBe('ORD-4');
       request.flush(new Blob(['xlsx']));
     }));
@@ -672,13 +697,12 @@ describe('ShopOrdersListComponent', () => {
     });
 
     it('tells the user when the export fails', () => {
-      pending('Defect: a failed export is only logged, the user gets no feedback');
       load();
 
       clickExport();
       expectExportRequest().flush(new Blob([]), { status: 500, statusText: 'Server Error' });
 
-      expect(alert.error).toHaveBeenCalledTimes(1);
+      expect(toastError).toHaveBeenCalledOnceWith('Failed to export the orders');
     });
   });
 
@@ -770,7 +794,6 @@ describe('ShopOrdersListComponent', () => {
     });
 
     it('tells the user when the cancellation is rejected', async () => {
-      pending('Defect: a rejected cancellation is only logged, the user gets no feedback');
       alert.prompt.and.resolveTo('Customer request');
       load();
 
@@ -779,7 +802,7 @@ describe('ShopOrdersListComponent', () => {
       httpMock.expectOne(req => req.method === 'PATCH' && req.url === `${ordersUrl}/1`)
         .flush({ detail: 'Order can no longer be canceled.' }, { status: 400, statusText: 'Bad Request' });
 
-      expect(alert.error).toHaveBeenCalledTimes(1);
+      expect(toastError).toHaveBeenCalledOnceWith('Failed to cancel order "ORD-1": Order can no longer be canceled.');
     });
   });
 

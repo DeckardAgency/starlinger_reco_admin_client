@@ -26,6 +26,23 @@ describe('ApiFeedbackService', () => {
     expect(toastError).toHaveBeenCalledOnceWith('Failed to delete country: The country is in use.');
   });
 
+  it('reports how many deletes of a batch failed with the first reason', () => {
+    const inUse = new HttpErrorResponse({ error: { detail: 'The country is in use.' }, status: 409 });
+    const other = new HttpErrorResponse({ status: 500 });
+
+    service.deletesFailed('countries', { total: 3, errors: [inUse, other] });
+
+    expect(toastError).toHaveBeenCalledOnceWith('Failed to delete 2 of 3 countries: The country is in use.');
+    expect(logger.error).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays silent when every delete of a batch succeeded', () => {
+    service.deletesFailed('countries', { total: 3, errors: [] });
+
+    expect(toastError).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
   it('shows only the summary when the API gave no reason', () => {
     service.failed('Failed to export orders', new HttpErrorResponse({ error: new Blob(), status: 500 }));
 

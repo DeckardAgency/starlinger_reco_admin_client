@@ -15,6 +15,7 @@
       addButtonLabel="Add user"
       [showSearch]="true"
       [showExportButton]="true"
+      exportLabel="Export all"
       [searchQuery]="searchQuery()"
       (searchQueryChange)="onSearchChange($event)"
       (add)="onAddUser()"
@@ -71,10 +72,12 @@
     <div class="table-container">
       @if (isLoading()) {
         <p>Loading users...</p>
-      } @else if (users().length === 0) {
+      } @else if (users().length === 0 && !loadFailed()) {
         <p class="empty-state">No users found</p>
       } @else {
         <ui-data-table
+          [loadError]="loadFailed() ? 'The users could not be loaded.' : null"
+          (retry)="retryLoad()"
           [columns]="columns"
           [data]="users()"
           [sortColumn]="sortColumn()"

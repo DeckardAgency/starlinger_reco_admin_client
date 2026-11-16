@@ -208,6 +208,8 @@
         <!-- Shop Orders Table -->
         <div class="table-wrapper" *ngIf="activeTab() === 'shop-orders'">
           <ui-data-table
+            [loadError]="ordersLoadFailed() ? 'The orders could not be loaded.' : null"
+            (retry)="retryLoadOrders()"
             [columns]="shopOrdersColumns"
             [data]="shopOrders()"
             emptyMessage="No results"

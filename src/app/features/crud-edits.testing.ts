@@ -68,8 +68,6 @@ export interface CrudEditConfig {
   nullableCreateExtras?: string[];
   /** True when an update that stays on the screen reloads the record. */
   reloadsAfterUpdate?: boolean;
-  /** Set when the save navigation deviates from the expected behaviour; marks those tests pending. */
-  navigationDefect?: string;
 }
 
 export interface EditTestContext {

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
-import { Observable, map, of, catchError } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import {
     Client,
     ClientDetail,
@@ -10,7 +10,6 @@ import {
     UpdateClientDto
 } from '@models/client.model';
 import { environment } from '@env/environment';
-import { LoggerService } from '@core/services/logger.service';
 
 @Injectable({
     providedIn: 'root'
@@ -24,7 +23,7 @@ export class ClientService {
         })
     };
 
-    constructor(private http: HttpClient, private logger: LoggerService) {}
+    constructor(private http: HttpClient) {}
 
     /**
      * Get clients with pagination, sorting and filtering
@@ -42,18 +41,9 @@ export class ClientService {
 
         const page = Number(mergedParams['page']) || 1;
 
+        // Errors reach the caller: an empty page would read as "there are no clients".
         return this.http.get<ClientsResponse>(this.apiUrl, { params: httpParams }).pipe(
-            map(response => this.transformClientsResponse(response, page)),
-            catchError(error => {
-                this.logger.error('API error:', error);
-                return of({
-                    clients: [],
-                    totalClients: 0,
-                    pagination: {},
-                    currentPage: page,
-                    totalPages: 1
-                });
-            })
+            map(response => this.transformClientsResponse(response, page))
         );
     }
 
@@ -114,27 +104,14 @@ export class ClientService {
         return 1;
     }
 
-    exportToExcel(
-        sortField?: string,
-        sortDirection?: 'asc' | 'desc',
-        searchQuery?: string
-    ): Observable<Blob> {
-        let params = new HttpParams();
-
-        if (sortField && sortDirection) {
-            params = params.set(`order[${sortField}]`, sortDirection);
-        }
-        if (searchQuery) {
-            params = params.set('name', searchQuery);
-        }
-
+    /** Exports every record: the export endpoint reads no filter, search or sort parameter. */
+    exportToExcel(): Observable<Blob> {
         return this.http.get(
             `${environment.apiBaseUrl}/api/clients/export/excel`,
             {
                 headers: new HttpHeaders({
                     'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
                 }),
-                params,
                 responseType: 'blob'
             }
         );

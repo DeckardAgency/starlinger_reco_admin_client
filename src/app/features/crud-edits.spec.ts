@@ -165,8 +165,7 @@ const fuelSurcharges: CrudEditConfig = {
   requiredErrors: ['Date is required', 'Surcharge value is required'],
   saveErrorToast: 'Failed to save fuel surcharge',
   afterSave: STAYS_ON_SAVE,
-  afterSaveAndContinue: LIST_ON_CONTINUE,
-  navigationDefect: 'Fuel surcharges swap Save and Save and continue: Save leaves for the list, Save and continue stays'
+  afterSaveAndContinue: LIST_ON_CONTINUE
 };
 
 const deliveryPrices: CrudEditConfig = {
@@ -584,9 +583,6 @@ CONFIGS.forEach(config => {
     }));
 
     it(`Save on a new record leads to: ${config.afterSave.create}`, fakeAsync(() => {
-      if (config.navigationDefect) {
-        pending(config.navigationDefect);
-      }
       const s = open('create');
       config.fill(s.page);
 
@@ -597,9 +593,6 @@ CONFIGS.forEach(config => {
     }));
 
     it(`Save on an existing record leads to: ${config.afterSave.update}`, fakeAsync(() => {
-      if (config.navigationDefect) {
-        pending(config.navigationDefect);
-      }
       const s = open('edit');
 
       s.page.save();
@@ -612,9 +605,6 @@ CONFIGS.forEach(config => {
       const afterContinue = config.afterSaveAndContinue;
 
       it(`Save and continue on a new record sends the same POST and leads to: ${afterContinue.create}`, fakeAsync(() => {
-        if (config.navigationDefect) {
-          pending(config.navigationDefect);
-        }
         const s = open('create');
         config.fill(s.page);
 
@@ -627,9 +617,6 @@ CONFIGS.forEach(config => {
       }));
 
       it(`Save and continue on an existing record sends a PATCH and leads to: ${afterContinue.update}`, fakeAsync(() => {
-        if (config.navigationDefect) {
-          pending(config.navigationDefect);
-        }
         const s = open('edit');
 
         s.page.saveAndContinue();

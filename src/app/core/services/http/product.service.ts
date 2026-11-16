@@ -28,14 +28,6 @@ export class ProductService extends BaseHttpService {
     return this.getWithJsonLd<ProductsCollection>(this.endpoint, params);
   }
 
-  /**
-   * Search products by query (searches name, partNo, shortDescription)
-   */
-  searchProducts(query: string): Observable<ProductsCollection> {
-    const params = this.buildParams({ name: query });
-    return this.getWithJsonLd<ProductsCollection>(this.endpoint, params);
-  }
-
   createProduct(productData: Partial<Product>): Observable<Product> {
     return this.postWithJsonLd<Product>(this.endpoint, productData);
   }
@@ -48,27 +40,14 @@ export class ProductService extends BaseHttpService {
     return this.deleteWithJsonLd<void>(`${this.endpoint}/${id}`);
   }
 
-  exportToExcel(
-    sortField?: string,
-    sortDirection?: 'asc' | 'desc',
-    searchQuery?: string
-  ): Observable<Blob> {
-    let params = new HttpParams();
-
-    if (sortField && sortDirection) {
-      params = params.set(`order[${sortField}]`, sortDirection);
-    }
-    if (searchQuery) {
-      params = params.set('name', searchQuery);
-    }
-
+  /** Exports every record: the export endpoint reads no filter, search or sort parameter. */
+  exportToExcel(): Observable<Blob> {
     return this.http.get(
       `${environment.apiBaseUrl}/api/products/export/excel`,
       {
         headers: new HttpHeaders({
           'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         }),
-        params,
         responseType: 'blob'
       }
     );

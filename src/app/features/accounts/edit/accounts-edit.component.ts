@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, OnInit, OnDestroy, inject, ViewChild, TemplateRef, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, combineLatest, takeUntil, finalize, debounceTime, switchMap, tap } from 'rxjs';
+import { EMPTY, Subject, catchError, combineLatest, takeUntil, finalize, debounceTime, switchMap, tap } from 'rxjs';
 
 import { ToggleComponent } from '@app/ui-kit/atoms/toggle/toggle.component';
 import { TabsComponent, TabItem } from '@app/ui-kit/molecules/tabs/tabs.component';
@@ -184,6 +184,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   addressesLoaded = signal(false);
   /** The address request failed: the tab shows an error state instead of an empty table. */
   addressesLoadFailed = signal(false);
+  ordersLoadFailed = signal(false);
   /**
    * Mirrors the server's Client.hasActiveDeliveryAddress, but derived from the loaded
    * list so it clears the moment an address is added here. Users of such a client
@@ -355,22 +356,22 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   private initColumns(): void {
     // Users columns
     this.usersColumns = [
-      { key: 'id', label: 'Id', sortable: true, width: '88px' },
-      { key: 'fullName', label: 'Name', sortable: true },
-      { key: 'email', label: 'Email', sortable: true },
+      { key: 'id', label: 'Id', width: '88px' },
+      { key: 'fullName', label: 'Name' },
+      { key: 'email', label: 'Email' },
       { key: 'role', label: 'Role', width: '140px', template: this.userRoleTemplate },
-      { key: 'isActive', label: 'Status', sortable: true, width: '104px', template: this.userStatusTemplate },
+      { key: 'isActive', label: 'Status', width: '104px', template: this.userStatusTemplate },
       { key: 'actions', label: '', width: '64px', template: this.userActionsTemplate }
     ];
 
     // Addresses columns
     this.addressesColumns = [
-      { key: 'id', label: 'Id', sortable: true, width: '88px' },
-      { key: 'street', label: 'Street', sortable: true },
-      { key: 'city', label: 'City', sortable: true },
-      { key: 'country', label: 'Country', sortable: true },
-      { key: 'isBilling', label: 'Billing', sortable: true, width: '104px', template: this.addressBillingTemplate },
-      { key: 'isDelivery', label: 'Show as delivery', sortable: true, width: '140px', template: this.addressDeliveryTemplate },
+      { key: 'id', label: 'Id', width: '88px' },
+      { key: 'street', label: 'Street' },
+      { key: 'city', label: 'City' },
+      { key: 'country', label: 'Country' },
+      { key: 'isBilling', label: 'Billing', width: '104px', template: this.addressBillingTemplate },
+      { key: 'isDelivery', label: 'Show as delivery', width: '140px', template: this.addressDeliveryTemplate },
       { key: 'actions', label: '', width: '64px', template: this.addressActionsTemplate }
     ];
 
@@ -388,9 +389,9 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
     // Managed clients columns
     this.managedClientsColumns = [
-      { key: 'id', label: 'Id', sortable: true, width: '88px' },
-      { key: 'name', label: 'Name', sortable: true },
-      { key: 'code', label: 'Code', sortable: true, width: '160px' },
+      { key: 'id', label: 'Id', width: '88px' },
+      { key: 'name', label: 'Name' },
+      { key: 'code', label: 'Code', width: '160px' },
       { key: 'actions', label: '', width: '64px', template: this.managedClientActionsTemplate }
     ];
 
@@ -419,6 +420,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     this.addresses.set([]);
     this.addressesLoaded.set(false);
     this.addressesLoadFailed.set(false);
+    this.ordersLoadFailed.set(false);
     this.shopOrders.set([]);
     this.ordersPage.set(1);
     this.ordersTotalItems.set(0);
@@ -590,15 +592,24 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       next: (response) => {
         this.shopOrders.set(this.mapOrdersToShopOrders(response.orders));
         this.ordersTotalItems.set(response.totalOrders || 0);
+        this.ordersLoadFailed.set(false);
         this.cdr.markForCheck();
       },
       error: (err) => {
         this.logger.error('Error loading orders:', err);
         this.shopOrders.set([]);
         this.ordersTotalItems.set(0);
+        this.ordersLoadFailed.set(true);
         this.cdr.markForCheck();
       }
     });
+  }
+
+  /** Requests the orders of the company again after a failed load. */
+  retryLoadOrders(): void {
+    if (this.ordersClientCode) {
+      this.loadClientOrders(this.ordersClientCode);
+    }
   }
 
   onOrdersPageChange(page: number): void {
@@ -972,7 +983,16 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
         isClientAgent: false,
         'order[name]': 'asc',
         ...(term ? { name: term } : {})
-      })),
+      }).pipe(
+        // A failed lookup must not end the search stream of the picker.
+        catchError(error => {
+          this.logger.error('Error loading customers:', error);
+          this.toastService.error('The customers could not be loaded');
+          this.isLoadingAvailableClients.set(false);
+          this.cdr.markForCheck();
+          return EMPTY;
+        })
+      )),
       takeUntil(this.destroy$)
     ).subscribe(res => {
       this.availableClients.set((res.clients || []).map(c => ({ id: c.id, name: c.name, code: c.code })));

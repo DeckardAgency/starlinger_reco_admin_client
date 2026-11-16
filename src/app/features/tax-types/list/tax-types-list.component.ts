@@ -19,6 +19,8 @@ import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobil
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
+import { settleAll } from '@shared/utils/settle-all.utils';
 
 @Component({
   selector: 'app-tax-types-list',
@@ -39,6 +41,7 @@ import { LoggerService } from '@core/services/logger.service';
 })
 export class TaxTypesListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private taxTypeService = inject(TaxTypeService);
@@ -63,6 +66,8 @@ export class TaxTypesListComponent implements OnInit, AfterViewInit {
 
   // Loading state
   isLoading = signal(true);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
 
   // Sort state
   sortColumn = signal<string | null>(null);
@@ -131,12 +136,18 @@ export class TaxTypesListComponent implements OnInit, AfterViewInit {
         this.taxTypes.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
   }
 
   ngOnInit(): void {
+    this.loadTaxTypes();
+  }
+
+  /** Requests the current page again after a failed load. */
+  retryLoad(): void {
     this.loadTaxTypes();
   }
 
@@ -262,7 +273,7 @@ export class TaxTypesListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadTaxTypes();
       },
-      error: (error) => this.logger.error('Error deleting tax type:', error)
+      error: (error) => this.apiFeedback.failed('Failed to delete tax type', error)
     });
     this.closeDropdown();
   }
@@ -273,15 +284,10 @@ export class TaxTypesListComponent implements OnInit, AfterViewInit {
     const confirmed = await this.alertService.confirm(`Are you sure you want to delete ${selected.length} tax type(s)?`, 'Delete');
     if (!confirmed) return;
 
-    const deleteOps = selected.map(t =>
-      this.taxTypeService.deleteTaxType(String(t.id)).toPromise()
-    );
-    Promise.all(deleteOps).then(() => {
+    settleAll(selected.map(t => this.taxTypeService.deleteTaxType(String(t.id)))).subscribe(batch => {
       this.selectAll.set(false);
       this.loadTaxTypes();
-    }).catch(error => {
-      this.logger.error('Error bulk deleting tax types:', error);
-      this.loadTaxTypes();
+      this.apiFeedback.deletesFailed('tax types', batch);
     });
   }
 

@@ -72,6 +72,9 @@ CRUD_LISTS.forEach(config => {
     let list: CrudListHarness;
     const [firstRow, secondRow] = config.rows;
     const manyRows = () => page(config.rows, 45);
+    const paginated = config.paginated !== false;
+    /** Query of a plain first load: paging parameters only where the API pages the collection. */
+    const FIRST_LOAD: Record<string, string> = paginated ? FIRST_PAGE : {};
 
     beforeEach(() => {
       ctx = setUp(config);
@@ -86,7 +89,7 @@ CRUD_LISTS.forEach(config => {
         const req = list.expectLoad();
 
         expect(req.request.url).toBe(apiUrl(config.resource));
-        expect(paramsOf(req)).toEqual(FIRST_PAGE);
+        expect(paramsOf(req)).toEqual(FIRST_LOAD);
         expect(req.request.headers.get('Accept')).toBe('application/ld+json');
 
         list.respond(req);
@@ -99,7 +102,7 @@ CRUD_LISTS.forEach(config => {
       it('shows the total from the response', () => {
         list.start(manyRows());
 
-        expect(list.footerInfo()).toBe('Showing 1 to 30 from 45 results');
+        expect(list.footerInfo()).toBe(paginated ? 'Showing 1 to 30 from 45 results' : 'Showing 1 to 45 from 45 results');
         expect(list.headerCount()).toBe(config.showsCount ? '45' : null);
       });
 
@@ -130,13 +133,39 @@ CRUD_LISTS.forEach(config => {
         expect(list.headerCount()).toBe(config.showsCount ? '0' : null);
       });
 
-      it('ends loading with no rows when the first load fails', () => {
+      it('shows a load error instead of the empty state when the first load fails', () => {
         list.create();
         list.fail(list.expectLoad());
 
         expect(list.isLoading()).toBeFalse();
         expect(list.rowElements().length).toBe(0);
         expect(list.footerInfo()).toBe('');
+        expect(list.loadError()).toMatch(/^The .+ could not be loaded\.$/);
+        expect(list.containerText()).not.toContain(config.emptyText);
+        expect(list.headerTexts()).toEqual(config.headers);
+      });
+
+      it('loads the list again from the Retry button of the load error', () => {
+        list.create();
+        list.fail(list.expectLoad());
+
+        list.clickRetry();
+        const req = list.expectLoad();
+
+        expect(paramsOf(req)).toEqual(FIRST_LOAD);
+        list.respond(req);
+        expect(list.loadError()).toBeNull();
+        expect(list.rowElements().length).toBe(2);
+      });
+
+      it('shows the empty state, not a load error, for an empty collection after a failed load', () => {
+        list.create();
+        list.fail(list.expectLoad());
+        list.clickRetry();
+        list.respond(list.expectLoad(), page([]));
+
+        expect(list.loadError()).toBeNull();
+        expect(list.containerText()).toContain(config.emptyText);
       });
 
       it('loads again after a failed load', fakeAsync(() => {
@@ -152,34 +181,47 @@ CRUD_LISTS.forEach(config => {
 
       it('clears the rows and the total when a later load fails', () => {
         list.start(manyRows());
-        list.clickPage(2);
+        list.clickHeader(config.sort.label);
         list.fail(list.expectLoad());
 
         expect(list.rowElements().length).toBe(0);
         expect(list.footerInfo()).toBe('');
         expect(list.headerCount()).toBe(config.showsCount ? '0' : null);
+        expect(list.loadError()).not.toBeNull();
       });
     });
 
-    describe('pagination', () => {
-      it('offers no page buttons when everything fits on one page', () => {
-        list.start(page(config.rows, PAGE_SIZE));
+    if (paginated) {
+      describe('pagination', () => {
+        it('offers no page buttons when everything fits on one page', () => {
+          list.start(page(config.rows, PAGE_SIZE));
 
-        expect(list.root.querySelector('.ui-pagination')).toBeNull();
+          expect(list.root.querySelector('.ui-pagination')).toBeNull();
+        });
+
+        it('requests the chosen page with the same page size', () => {
+          list.start(manyRows());
+          list.clickPage(2);
+          const req = list.expectLoad();
+
+          expect(paramsOf(req)).toEqual({ page: '2', itemsPerPage: String(PAGE_SIZE) });
+
+          list.respond(req, manyRows());
+
+          expect(list.footerInfo()).toBe('Showing 31 to 45 from 45 results');
+        });
       });
+    } else {
+      describe('without pagination', () => {
+        it('sends no paging parameters and offers no page buttons however many rows there are', () => {
+          const req = list.start(manyRows());
 
-      it('requests the chosen page with the same page size', () => {
-        list.start(manyRows());
-        list.clickPage(2);
-        const req = list.expectLoad();
-
-        expect(paramsOf(req)).toEqual({ page: '2', itemsPerPage: String(PAGE_SIZE) });
-
-        list.respond(req, manyRows());
-
-        expect(list.footerInfo()).toBe('Showing 31 to 45 from 45 results');
+          expect(req.request.params.has('page')).toBeFalse();
+          expect(req.request.params.has('itemsPerPage')).toBeFalse();
+          expect(list.root.querySelector('.ui-pagination')).toBeNull();
+        });
       });
-    });
+    }
 
     describe('sorting', () => {
       it('sends the order ascending, then descending, then not at all', () => {
@@ -187,43 +229,47 @@ CRUD_LISTS.forEach(config => {
 
         list.clickHeader(config.sort.label);
         let req = list.expectLoad();
-        expect(paramsOf(req)).toEqual({ ...FIRST_PAGE, [config.sort.param]: 'asc' });
+        expect(paramsOf(req)).toEqual({ ...FIRST_LOAD, [config.sort.param]: 'asc' });
         list.respond(req);
 
         list.clickHeader(config.sort.label);
         req = list.expectLoad();
-        expect(paramsOf(req)).toEqual({ ...FIRST_PAGE, [config.sort.param]: 'desc' });
+        expect(paramsOf(req)).toEqual({ ...FIRST_LOAD, [config.sort.param]: 'desc' });
         list.respond(req);
 
         list.clickHeader(config.sort.label);
         req = list.expectLoad();
-        expect(paramsOf(req)).toEqual(FIRST_PAGE);
+        expect(paramsOf(req)).toEqual(FIRST_LOAD);
         list.respond(req);
       });
 
-      it('returns to the first page when the order changes', () => {
-        list.start(manyRows());
-        list.clickPage(2);
-        list.reload(manyRows());
+      if (paginated) {
+        it('returns to the first page when the order changes', () => {
+          list.start(manyRows());
+          list.clickPage(2);
+          list.reload(manyRows());
 
-        list.clickHeader(config.sort.label);
-        const req = list.expectLoad();
+          list.clickHeader(config.sort.label);
+          const req = list.expectLoad();
 
-        expect(paramsOf(req)).toEqual({ ...FIRST_PAGE, [config.sort.param]: 'asc' });
-        list.respond(req, manyRows());
-      });
+          expect(paramsOf(req)).toEqual({ ...FIRST_LOAD, [config.sort.param]: 'asc' });
+          list.respond(req, manyRows());
+        });
+      }
 
-      it('keeps the order when the page changes', () => {
-        list.start(manyRows());
-        list.clickHeader(config.sort.label);
-        list.reload(manyRows());
+      if (paginated) {
+        it('keeps the order when the page changes', () => {
+          list.start(manyRows());
+          list.clickHeader(config.sort.label);
+          list.reload(manyRows());
 
-        list.clickPage(2);
-        const req = list.expectLoad();
+          list.clickPage(2);
+          const req = list.expectLoad();
 
-        expect(paramsOf(req)).toEqual({ page: '2', itemsPerPage: String(PAGE_SIZE), [config.sort.param]: 'asc' });
-        list.respond(req, manyRows());
-      });
+          expect(paramsOf(req)).toEqual({ page: '2', itemsPerPage: String(PAGE_SIZE), [config.sort.param]: 'asc' });
+          list.respond(req, manyRows());
+        });
+      }
 
       if (config.unsortableLabel) {
         it(`sends nothing when the ${config.unsortableLabel} header is clicked`, () => {
@@ -247,7 +293,7 @@ CRUD_LISTS.forEach(config => {
         tick(1);
         const req = list.expectLoad();
 
-        expect(paramsOf(req)).toEqual({ ...FIRST_PAGE, [config.searchParam]: 'Aus' });
+        expect(paramsOf(req)).toEqual({ ...FIRST_LOAD, [config.searchParam]: 'Aus' });
         list.respond(req, page([firstRow]));
         expect(list.rowElements().length).toBe(1);
       }));
@@ -276,20 +322,22 @@ CRUD_LISTS.forEach(config => {
         list.respond(req);
       }));
 
-      it('returns to the first page and keeps the order when the search changes', fakeAsync(() => {
-        list.start(manyRows());
-        list.clickHeader(config.sort.label);
-        list.reload(manyRows());
-        list.clickPage(2);
-        list.reload(manyRows());
+      if (paginated) {
+        it('returns to the first page and keeps the order when the search changes', fakeAsync(() => {
+          list.start(manyRows());
+          list.clickHeader(config.sort.label);
+          list.reload(manyRows());
+          list.clickPage(2);
+          list.reload(manyRows());
 
-        list.typeSearch('Aus');
-        tick(300);
-        const req = list.expectLoad();
+          list.typeSearch('Aus');
+          tick(300);
+          const req = list.expectLoad();
 
-        expect(paramsOf(req)).toEqual({ ...FIRST_PAGE, [config.sort.param]: 'asc', [config.searchParam]: 'Aus' });
-        list.respond(req);
-      }));
+          expect(paramsOf(req)).toEqual({ ...FIRST_LOAD, [config.sort.param]: 'asc', [config.searchParam]: 'Aus' });
+          list.respond(req);
+        }));
+      }
 
       it('drops the search parameter when the search is cleared', fakeAsync(() => {
         list.start();
@@ -301,7 +349,7 @@ CRUD_LISTS.forEach(config => {
         tick(300);
         const req = list.expectLoad();
 
-        expect(paramsOf(req)).toEqual(FIRST_PAGE);
+        expect(paramsOf(req)).toEqual(FIRST_LOAD);
         list.respond(req);
       }));
     });
@@ -377,27 +425,29 @@ CRUD_LISTS.forEach(config => {
         expect(ctx.confirm).toHaveBeenCalledOnceWith(config.deleteMessage, 'Delete');
         list.expectDelete(FIRST_ROW_ID).flush(null, NO_CONTENT);
         const req = list.expectLoad();
-        expect(paramsOf(req)).toEqual(FIRST_PAGE);
+        expect(paramsOf(req)).toEqual(FIRST_LOAD);
         list.respond(req, page([secondRow]));
 
         expect(list.rowElements().length).toBe(1);
         expect(list.isRowMenuOpen()).toBeFalse();
       }));
 
-      it('reloads the page the user is on', fakeAsync(() => {
-        ctx.confirm.and.resolveTo(true);
-        list.start(manyRows());
-        list.clickPage(2);
-        list.reload(manyRows());
+      if (paginated) {
+        it('reloads the page the user is on', fakeAsync(() => {
+          ctx.confirm.and.resolveTo(true);
+          list.start(manyRows());
+          list.clickPage(2);
+          list.reload(manyRows());
 
-        list.clickRowAction(0, 'Delete');
-        tick();
-        list.expectDelete(FIRST_ROW_ID).flush(null, NO_CONTENT);
-        const req = list.expectLoad();
+          list.clickRowAction(0, 'Delete');
+          tick();
+          list.expectDelete(FIRST_ROW_ID).flush(null, NO_CONTENT);
+          const req = list.expectLoad();
 
-        expect(paramsOf(req)['page']).toBe('2');
-        list.respond(req, page([secondRow], 44));
-      }));
+          expect(paramsOf(req)['page']).toBe('2');
+          list.respond(req, page([secondRow], 44));
+        }));
+      }
 
       it('sends nothing when the confirmation is cancelled', fakeAsync(() => {
         ctx.confirm.and.resolveTo(false);
@@ -425,21 +475,18 @@ CRUD_LISTS.forEach(config => {
         expect(list.rowElements().length).toBe(2);
       }));
 
-      it('tells the user when the delete fails', () => {
-        if (config.deleteFailureFeedback === 'none') {
-          pending('A failed delete is only logged; the user gets no message');
-        }
-        fakeAsync(() => {
-          ctx.confirm.and.resolveTo(true);
-          list.start();
+      it('shows the reason the API gave when the delete fails', fakeAsync(() => {
+        ctx.confirm.and.resolveTo(true);
+        list.start();
 
-          list.clickRowAction(0, 'Delete');
-          tick();
-          list.expectDelete(FIRST_ROW_ID).flush({ detail: 'In use' }, SERVER_ERROR);
+        list.clickRowAction(0, 'Delete');
+        tick();
+        list.expectDelete(FIRST_ROW_ID).flush({ detail: 'In use' }, SERVER_ERROR);
 
-          expect(ctx.toastError.calls.count() + ctx.alertError.calls.count()).toBe(1);
-        })();
-      });
+        expect(ctx.toastError).toHaveBeenCalledTimes(1);
+        expect(ctx.toastError.calls.mostRecent().args[0]).toMatch(/^Failed to delete .+: In use$/);
+        expect(ctx.alertError).not.toHaveBeenCalled();
+      }));
     });
 
     if (config.bulkDeleteMessage) {
@@ -503,27 +550,40 @@ CRUD_LISTS.forEach(config => {
           expect(list.rowElements().length).toBe(2);
         }));
 
-        it('reloads the list when one of the deletes fails', () => {
-          if (config.bulkDeleteFailureDefect) {
-            pending(config.bulkDeleteFailureDefect);
-          }
-          fakeAsync(() => {
-            ctx.confirm.and.resolveTo(true);
-            list.start();
-            list.toggleRowSelection(0);
-            list.toggleRowSelection(1);
+        it('finishes the other deletes, reloads once and reports the failure when one delete fails', fakeAsync(() => {
+          ctx.confirm.and.resolveTo(true);
+          list.start();
+          list.toggleRowSelection(0);
+          list.toggleRowSelection(1);
 
-            list.clickBulkDelete();
-            tick();
-            list.expectDelete(firstRow.id).flush({ detail: 'In use' }, SERVER_ERROR);
-            list.expectDelete(secondRow.id).flush(null, NO_CONTENT);
-            tick();
-            const answered = list.answerLiveLoads(page([firstRow]));
+          list.clickBulkDelete();
+          tick();
+          list.expectDelete(firstRow.id).flush({ detail: 'In use' }, SERVER_ERROR);
+          list.expectNoLoad();
+          list.expectDelete(secondRow.id).flush(null, NO_CONTENT);
+          tick();
+          const answered = list.answerLiveLoads(page([firstRow]));
 
-            expect(answered.length).toBe(1);
-            expect(list.rowElements().length).toBe(1);
-          })();
-        });
+          expect(answered.length).toBe(1);
+          expect(list.rowElements().length).toBe(1);
+          expect(ctx.toastError).toHaveBeenCalledTimes(1);
+          expect(ctx.toastError.calls.mostRecent().args[0]).toMatch(/^Failed to delete 1 of 2 .+: In use$/);
+          expect(list.bulkDeleteButton()).toBeNull();
+        }));
+
+        it('shows no error when every delete succeeds', fakeAsync(() => {
+          ctx.confirm.and.resolveTo(true);
+          list.start();
+          list.toggleRowSelection(0);
+
+          list.clickBulkDelete();
+          tick();
+          list.expectDelete(firstRow.id).flush(null, NO_CONTENT);
+          tick();
+          list.answerLiveLoads(page([secondRow]));
+
+          expect(ctx.toastError).not.toHaveBeenCalled();
+        }));
       });
     }
 

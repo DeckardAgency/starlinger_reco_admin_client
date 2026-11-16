@@ -19,6 +19,8 @@ import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobil
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
+import { settleAll } from '@shared/utils/settle-all.utils';
 
 @Component({
   selector: 'app-countries-list',
@@ -39,6 +41,7 @@ import { LoggerService } from '@core/services/logger.service';
 })
 export class CountriesListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private countryService = inject(CountryService);
@@ -58,6 +61,8 @@ export class CountriesListComponent implements OnInit, AfterViewInit {
 
   // Loading state
   isLoading = signal(true);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
 
   // Sort state
   sortColumn = signal<string | null>(null);
@@ -92,14 +97,8 @@ export class CountriesListComponent implements OnInit, AfterViewInit {
     { id: 'delete', label: 'Delete', icon: 'trash', variant: 'danger' }
   ];
 
-  // Pagination
-  currentPage = signal(1);
-  itemsPerPage = signal(30);
+  // The API returns every matching country in one response, so the list has no pages.
   totalItems = signal(0);
-
-  // Computed pagination display
-  showingFrom = computed(() => this.totalItems() === 0 ? 0 : (this.currentPage() - 1) * this.itemsPerPage() + 1);
-  showingTo = computed(() => Math.min(this.currentPage() * this.itemsPerPage(), this.totalItems()));
 
   // Data from API
   countries = signal<Country[]>([]);
@@ -111,7 +110,6 @@ export class CountriesListComponent implements OnInit, AfterViewInit {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(query => {
       this.searchQuery.set(query);
-      this.currentPage.set(1);
       this.loadCountries();
     });
 
@@ -134,6 +132,7 @@ export class CountriesListComponent implements OnInit, AfterViewInit {
         this.countries.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
@@ -143,16 +142,18 @@ export class CountriesListComponent implements OnInit, AfterViewInit {
     this.loadCountries();
   }
 
+  /** Requests the list again after a failed load. */
+  retryLoad(): void {
+    this.loadCountries();
+  }
+
   private loadCountries(): void {
     this.isLoading.set(true);
     this.loadRequest$.next();
   }
 
   private buildLoadParams(): Record<string, string | number | boolean> {
-    const params: Record<string, string | number | boolean> = {
-      page: this.currentPage(),
-      itemsPerPage: this.itemsPerPage()
-    };
+    const params: Record<string, string | number | boolean> = {};
 
     const query = this.searchQuery().trim();
     if (query) {
@@ -212,12 +213,6 @@ export class CountriesListComponent implements OnInit, AfterViewInit {
   onSortChange(event: SortEvent): void {
     this.sortColumn.set(event.column);
     this.sortDirection.set(event.direction);
-    this.currentPage.set(1);
-    this.loadCountries();
-  }
-
-  onPageChange(page: number): void {
-    this.currentPage.set(page);
     this.loadCountries();
   }
 
@@ -268,7 +263,7 @@ export class CountriesListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadCountries();
       },
-      error: (error) => this.logger.error('Error deleting country:', error)
+      error: (error) => this.apiFeedback.failed('Failed to delete country', error)
     });
     this.closeDropdown();
   }
@@ -279,15 +274,10 @@ export class CountriesListComponent implements OnInit, AfterViewInit {
     const confirmed = await this.alertService.confirm(`Are you sure you want to delete ${selected.length} country/countries?`, 'Delete');
     if (!confirmed) return;
 
-    const deleteOps = selected.map(c =>
-      this.countryService.deleteCountry(String(c.id)).toPromise()
-    );
-    Promise.all(deleteOps).then(() => {
+    settleAll(selected.map(c => this.countryService.deleteCountry(String(c.id)))).subscribe(batch => {
       this.selectAll.set(false);
       this.loadCountries();
-    }).catch(error => {
-      this.logger.error('Error bulk deleting countries:', error);
-      this.loadCountries();
+      this.apiFeedback.deletesFailed('countries', batch);
     });
   }
 

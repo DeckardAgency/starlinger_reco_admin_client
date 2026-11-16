@@ -21,6 +21,8 @@ import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobil
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
+import { settleAll } from '@shared/utils/settle-all.utils';
 
 @Component({
   selector: 'app-fuel-surcharges-list',
@@ -42,6 +44,7 @@ import { LoggerService } from '@core/services/logger.service';
 })
 export class FuelSurchargesListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private fuelSurchargeService = inject(FuelSurchargeService);
@@ -65,6 +68,8 @@ export class FuelSurchargesListComponent implements OnInit, AfterViewInit {
 
   // Loading state
   isLoading = signal(false);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
 
   // Sort state
   sortColumn = signal<string | null>(null);
@@ -153,12 +158,18 @@ export class FuelSurchargesListComponent implements OnInit, AfterViewInit {
         this.fuelSurcharges.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
   }
 
   ngOnInit(): void {
+    this.loadFuelSurcharges();
+  }
+
+  /** Requests the current page again after a failed load. */
+  retryLoad(): void {
     this.loadFuelSurcharges();
   }
 
@@ -286,7 +297,7 @@ export class FuelSurchargesListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadFuelSurcharges();
       },
-      error: (error) => this.logger.error('Error deleting fuel surcharge:', error)
+      error: (error) => this.apiFeedback.failed('Failed to delete fuel surcharge', error)
     });
     this.closeDropdown();
   }
@@ -297,15 +308,10 @@ export class FuelSurchargesListComponent implements OnInit, AfterViewInit {
     const confirmed = await this.alertService.confirm(`Are you sure you want to delete ${selected.length} fuel surcharge(s)?`, 'Delete');
     if (!confirmed) return;
 
-    const deleteOps = selected.map(fs =>
-      this.fuelSurchargeService.deleteFuelSurcharge(String(fs.id)).toPromise()
-    );
-    Promise.all(deleteOps).then(() => {
+    settleAll(selected.map(fs => this.fuelSurchargeService.deleteFuelSurcharge(String(fs.id)))).subscribe(batch => {
       this.selectAll.set(false);
       this.loadFuelSurcharges();
-    }).catch(error => {
-      this.logger.error('Error bulk deleting fuel surcharges:', error);
-      this.loadFuelSurcharges();
+      this.apiFeedback.deletesFailed('fuel surcharges', batch);
     });
   }
 

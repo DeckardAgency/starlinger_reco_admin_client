@@ -18,6 +18,7 @@ import { Order } from '@core/models/order.model';
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
 import { LoggerService } from '@core/services/logger.service';
+import { ApiFeedbackService } from '@core/services/api-feedback.service';
 import { formatMoney } from '@shared/utils/money.utils';
 
 type OrderStatus = 'draft' | 'new' | 'in_process' | 'waiting_for_payment' | 'paid' | 'ready_for_shipment' | 'shipped' | 'delivered' | 'canceled' | 'reversal';
@@ -41,6 +42,12 @@ interface ShopOrder {
   statusVariant: BadgeVariant;
 }
 
+/** Column keys whose sortable API property has a different name. */
+const ORDER_SORT_FIELDS: Record<string, string> = {
+  dateCreated: 'createdAt',
+  internalRef: 'orderNumber'
+};
+
 @Component({
   selector: 'app-shop-orders-list',
   standalone: true,
@@ -62,6 +69,7 @@ interface ShopOrder {
 })
 export class ShopOrdersListComponent implements OnInit, AfterViewInit {
   private readonly logger = inject(LoggerService);
+  private readonly apiFeedback = inject(ApiFeedbackService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private orderService = inject(OrderService);
@@ -82,6 +90,8 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
 
   // Loading state
   isLoading = signal(true);
+  /** The last load failed: the table shows an error state instead of "no results". */
+  loadFailed = signal(false);
 
   // Sort state
   sortColumn = signal<string | null>(null);
@@ -154,6 +164,7 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
         this.orders.set([]);
         this.totalItems.set(0);
       }
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
@@ -166,6 +177,11 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
   ngAfterViewInit(): void {
     this.initColumns();
     this.cdr.detectChanges();
+  }
+
+  /** Requests the current page again after a failed load. */
+  retryLoad(): void {
+    this.loadData();
   }
 
   private loadData(): void {
@@ -200,7 +216,7 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
     const sortCol = this.sortColumn();
     const sortDir = this.sortDirection();
     if (sortCol && sortDir) {
-      params[`order[${sortCol}]`] = sortDir;
+      params[`order[${ORDER_SORT_FIELDS[sortCol] ?? sortCol}]`] = sortDir;
     } else {
       // Default sort by createdAt desc
       params['order[createdAt]'] = 'desc';
@@ -307,21 +323,26 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
     this.loadData();
   }
 
+  /** The export endpoint never returns drafts, so the Drafts tab offers no export. */
+  canExport = computed(() => this.activeTab() !== 'drafts');
+
   onExport(): void {
     const tab = this.activeTab();
-    const filters: { status?: string[]; isDraft?: boolean } = { isDraft: tab === 'drafts' };
+    if (!this.canExport()) return;
+
+    // Only what the endpoint reads: the search and the status of the tab. It has its own order.
+    const filters: { orderNumber?: string; status?: string[] } = {};
+    const query = this.searchQuery().trim();
+    if (query) {
+      filters.orderNumber = query;
+    }
     if (tab === 'delivered') {
       filters.status = ['delivered'];
     } else if (tab === 'cancelled') {
       filters.status = ['canceled'];
     }
 
-    this.orderService.exportOrdersToExcel(
-      this.sortColumn() || undefined,
-      this.sortDirection() || undefined,
-      this.searchQuery() ? { query: this.searchQuery() } : {},
-      filters
-    ).subscribe({
+    this.orderService.exportOrdersToExcel(filters).subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -330,7 +351,7 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
         a.click();
         window.URL.revokeObjectURL(url);
       },
-      error: (err) => this.logger.error('Export failed:', err)
+      error: (err) => this.apiFeedback.failed('Failed to export the orders', err)
     });
   }
 
@@ -392,7 +413,7 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadData();
       },
-      error: (error) => this.logger.error('Error cancelling order:', error)
+      error: (error) => this.apiFeedback.failed(`Failed to cancel order "${order.internalRef}"`, error)
     });
     this.closeDropdown();
   }

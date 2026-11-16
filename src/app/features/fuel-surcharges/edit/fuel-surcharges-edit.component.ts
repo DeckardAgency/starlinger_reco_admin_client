@@ -211,11 +211,11 @@ export class FuelSurchargesEditComponent implements OnInit {
 
   // Save actions
   onSave(): void {
-    this.saveFuelSurcharge(true);
+    this.saveFuelSurcharge(false);
   }
 
   onSaveAndContinue(): void {
-    this.saveFuelSurcharge(false);
+    this.saveFuelSurcharge(true);
   }
 
   private saveFuelSurcharge(navigateToList: boolean): void {
