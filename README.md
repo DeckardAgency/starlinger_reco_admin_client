@@ -1,59 +1,158 @@
-# AdminApp
+# RECO Admin
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.3.15.
+The admin application for the RECO spare-parts webshop. It is an Angular single-page
+application used by administrators to manage customers and agents, users, products,
+orders, prices, delivery and payment settings, documentation and support tickets.
 
-## Development server
+The application has no backend of its own. It talks to the RECO backend API, which
+lives in a separate repository, as does the customer webshop.
 
-To start a local development server, run:
+## Requirements
 
-```bash
-ng serve
-```
+- Node.js 24 (see `.nvmrc`; run `nvm use` if you use nvm)
+- npm
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Local setup
 
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Install the dependencies:
 
 ```bash
-ng generate --help
+npm ci
 ```
 
-## Building
+Start the backend API so that it listens on `http://localhost:8000`. In development
+the application calls the API directly at that address: `src/environments/environment.ts`
+sets `apiBaseUrl` to `http://localhost:8000`, and every service builds its URLs from
+`apiBaseUrl` (`/api/...` for authentication and exports, `/api/v1/...` for resources).
 
-To build the project run:
+The dev server also loads `proxy.conf.json`, which forwards `/api` and `/uploads` to a
+local backend. The proxy only takes effect for relative URLs, that is when `apiBaseUrl`
+is set to an empty string. Adjust the targets in `proxy.conf.json` to your backend if
+you work that way.
+
+Start the dev server:
 
 ```bash
-ng build
+npm start
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+The application is served at `http://localhost:4201` (the port is set in `angular.json`).
 
-## Running unit tests
+To log in you need an account with the `ROLE_ADMIN` role, created in the backend.
+Accounts without that role are signed out again with a "no access" message, because
+this application only has an admin area.
 
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
+## Build configurations
 
 ```bash
-ng test
+npm run build                          # production (default)
+npx ng build --configuration staging
+npx ng build --configuration development
 ```
 
-## Running end-to-end tests
+| Configuration | Environment file | Notes |
+|---------------|------------------|-------|
+| `production` | `src/environments/environment.prod.ts` | Default for `ng build`. Optimized, hashed file names, bundle size budgets. |
+| `staging` | `src/environments/environment.staging.ts` | Same build settings as `production` with its own environment file. |
+| `development` | `src/environments/environment.ts` | Unoptimized, with source maps. Default for `ng serve`. |
 
-For end-to-end (e2e) testing, run:
+The build is written to `dist/admin-app`; the files to deploy are in
+`dist/admin-app/browser`.
+
+An environment file holds the API base URL, the API path, the two development switches
+(`useDummyAuth`, `useMocks`, both `false`) and, for deployed builds, `idleTimeoutMinutes`.
+It must never contain keys, passwords or tokens: everything in it ships to the browser.
+
+## Tests
+
+Unit tests run with Karma and Jasmine:
 
 ```bash
-ng e2e
+npm test                                                  # watch mode
+npx ng test --watch=false --browsers=ChromeHeadless       # single run, as in CI
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+End-to-end tests run with Playwright against a running backend on
+`http://localhost:8000`. Playwright starts the dev server itself (or reuses one that is
+already running on port 4201).
 
-## Additional Resources
+```bash
+npm run e2e
+```
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+The test accounts are read from environment variables and are never committed:
+
+- `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD` (required)
+- `E2E_CLIENT_ADMIN_EMAIL`, `E2E_CLIENT_ADMIN_PASSWORD` (only for tests that use the client admin account)
+- `E2E_CLIENT_EMAIL`, `E2E_CLIENT_PASSWORD` (only for tests that use the client account)
+
+See `e2e/README.md` for the test layout, the page objects and troubleshooting.
+
+The CI workflow in `.github/workflows/ci.yml` runs `npm audit` on the runtime
+dependencies, the type check, the unit tests, a production build and a secret scan.
+
+## Project structure
+
+```
+src/
+  app/
+    core/        Authentication, route guards, data models and services
+      auth/        AuthService, HTTP interceptor, auth and role guards, idle timeout, password policy
+      guards/      Unsaved-changes guard
+      models/      TypeScript interfaces for the API resources
+      services/    Application services; services/http holds one API service per resource
+    features/    One folder per screen or resource, loaded lazily from app.routes.ts
+    layout/      Application shell: sidebar, top bar, mobile menu
+    shared/      Components and pipes used by several features (modals, date picker, uploads, text editor)
+    ui-kit/      Generic UI components grouped as atoms, molecules and organisms, plus shared SCSS mixins
+    app.routes.ts, app.config.ts, app.component.*
+  environments/  One environment file per build configuration
+  index.html     Page shell, including the content security policy
+  styles.scss    Global styles
+public/          Static assets copied to the build as they are
+e2e/             Playwright tests
+```
+
+Import aliases are defined in `tsconfig.json`: `@core/*`, `@shared/*`, `@features/*`,
+`@models/*`, `@services/*`, `@env/*` and `@app/ui-kit`.
+
+## Conventions
+
+- **Authentication uses HttpOnly cookies.** The backend sets the access and refresh
+  cookies on `POST /api/login_check`; the application loads the current user from
+  `GET /api/me`. No token is stored in `localStorage`, `sessionStorage` or in code. Only
+  a non-sensitive copy of the user profile is cached in `localStorage` so the guards can
+  decide on reload, and it is checked against `/api/me` on startup.
+- **The HTTP interceptor** (`core/auth/auth.interceptor.ts`) sends every request with
+  credentials. On a 401 it calls `POST /api/token/refresh` once and replays the request;
+  requests that fail while a refresh is running wait for it. If the refresh fails, the
+  user is logged out and sent to `/login`. Login, refresh and logout requests are not
+  retried.
+- **Admin only.** Every route under `/admin` is protected by `AuthGuard` and `RoleGuard`
+  and requires `ROLE_ADMIN`.
+- **Idle logout.** `IdleTimeoutService` logs the user out after a period without
+  activity: 30 minutes by default, configurable per environment with
+  `idleTimeoutMinutes`. The last activity is shared between browser tabs.
+- **Signals and OnPush.** Components are standalone and use
+  `ChangeDetectionStrategy.OnPush`; most component state is held in signals. Code that
+  changes a plain field from an asynchronous callback has to call `markForCheck()`.
+- **API format.** Requests use JSON-LD (`application/ld+json`), and `PATCH` requests use
+  `application/merge-patch+json`. Collections return their items in `member` and the
+  total count in `totalItems`.
+
+## Deployment
+
+The build is a set of static files, served by a web server. The server must return
+`index.html` for unknown paths so that the client-side routes work.
+
+- The content security policy is a `<meta>` tag in `src/index.html`. It allows API calls
+  and uploads from the application's own origin only (plus `localhost:8000` for
+  development). Headers that cannot be set from a `<meta>` tag, such as
+  `X-Frame-Options: DENY`, have to be set by the web server.
+- In the `staging` and `production` environment files `apiBaseUrl` is the admin
+  application's own host. The web server for that host is expected to route `/api` and
+  `/uploads` to the backend, which keeps the admin session cookie separate from the
+  webshop's.
+- A deployment needs an environment file with the right `apiBaseUrl` for its host.
+
+See `SECURITY.md` for how to report a vulnerability and for the rules on secrets and data.

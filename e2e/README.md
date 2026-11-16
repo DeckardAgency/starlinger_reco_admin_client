@@ -13,22 +13,24 @@ e2e/
 ├── pages/                    # Page Object Models
 │   ├── base.page.ts         # Base page with common methods
 │   ├── login.page.ts        # Login page object
-│   ├── admin-module.page.ts # Generic admin module POM
-│   ├── crud-list.page.ts    # CRUD list page object
-│   ├── crud-form.page.ts    # CRUD form page object
+│   ├── admin-module.page.ts # Generic admin module POM and module configs
 │   └── index.ts             # Exports all page objects
 ├── fixtures/                 # Test fixtures and data
 │   ├── auth.fixture.ts      # Authentication fixture
-│   └── test-data.ts         # Test data configurations
+│   ├── api-cleanup.ts       # Removes E2E records through the API
+│   └── test-data.ts         # Test accounts and test data
 ├── .auth/                    # Auth state storage (gitignored)
+├── global-setup.ts          # Logs in once and saves the auth state
+├── global-teardown.ts       # Removes E2E records after the run
 ├── auth.spec.ts             # Authentication tests
+├── dashboard.spec.ts        # Dashboard tests
 ├── simple-crud.spec.ts      # Simple CRUD modules (POM-based)
 ├── users.spec.ts            # Users module tests
 ├── products.spec.ts         # Products module tests
 ├── accounts.spec.ts         # Accounts module tests
-├── contacts.spec.ts         # Contacts module tests
+├── documentation.spec.ts    # Documentation module tests
 ├── shop-orders.spec.ts      # Shop Orders (read-only) tests
-├── active-inquiries.spec.ts # Active Inquiries (read-only) tests
+├── support-tickets.spec.ts  # Support Tickets tests
 └── README.md                # This file
 ```
 
@@ -36,17 +38,13 @@ e2e/
 
 ### Prerequisites
 
-1. **Start the backend server:**
-   ```bash
-   cd ../starlinger_reco_backend_api
-   php -S localhost:8000 -t public
-   ```
+1. **Start the backend API** (it lives in a separate repository) so that it listens on
+   `http://localhost:8000`. The tests and the cleanup code call it at that address.
 
-2. **Start the frontend server:**
-   ```bash
-   cd starlinger_reco_admin_client
-   npm run start -- --port 4201
-   ```
+2. **Set the test credentials** (see "Test Credentials" below).
+
+3. The frontend dev server is started by Playwright (`npm start`, port 4201). A server
+   that is already running on that port is reused.
 
 ### Run All Tests
 
@@ -116,11 +114,12 @@ These modules have custom logic that requires dedicated test files:
 - **Users** (`users.spec.ts`) - Role selection, password handling
 - **Products** (`products.spec.ts`) - Tabs, toggles, related products
 - **Accounts** (`accounts.spec.ts`) - Tabs, contacts, addresses
-- **Contacts** (`contacts.spec.ts`) - Toggle states
+- **Documentation** (`documentation.spec.ts`) - Editor, search, create, edit and delete
 
-### 4. Read-Only Module Tests
-- **Shop Orders** (`shop-orders.spec.ts`) - List, tabs, export
-- **Active Inquiries** (`active-inquiries.spec.ts`) - Card grid display
+### 4. Other Module Tests
+- **Dashboard** (`dashboard.spec.ts`) - Performance overview, quick actions, recent orders
+- **Shop Orders** (`shop-orders.spec.ts`) - List, tabs, order details, status badges
+- **Support Tickets** (`support-tickets.spec.ts`) - List, status tabs, search, detail view
 
 ## Page Object Model
 
@@ -141,13 +140,13 @@ await modulePage.clickEdit(0);
 
 // Form interactions
 await modulePage.fillField('Enter name', 'Test');
-await modulePage.selectOption(0);
+await modulePage.selectFirstOption(0);
 await modulePage.saveAndExpectList();
 
 // List interactions
 await modulePage.search('query');
 const rowIndex = await modulePage.findRowWithText('E2E');
-await modulePage.clickDelete(rowIndex);
+await modulePage.clickDeleteAndConfirm(rowIndex);
 ```
 
 ### Adding a New Module
@@ -160,6 +159,7 @@ export const MODULE_CONFIGS = {
     name: 'New Module',
     listPath: 'new-module',
     apiEndpoint: '/new_modules',
+    primaryField: 'name',
     formFields: [
       { name: 'name', placeholder: 'Enter name', required: true },
       { name: 'description', placeholder: 'Enter description' },
@@ -180,7 +180,7 @@ const SIMPLE_CRUD_MODULES = [
 
 Tests use a global setup to authenticate once and reuse the session:
 
-1. `global-setup.ts` logs in and saves auth state to `.auth/user.json`
+1. `global-setup.ts` logs in and saves auth state to `e2e/.auth/user.json`
 2. Tests use the saved auth state via `storageState` config
 3. Auth state is cached for the test session
 
@@ -255,7 +255,7 @@ Delete test data at the end of test runs to prevent accumulation.
 - Use `--debug` flag to see what's happening
 
 ### Authentication Failures
-- Delete `.auth/user.json` and re-run
+- Delete `e2e/.auth/user.json` and re-run
 - Verify credentials are correct
 - Check if backend is responding
 
