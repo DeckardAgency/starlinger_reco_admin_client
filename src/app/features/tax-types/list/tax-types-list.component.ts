@@ -129,6 +129,7 @@ export class TaxTypesListComponent implements OnInit, AfterViewInit {
         this.totalItems.set(response.totalItems || 0);
       } else {
         this.taxTypes.set([]);
+        this.totalItems.set(0);
       }
       this.isLoading.set(false);
       this.cdr.markForCheck();

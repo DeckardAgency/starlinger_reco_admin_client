@@ -132,6 +132,9 @@ export class PackagingPricesListComponent implements AfterViewInit, OnInit {
         }));
         this.packagingPrices.set(prices);
         this.totalItems.set(response.totalItems || 0);
+      } else {
+        this.packagingPrices.set([]);
+        this.totalItems.set(0);
       }
       this.isLoading.set(false);
       this.cdr.markForCheck();
