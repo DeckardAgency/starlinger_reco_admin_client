@@ -20,6 +20,7 @@ e2e/
   .auth/                  Saved browser state (not committed)
   global-setup.ts         Logs in once through the login page and saves the browser state
   global-teardown.ts      Removes E2E records after the run
+  tsconfig.json           Type-check configuration (`npx tsc --noEmit -p e2e/tsconfig.json`)
   auth.spec.ts            Login, logout redirect, session reload, forgot password
   dashboard.spec.ts       Dashboard
   simple-crud.spec.ts     The simple CRUD modules, driven by the module configs
@@ -73,6 +74,18 @@ npx playwright test --debug
 npx playwright test --reporter=html
 npx playwright show-report
 ```
+
+### Type-check Without a Backend
+
+The suite cannot run without a backend, but it can always be compiled. CI does this on
+every push and pull request:
+
+```bash
+npx tsc --noEmit -p e2e/tsconfig.json
+```
+
+Run it after changing a page object, a fixture or a spec, so a renamed helper or a
+wrong argument is caught before the next run against a backend.
 
 ## Test Categories
 

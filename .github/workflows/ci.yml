@@ -40,6 +40,13 @@ jobs:
       - name: Type-check
         run: npx tsc --noEmit -p tsconfig.app.json
 
+      - name: Type-check unit tests
+        run: npx tsc --noEmit -p tsconfig.spec.json
+
+      # The Playwright suite needs a running backend, so it is only compiled here.
+      - name: Type-check end-to-end tests
+        run: npx tsc --noEmit -p e2e/tsconfig.json
+
       - name: Unit tests
         run: npx ng test --watch=false --browsers=ChromeHeadless
 
