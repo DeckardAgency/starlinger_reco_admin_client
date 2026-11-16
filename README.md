@@ -59,9 +59,10 @@ npx ng build --configuration development
 The build is written to `dist/admin-app`; the files to deploy are in
 `dist/admin-app/browser`.
 
-An environment file holds the API base URL, the API path, the two development switches
-(`useDummyAuth`, `useMocks`, both `false`) and, for deployed builds, `idleTimeoutMinutes`.
-It must never contain keys, passwords or tokens: everything in it ships to the browser.
+An environment file holds the API base URL, the API path and, for deployed builds,
+`idleTimeoutMinutes`. There is no mock or offline login: every environment needs a
+running backend. An environment file must never contain keys, passwords or tokens:
+everything in it ships to the browser.
 
 ## Tests
 
@@ -82,9 +83,7 @@ npm run e2e
 
 The test accounts are read from environment variables and are never committed:
 
-- `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD` (required)
-- `E2E_CLIENT_ADMIN_EMAIL`, `E2E_CLIENT_ADMIN_PASSWORD` (only for tests that use the client admin account)
-- `E2E_CLIENT_EMAIL`, `E2E_CLIENT_PASSWORD` (only for tests that use the client account)
+- `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD`: an account with `ROLE_ADMIN`
 
 See `e2e/README.md` for the test layout, the page objects and troubleshooting.
 
@@ -98,12 +97,11 @@ src/
   app/
     core/        Authentication, route guards, data models and services
       auth/        AuthService, HTTP interceptor, auth and role guards, idle timeout, password policy
-      guards/      Unsaved-changes guard
       models/      TypeScript interfaces for the API resources
-      services/    Application services; services/http holds one API service per resource
+      services/    Application services (logger, alerts, column settings); services/http holds one API service per resource
     features/    One folder per screen or resource, loaded lazily from app.routes.ts
     layout/      Application shell: sidebar, top bar, mobile menu
-    shared/      Components and pipes used by several features (modals, date picker, uploads, text editor)
+    shared/      Components and helpers used by several features (alert dialog, address modal, date picker, text editor, column selector)
     ui-kit/      Generic UI components grouped as atoms, molecules and organisms, plus shared SCSS mixins
     app.routes.ts, app.config.ts, app.component.*
   environments/  One environment file per build configuration
@@ -136,6 +134,9 @@ Import aliases are defined in `tsconfig.json`: `@core/*`, `@shared/*`, `@feature
 - **Signals and OnPush.** Components are standalone and use
   `ChangeDetectionStrategy.OnPush`; most component state is held in signals. Code that
   changes a plain field from an asynchronous callback has to call `markForCheck()`.
+- **Logging.** Application code logs through `LoggerService` (`core/services/logger.service.ts`),
+  not `console`. Production builds log warnings and errors only, and an HTTP error is
+  reduced to its status and URL so that response bodies never reach the console.
 - **API format.** Requests use JSON-LD (`application/ld+json`), and `PATCH` requests use
   `application/merge-patch+json`. Collections return their items in `member` and the
   total count in `totalItems`.

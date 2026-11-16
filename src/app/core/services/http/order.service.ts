@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
-import { Observable, of, catchError, tap } from 'rxjs';
+import { Observable, of, catchError } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Order, OrdersResponse, TransformedOrdersResponse } from '@models/order.model';
 import {environment} from "@env/environment";
@@ -11,12 +11,6 @@ import { LoggerService } from '@core/services/logger.service';
 })
 export class OrderService {
     private apiUrl = `${environment.apiBaseUrl}/api/v1/orders`;
-    private httpOptions = {
-        headers: new HttpHeaders({
-            'Content-Type': 'application/ld+json',
-            'Accept': 'application/ld+json'
-        })
-    };
 
     constructor(private http: HttpClient, private logger: LoggerService) {}
 
@@ -86,7 +80,6 @@ export class OrderService {
             updateData,
             options
         ).pipe(
-            tap(response => this.logger.debug('Order updated:', response)),
             catchError(error => {
                 this.logger.error('Error updating order:', error);
                 throw error;
@@ -140,7 +133,6 @@ export class OrderService {
                 responseType: 'blob'
             }
         ).pipe(
-            tap(() => this.logger.debug('Excel export requested')),
             catchError(error => {
                 this.logger.error('Error exporting to Excel:', error);
                 throw error;
@@ -164,10 +156,6 @@ export class OrderService {
             return Math.ceil(response.totalItems / itemsPerPage);
         }
         return 1;
-    }
-
-    deleteOrder(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.apiUrl}/${id}`);
     }
 
     /**

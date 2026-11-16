@@ -14,10 +14,6 @@ export class MobileMenuService {
     this._isOpen.update(value => !value);
   }
 
-  open(): void {
-    this._isOpen.set(true);
-  }
-
   close(): void {
     this._isOpen.set(false);
   }

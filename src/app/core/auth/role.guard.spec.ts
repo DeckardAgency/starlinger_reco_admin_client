@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, UrlTree } from '@angular/router';
 import { RoleGuard } from './role.guard';
 import { AuthService } from './auth.service';
 
@@ -9,7 +9,6 @@ describe('RoleGuard', () => {
   let router: jasmine.SpyObj<Router>;
   const loginTree = {} as UrlTree;
   const route = { data: { roles: ['ROLE_ADMIN'] } } as unknown as ActivatedRouteSnapshot;
-  const state = { url: '/admin/dashboard' } as RouterStateSnapshot;
 
   beforeEach(() => {
     authService = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'getCurrentUser', 'logout']);
@@ -29,14 +28,14 @@ describe('RoleGuard', () => {
     authService.isAuthenticated.and.returnValue(true);
     authService.getCurrentUser.and.returnValue({ roles: ['ROLE_USER', 'ROLE_ADMIN'] } as any);
 
-    expect(guard.canActivate(route, state)).toBe(true);
+    expect(guard.canActivate(route)).toBe(true);
     expect(authService.logout).not.toHaveBeenCalled();
   });
 
   it('redirects an unauthenticated user to /login', () => {
     authService.isAuthenticated.and.returnValue(false);
 
-    expect(guard.canActivate(route, state)).toBe(loginTree);
+    expect(guard.canActivate(route)).toBe(loginTree);
     expect(router.createUrlTree).toHaveBeenCalledOnceWith(['/login']);
     expect(authService.logout).not.toHaveBeenCalled();
   });
@@ -45,7 +44,7 @@ describe('RoleGuard', () => {
     authService.isAuthenticated.and.returnValue(true);
     authService.getCurrentUser.and.returnValue({ roles: ['ROLE_USER', 'ROLE_CLIENT_ADMIN'] } as any);
 
-    expect(guard.canActivate(route, state)).toBe(loginTree);
+    expect(guard.canActivate(route)).toBe(loginTree);
     expect(authService.logout).toHaveBeenCalledTimes(1);
     expect(router.createUrlTree).toHaveBeenCalledOnceWith(['/login'], { queryParams: { reason: 'no-access' } });
   });

@@ -1,6 +1,5 @@
 import { Injectable } from '@angular/core';
 import { Observable, catchError, shareReplay, tap, throwError } from 'rxjs';
-import { HttpParams } from '@angular/common/http';
 import { Country, CountriesCollection } from '@core/models/country.model';
 import { BaseHttpService } from './base-http.service';
 

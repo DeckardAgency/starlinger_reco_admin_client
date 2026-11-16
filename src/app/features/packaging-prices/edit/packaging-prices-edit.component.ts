@@ -1,18 +1,17 @@
-import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule, Router, ActivatedRoute } from '@angular/router';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, inject } from '@angular/core';
+import { Router, ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs/operators';
 
 import { PackagingPrice } from '@core/models/packaging-price.model';
-import { BreadcrumbsComponent, BreadcrumbItem } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
+import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { DetailHeaderComponent } from '@app/ui-kit/molecules/detail-header/detail-header.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
 import { FormFieldComponent } from '@app/ui-kit/molecules/form-field/form-field.component';
 import { PackagingPriceService } from '@core/services/http/packaging-price.service';
 import { LoggerService } from '@core/services/logger.service';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
+import { clampNonNegative } from '@shared/utils/number.utils';
 
 const EMPTY_PACKAGING_PRICE: PackagingPrice = {
   id: 0,
@@ -26,9 +25,6 @@ const EMPTY_PACKAGING_PRICE: PackagingPrice = {
   selector: 'app-packaging-prices-edit',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
     BreadcrumbsComponent,
     DetailHeaderComponent,
     MobileFooterComponent,
@@ -38,7 +34,7 @@ const EMPTY_PACKAGING_PRICE: PackagingPrice = {
   styleUrls: ['./packaging-prices-edit.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class PackagingPricesEditComponent implements OnInit {
+export class PackagingPricesEditComponent {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private cdr = inject(ChangeDetectorRef);
@@ -69,12 +65,6 @@ export class PackagingPricesEditComponent implements OnInit {
   });
   isValid = computed(() => Object.keys(this.errors()).length === 0);
 
-  // Breadcrumb items
-  breadcrumbItems: BreadcrumbItem[] = [
-    { label: 'Packaging prices', route: '/admin/packaging-prices' },
-    { label: 'Edit', route: '' }
-  ];
-
   constructor() {
     this.route.params.pipe(takeUntilDestroyed()).subscribe(params => {
       const id = params['id'];
@@ -88,8 +78,6 @@ export class PackagingPricesEditComponent implements OnInit {
       }
     });
   }
-
-  ngOnInit(): void {}
 
   private loadPackagingPrice(id: string): void {
     this.isLoading.set(true);
@@ -122,27 +110,19 @@ export class PackagingPricesEditComponent implements OnInit {
   onSizeFromChange(event: Event): void {
     const input = event.target as HTMLInputElement;
     const value = input.value.trim();
-    this.packagingPrice.update(pp => ({ ...pp, sizeFrom: value === '' ? null : this.clampNonNegative(value) }));
+    this.packagingPrice.update(pp => ({ ...pp, sizeFrom: value === '' ? null : clampNonNegative(value) }));
   }
 
   onSizeToChange(event: Event): void {
     const input = event.target as HTMLInputElement;
     const value = input.value.trim();
-    this.packagingPrice.update(pp => ({ ...pp, sizeTo: value === '' ? null : this.clampNonNegative(value) }));
+    this.packagingPrice.update(pp => ({ ...pp, sizeTo: value === '' ? null : clampNonNegative(value) }));
   }
 
   onPriceBaseChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.packagingPrice.update(pp => ({ ...pp, priceBase: this.clampNonNegative(input.value) }));
+    this.packagingPrice.update(pp => ({ ...pp, priceBase: clampNonNegative(input.value) }));
     this.markFieldTouched('priceBase');
-  }
-
-  // Coerce numeric fields: keep the raw value when it is a valid non-negative
-  // number, otherwise clamp to '0'. Preserves in-progress decimals.
-  private clampNonNegative(value: string): string {
-    if (value === '') return '';
-    const parsed = parseFloat(value);
-    return isNaN(parsed) || parsed < 0 ? '0' : value;
   }
 
   // Validation helpers
@@ -176,7 +156,7 @@ export class PackagingPricesEditComponent implements OnInit {
     };
 
     const operation = this.isEditMode()
-      ? this.packagingPriceService.updatePackagingPrice(this.packagingPriceId()!, payload as any)
+      ? this.packagingPriceService.updatePackagingPrice(this.packagingPriceId()!, payload)
       : this.packagingPriceService.createPackagingPrice(payload as any);
 
     this.isSaving.set(true);

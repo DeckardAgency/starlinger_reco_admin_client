@@ -467,7 +467,7 @@ export const MODULE_CONFIGS: Record<string, ModuleConfig> = {
   },
   productGroups: {
     name: 'Product Groups',
-    listPath: 'product-groups',
+    listPath: 'product-categories',
     apiEndpoint: '/product_groups',
     primaryField: 'name',
     formFields: [
@@ -527,22 +527,9 @@ export const MODULE_CONFIGS: Record<string, ModuleConfig> = {
       { name: 'email', placeholder: 'Enter email', required: true },
     ],
   },
-  contacts: {
-    name: 'Contacts',
-    listPath: 'contacts',
-    apiEndpoint: '/contacts',
-    primaryField: 'firstName',
-    hasSaveAndContinue: false,
-    formFields: [
-      { name: 'firstName', placeholder: 'First name' },
-      { name: 'lastName', placeholder: 'Last name' },
-      { name: 'phone', placeholder: 'Phone' },
-      { name: 'email', placeholder: 'Email' },
-    ],
-  },
   accounts: {
     name: 'Accounts',
-    listPath: 'clients',
+    listPath: 'customers',
     apiEndpoint: '/clients',
     primaryField: 'name',
     hasSaveAndContinue: false,

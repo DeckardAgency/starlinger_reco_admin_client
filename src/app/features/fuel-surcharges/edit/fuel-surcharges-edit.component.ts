@@ -1,7 +1,5 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule, Router, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs/operators';
 
@@ -14,6 +12,7 @@ import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-contai
 import { FuelSurchargeService } from '@core/services/http/fuel-surcharge.service';
 import { DeliveryTypeService } from '@core/services/http/delivery-type.service';
 import { LoggerService } from '@core/services/logger.service';
+import { clampNonNegative } from '@shared/utils/number.utils';
 
 interface FuelSurchargeDetail {
   id: number;
@@ -40,9 +39,6 @@ interface SelectOption {
   selector: 'app-fuel-surcharges-edit',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
     FormFieldComponent,
     BreadcrumbsComponent,
     DetailHeaderComponent,
@@ -179,16 +175,8 @@ export class FuelSurchargesEditComponent implements OnInit {
 
   onFuelSurchargeChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.fuelSurcharge.update(fs => ({ ...fs, fuelSurcharge: this.clampNonNegative(input.value) }));
+    this.fuelSurcharge.update(fs => ({ ...fs, fuelSurcharge: clampNonNegative(input.value) }));
     this.markFieldTouched('fuelSurcharge');
-  }
-
-  // Coerce numeric field: keep the raw value when it is a valid non-negative
-  // number, otherwise clamp to '0'. Preserves in-progress decimals.
-  private clampNonNegative(value: string): string {
-    if (value === '') return '';
-    const parsed = parseFloat(value);
-    return isNaN(parsed) || parsed < 0 ? '0' : value;
   }
 
   onDeliveryTypeChange(value: string | number): void {

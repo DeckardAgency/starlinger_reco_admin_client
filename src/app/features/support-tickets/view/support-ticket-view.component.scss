@@ -30,19 +30,6 @@
 
   &__container { margin: 0 auto; }
 
-  &__header {
-    display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; gap: 16px;
-    @media (max-width: 768px) { flex-direction: column; }
-  }
-  &__header-left { flex: 1; }
-  &__back-btn {
-    display: flex; align-items: center; gap: 8px; padding: 8px 12px;
-    background: none; border: 1px solid #e5e7eb; border-radius: 4px;
-    cursor: pointer; font-size: 0.875rem; color: #666; margin-bottom: 16px;
-    &:hover { background: #f9fafb; color: #232323; }
-  }
-  &__title { font-size: 1.5rem; font-weight: 500; margin: 0; color: #232323; }
-  &__header-actions { display: flex; gap: 8px; }
   &__status-select {
     padding: 10px 16px; border: 1px solid #e5e7eb; border-radius: 4px;
     font-size: 0.875rem; cursor: pointer; background: white; min-width: 150px;

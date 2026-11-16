@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { environment } from '@env/environment';
 
 export enum LogLevel {
@@ -27,8 +28,6 @@ export enum LogLevel {
 })
 export class LoggerService {
   private logLevel: LogLevel;
-  private enableTimestamps: boolean = true;
-  private enableSourceLocation: boolean = !environment.production;
 
   constructor() {
     this.logLevel = environment.production ? LogLevel.WARN : LogLevel.DEBUG;
@@ -58,21 +57,14 @@ export class LoggerService {
     }
   }
 
-  setLogLevel(level: LogLevel): void {
-    this.logLevel = level;
-  }
-
-  setTimestamps(enabled: boolean): void {
-    this.enableTimestamps = enabled;
-  }
-
-  private log(level: LogLevel, message: string, args: unknown[]): void {
+  private log(level: LogLevel, message: string, rawArgs: unknown[]): void {
     if (level < this.logLevel) {
       return;
     }
 
     const prefix = this.buildPrefix(level);
     const fullMessage = `${prefix}${message}`;
+    const args = rawArgs.map(arg => this.redact(arg));
 
     switch (level) {
       case LogLevel.DEBUG:
@@ -109,18 +101,23 @@ export class LoggerService {
     }
   }
 
-  private buildPrefix(level: LogLevel): string {
-    const parts: string[] = [];
-
-    if (this.enableTimestamps) {
-      const timestamp = new Date().toISOString();
-      parts.push(`[${timestamp}]`);
+  /**
+   * An HTTP error carries the response body and the full request URL, which can hold
+   * personal data. Only the status and the URL without its query string are logged.
+   */
+  private redact(arg: unknown): unknown {
+    if (arg instanceof HttpErrorResponse) {
+      return {
+        status: arg.status,
+        statusText: arg.statusText,
+        url: arg.url?.split('?')[0] ?? null
+      };
     }
+    return arg;
+  }
 
-    const levelName = LogLevel[level];
-    parts.push(`[${levelName}]`);
-
-    return parts.join(' ') + ' ';
+  private buildPrefix(level: LogLevel): string {
+    return `[${new Date().toISOString()}] [${LogLevel[level]}] `;
   }
 
   /**

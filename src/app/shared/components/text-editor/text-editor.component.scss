@@ -112,32 +112,6 @@
     }
   }
 
-  // Element: Icon inside button
-  &__icon {
-    font-style: normal;
-    font-size: 16px;
-
-    // Modifiers for specific icons
-    &--bold {
-      font-weight: bold;
-    }
-
-    &--italic {
-      font-style: italic;
-    }
-
-    &--underline {
-      text-decoration: underline;
-    }
-
-    &--align-left, &--align-center, &--align-right, &--align-justify {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-    }
-  }
-
   // Element: Dropdown selects
   &__select {
     height: 32px;

@@ -3,7 +3,6 @@ import { Observable } from 'rxjs';
 import {
   ProductProductLink,
   ProductProductLinkCreate,
-  ProductProductLinkUpdate,
   ProductProductLinksCollection
 } from '@core/models/product-product-link.model';
 import { BaseHttpService } from './base-http.service';
@@ -21,10 +20,6 @@ export class ProductProductLinkService extends BaseHttpService {
 
   createLink(data: ProductProductLinkCreate): Observable<ProductProductLink> {
     return this.postWithJsonLd<ProductProductLink>(this.endpoint, data);
-  }
-
-  updateLink(id: string, data: ProductProductLinkUpdate): Observable<ProductProductLink> {
-    return this.patchWithJsonLd<ProductProductLink>(`${this.endpoint}/${id}`, data);
   }
 
   deleteLink(id: string): Observable<void> {

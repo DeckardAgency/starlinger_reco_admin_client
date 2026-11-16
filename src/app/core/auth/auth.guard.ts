@@ -1,6 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Router, ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Router, UrlTree } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
 import { LoggerService, ScopedLogger } from '@services/logger.service';
 
@@ -18,10 +17,7 @@ export class AuthGuard {
     this.logger = this.loggerService.createLogger('AuthGuard');
   }
 
-  canActivate(
-    route: ActivatedRouteSnapshot,
-    state: RouterStateSnapshot
-  ): Observable<boolean | UrlTree> | Promise<boolean | UrlTree> | boolean | UrlTree {
+  canActivate(): boolean | UrlTree {
     if (this.authService.isAuthenticated()) {
       if (this.authService.isClientArchived()) {
         this.logger.warn('User\'s client is archived. Logging out...');

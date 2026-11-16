@@ -1,7 +1,6 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, OnInit, OnDestroy, inject, ViewChild, TemplateRef, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule, ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, combineLatest, takeUntil, finalize, debounceTime, switchMap, tap } from 'rxjs';
 
 import { ToggleComponent } from '@app/ui-kit/atoms/toggle/toggle.component';
@@ -24,7 +23,7 @@ import { ClientService } from '@core/services/http/client.service';
 import { OrderService } from '@core/services/http/order.service';
 import { AddressService } from '@core/services/http/address.service';
 import { UserService } from '@core/services/http/user.service';
-import { ClientDetail, ClientAddress, ClientUser } from '@core/models/client.model';
+import { ClientDetail, ClientAddress } from '@core/models/client.model';
 import { Order } from '@core/models/order.model';
 import { CountryService } from '@core/services/http/country.service';
 import { LoggerService } from '@core/services/logger.service';
@@ -90,8 +89,6 @@ const EMPTY_ACCOUNT: Account = {
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
-    RouterModule,
     ToggleComponent,
     TabsComponent,
     BadgeComponent,
@@ -269,7 +266,6 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     else if (account.code.trim().length < 2) errs['code'] = 'Code must be at least 2 characters';
     return errs;
   });
-  isValid = computed(() => Object.keys(this.errors()).length === 0);
 
   /**
    * Purchase limit minus open (unpaid) payments; null when no limit is set.
@@ -663,7 +659,6 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     };
   }
 
-
   // Computed values
   totalUsers = computed(() => this.clientUsers().length);
   totalAddresses = computed(() => this.addresses().length);
@@ -714,10 +709,6 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
   markAllTouched(): void {
     this.touched.set({ name: true, code: true, email: true });
-  }
-
-  hasError(field: string): boolean {
-    return !!this.touched()[field] && !!this.errors()[field];
   }
 
   getError(field: string): string {
@@ -789,7 +780,6 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
         break;
     }
   }
-
 
   onSave(): void {
     this.saveAccount(false);
@@ -949,11 +939,6 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     this.managedClientSearch$.next('');
   }
 
-  closeManagedClientModal(): void {
-    this.isManagedClientModalOpen.set(false);
-    this.managedClientSearchQuery.set('');
-  }
-
   onManagedClientSearchChange(event: Event): void {
     const term = (event.target as HTMLInputElement).value;
     this.managedClientSearchQuery.set(term);
@@ -999,7 +984,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       return;
     }
     const managedClients = this.managedClients().map(c => `/api/v1/clients/${c.id}`);
-    this.clientService.updateClient(clientId, { managedClients } as any).subscribe({
+    this.clientService.updateClient(clientId, { managedClients }).subscribe({
       next: () => {
         this.toastService.success('Customers updated');
         this.cdr.markForCheck();

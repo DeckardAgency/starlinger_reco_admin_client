@@ -20,7 +20,7 @@ import {
 import { CommonModule, DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
-import { filter, debounceTime } from 'rxjs/operators';
+import { filter } from 'rxjs/operators';
 
 /**
  * Represents a date in the calendar grid with its various states

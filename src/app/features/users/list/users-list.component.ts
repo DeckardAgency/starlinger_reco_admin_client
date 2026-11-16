@@ -1,7 +1,6 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, ViewChild, TemplateRef, AfterViewInit, OnInit, inject, DestroyRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap, catchError } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -23,6 +22,7 @@ import { User, USER_ROLES } from '@core/models';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
+import { LoggerService } from '@core/services/logger.service';
 
 // Filter types
 type HasClientFilter = 'all' | 'yes' | 'no';
@@ -38,9 +38,7 @@ interface RoleOption {
   imports: [
     IconComponent,
     BadgeComponent,
-    CommonModule,
     FormsModule,
-    RouterModule,
     DataTableComponent,
     BreadcrumbsComponent,
     ListHeaderComponent,
@@ -55,6 +53,7 @@ interface RoleOption {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class UsersListComponent implements OnInit, AfterViewInit {
+  private readonly logger = inject(LoggerService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private userService = inject(UserService);
@@ -114,9 +113,6 @@ export class UsersListComponent implements OnInit, AfterViewInit {
   // Selection state
   selectAll = signal(false);
 
-  selectedCount = computed(() => this.users().filter(u => u.selected).length);
-  hasSelected = computed(() => this.selectedCount() > 0);
-
   // Column selector
   readonly COLUMN_STORAGE_KEY = 'users';
   columnDefs: ColumnDefinition[] = [];
@@ -157,7 +153,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
     this.loadRequest$.pipe(
       switchMap(() => this.userService.getUsers(this.buildLoadParams()).pipe(
         catchError(error => {
-          console.error('Failed to load users:', error);
+          this.logger.error('Failed to load users:', error);
           return of(null);
         })
       )),
@@ -370,24 +366,9 @@ export class UsersListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadUsers();
       },
-      error: (error) => console.error('Error deleting user:', error)
+      error: (error) => this.logger.error('Error deleting user:', error)
     });
     this.closeDropdown();
-  }
-
-  async onBulkDelete(): Promise<void> {
-    const selected = this.users().filter(u => u.selected);
-    const confirmed = await this.alertService.confirm(`Are you sure you want to delete ${selected.length} user(s)?`, 'Delete');
-    if (confirmed) {
-      selected.forEach(u => {
-        this.userService.deleteUser(String(u.id)).subscribe({
-          next: () => {
-            this.loadUsers();
-          }
-        });
-      });
-    }
-    this.selectAll.set(false);
   }
 
   onPageChange(page: number): void {
@@ -447,7 +428,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
         a.click();
         window.URL.revokeObjectURL(url);
       },
-      error: (err) => console.error('Export failed:', err)
+      error: (err) => this.logger.error('Export failed:', err)
     });
   }
 }

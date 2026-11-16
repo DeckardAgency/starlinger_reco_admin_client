@@ -25,11 +25,3 @@
     gap: 16px;
   }
 }
-
-.select-with-pill {
-  @include admin.select-with-pill;
-
-  .select-field {
-    @include admin.select-with-pill-field;
-  }
-}

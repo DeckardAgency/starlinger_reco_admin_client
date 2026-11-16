@@ -1,7 +1,5 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, ViewChild, TemplateRef, AfterViewInit, OnInit, inject, DestroyRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap, catchError } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -20,14 +18,12 @@ import { AlertService } from '@services/alert.service';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
+import { LoggerService } from '@core/services/logger.service';
 
 @Component({
   selector: 'app-tax-types-list',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
     DataTableComponent,
     BreadcrumbsComponent,
     ListHeaderComponent,
@@ -42,6 +38,7 @@ import { ColumnSettingsService } from '@core/services/column-settings.service';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class TaxTypesListComponent implements OnInit, AfterViewInit {
+  private readonly logger = inject(LoggerService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private taxTypeService = inject(TaxTypeService);
@@ -120,7 +117,7 @@ export class TaxTypesListComponent implements OnInit, AfterViewInit {
     this.loadRequest$.pipe(
       switchMap(() => this.taxTypeService.getTaxTypes(this.buildLoadParams()).pipe(
         catchError(error => {
-          console.error('Failed to load tax types:', error);
+          this.logger.error('Failed to load tax types:', error);
           return of(null);
         })
       )),
@@ -264,7 +261,7 @@ export class TaxTypesListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadTaxTypes();
       },
-      error: (error) => console.error('Error deleting tax type:', error)
+      error: (error) => this.logger.error('Error deleting tax type:', error)
     });
     this.closeDropdown();
   }
@@ -282,7 +279,7 @@ export class TaxTypesListComponent implements OnInit, AfterViewInit {
       this.selectAll.set(false);
       this.loadTaxTypes();
     }).catch(error => {
-      console.error('Error bulk deleting tax types:', error);
+      this.logger.error('Error bulk deleting tax types:', error);
       this.loadTaxTypes();
     });
   }

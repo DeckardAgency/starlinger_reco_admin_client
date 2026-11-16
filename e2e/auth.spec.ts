@@ -51,7 +51,7 @@ test.describe('Authentication', () => {
     await page.goto('/admin/countries/list');
     await page.waitForLoadState('networkidle');
 
-    // Without auth token the app should either:
+    // Without a session the app should either:
     // - redirect to /login, OR
     // - stay on the admin page but show an empty/restricted view, OR
     // - redirect to root /
@@ -100,7 +100,7 @@ test.describe('Authentication', () => {
     await page.locator('input[name="username"]').fill(TEST_USERS.admin.email);
     await page.locator('ui-button[type="submit"]').click();
 
-    // The component simulates a 1.5s API call, then shows success state
+    // The API always answers with success, whether or not the address exists
     await expect(page.getByText('Check your email')).toBeVisible({ timeout: 5000 });
     await expect(page.getByText("sent password reset instructions")).toBeVisible();
   });

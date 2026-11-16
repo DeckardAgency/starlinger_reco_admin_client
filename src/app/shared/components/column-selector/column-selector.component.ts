@@ -1,6 +1,5 @@
 import { Component, ChangeDetectionStrategy, Input, Output, EventEmitter, signal, effect, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { ColumnDefinition } from './column-selector.model';
 
 export type { ColumnDefinition } from './column-selector.model';
@@ -8,14 +7,13 @@ export type { ColumnDefinition } from './column-selector.model';
 @Component({
     selector: 'app-column-selector',
     standalone: true,
-    imports: [CommonModule, FormsModule],
+    imports: [CommonModule],
     templateUrl: './column-selector.component.html',
     styleUrls: ['./column-selector.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ColumnSelectorComponent {
     @Input() columns: ColumnDefinition[] = [];
-    @Input() storageKey: string = 'table-columns';
     @Output() columnsChange = new EventEmitter<ColumnDefinition[]>();
 
     isOpen = signal(false);
@@ -53,7 +51,6 @@ export class ColumnSelectorComponent {
         });
 
         this.columns = updatedColumns;
-        this.saveToLocalStorage();
         this.columnsChange.emit(updatedColumns);
     }
 
@@ -64,7 +61,6 @@ export class ColumnSelectorComponent {
         }));
 
         this.columns = updatedColumns;
-        this.saveToLocalStorage();
         this.columnsChange.emit(updatedColumns);
     }
 
@@ -75,16 +71,7 @@ export class ColumnSelectorComponent {
         }));
 
         this.columns = updatedColumns;
-        this.saveToLocalStorage();
         this.columnsChange.emit(updatedColumns);
-    }
-
-    private saveToLocalStorage(): void {
-        const visibilityMap: Record<string, boolean> = {};
-        this.columns.forEach(col => {
-            visibilityMap[col.key] = col.visible;
-        });
-        localStorage.setItem(this.storageKey, JSON.stringify(visibilityMap));
     }
 
     get visibleCount(): number {

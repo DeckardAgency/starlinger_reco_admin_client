@@ -21,9 +21,6 @@ export interface ProductProductLink {
 export type ProductProductLinkCreate =
   Pick<ProductProductLink, 'parentProductId' | 'childProductId' | 'relationType'> & { ord?: number | null };
 
-/** PATCH (merge-patch) payload. Only relationType and ord are mutable. */
-export type ProductProductLinkUpdate = Partial<Pick<ProductProductLink, 'relationType' | 'ord'>>;
-
 export interface ProductProductLinksCollection {
   '@context': string;
   '@id': string;

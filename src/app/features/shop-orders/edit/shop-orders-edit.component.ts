@@ -1,7 +1,6 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, OnInit, OnDestroy, inject, ViewChild, TemplateRef, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule, ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, takeUntil, debounceTime, distinctUntilChanged, switchMap, finalize } from 'rxjs';
 
 import { BreadcrumbsComponent, BreadcrumbItem } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
@@ -141,8 +140,6 @@ const EMPTY_ORDER: ShopOrderDetail = {
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
-    RouterModule,
     BreadcrumbsComponent,
     BadgeComponent,
     ToggleComponent,
@@ -256,10 +253,6 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     return errs;
   });
   isValid = computed(() => Object.keys(this.errors()).length === 0);
-
-  showError(field: string): boolean {
-    return !!this.touched()[field] && !!this.errors()[field];
-  }
 
   getError(field: string): string {
     return this.touched()[field] ? (this.errors()[field] || '') : '';
@@ -665,11 +658,11 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       date: this.formatDate(o.createdAt),
       paymentType: o.paymentType && typeof o.paymentType === 'object' ? String(o.paymentType.id) : '',
       deliveryType: o.deliveryType && typeof o.deliveryType === 'object' ? String(o.deliveryType.id) : '',
-      trackingNumber: (o as any).trackingNumber ?? '',
-      trackingCarrier: (o as any).trackingCarrier ?? '',
-      trackingUrl: (o as any).trackingUrl ?? '',
-      cancellationReason: (o as any).cancellationReason ?? '',
-      dispatchedAt: (o as any).dispatchedAt ?? '',
+      trackingNumber: o.trackingNumber ?? '',
+      trackingCarrier: o.trackingCarrier ?? '',
+      trackingUrl: o.trackingUrl ?? '',
+      cancellationReason: o.cancellationReason ?? '',
+      dispatchedAt: o.dispatchedAt ?? '',
       paidAt: o.paidAt ?? '',
       priceWithoutTax: o.totalAmount ?? 0,
       totalPrice: (o.totalAmount ?? 0) + (o.totalTax ?? 0),
@@ -887,7 +880,6 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     this.order.update(o => ({ ...o, trackingCarrier: '' }));
   }
 
-
   // Tracking events list + refresh
   trackingEvents = signal<Array<{ id: number; status: string; location: string | null; description: string | null; occurredAt: string; source: string }>>([]);
   isRefreshingTracking = signal(false);
@@ -1073,15 +1065,11 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       trackingUrl: orderData.trackingUrl || null,
     };
 
-    this.logger.debug('[ShopOrdersEdit] Saving order ID:', orderData.id);
-    this.logger.debug('[ShopOrdersEdit] Payload:', JSON.stringify(updatePayload, null, 2));
-
     this.isSaving.set(true);
     this.orderService.updateOrder(String(orderData.id), updatePayload as Partial<Order>)
       .pipe(finalize(() => { this.isSaving.set(false); this.cdr.markForCheck(); }))
       .subscribe({
       next: (updatedOrder) => {
-        this.logger.debug('[ShopOrdersEdit] Order saved successfully:', updatedOrder);
         this.toastService.success('Order saved successfully');
         // Log entries are written asynchronously by the worker, so reload shortly
         // after saving so the Log messages section reflects this change.

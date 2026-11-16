@@ -1,7 +1,5 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, ViewChild, TemplateRef, AfterViewInit, OnInit, inject, DestroyRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap, catchError } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -19,6 +17,7 @@ import { AlertService } from '@services/alert.service';
 import { Order } from '@core/models/order.model';
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
+import { LoggerService } from '@core/services/logger.service';
 
 type OrderStatus = 'draft' | 'new' | 'in_process' | 'waiting_for_payment' | 'paid' | 'ready_for_shipment' | 'shipped' | 'delivered' | 'canceled' | 'reversal';
 
@@ -45,9 +44,6 @@ interface ShopOrder {
   selector: 'app-shop-orders-list',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
     DataTableComponent,
     BadgeComponent,
     AvatarComponent,
@@ -64,6 +60,7 @@ interface ShopOrder {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ShopOrdersListComponent implements OnInit, AfterViewInit {
+  private readonly logger = inject(LoggerService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private orderService = inject(OrderService);
@@ -142,7 +139,7 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
     this.loadRequest$.pipe(
       switchMap(() => this.orderService.getOrders(this.buildLoadParams()).pipe(
         catchError(error => {
-          console.error('Failed to load shop orders:', error);
+          this.logger.error('Failed to load shop orders:', error);
           return of(null);
         })
       )),
@@ -223,7 +220,7 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
       partsOrdered: order.totalQuantity ?? order.itemsCount ?? 0,
       amount: new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(order.totalAmount ?? 0),
       status,
-      typeLabel: this.getTypeLabel('order'),
+      typeLabel: 'Order',
       statusLabel: this.getStatusLabel(status),
       statusVariant: this.getStatusVariant(status)
     };
@@ -332,7 +329,7 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
         a.click();
         window.URL.revokeObjectURL(url);
       },
-      error: (err) => console.error('Export failed:', err)
+      error: (err) => this.logger.error('Export failed:', err)
     });
   }
 
@@ -394,7 +391,7 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadData();
       },
-      error: (error) => console.error('Error cancelling order:', error)
+      error: (error) => this.logger.error('Error cancelling order:', error)
     });
     this.closeDropdown();
   }
@@ -402,10 +399,6 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
   onPageChange(page: number): void {
     this.currentPage.set(page);
     this.loadData();
-  }
-
-  private getTypeLabel(type: string): string {
-    return 'Order';
   }
 
   private getStatusLabel(status: string): string {

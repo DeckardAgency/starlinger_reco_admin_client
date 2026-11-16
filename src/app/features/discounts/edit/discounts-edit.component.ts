@@ -1,7 +1,6 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, signal, computed, ViewChild, TemplateRef, AfterViewInit, ChangeDetectorRef, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { Subject, forkJoin } from 'rxjs';
 import { takeUntil, debounceTime, distinctUntilChanged, switchMap, finalize } from 'rxjs/operators';
 
@@ -70,9 +69,7 @@ const MAX_MARKUP_PERCENT = 999;    // inclusive
   selector: 'app-discounts-edit',
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
-    RouterModule,
     ToggleComponent,
     SelectComponent,
     IconComponent,
@@ -135,13 +132,11 @@ export class DiscountsEditComponent implements OnInit, OnDestroy, AfterViewInit 
   productColumns: TableColumn[] = [];
   sortColumn: string | null = null;
   sortDirection: 'asc' | 'desc' | null = null;
-  searchQuery = signal('');
 
   // Pagination
   currentPage = signal(1);
   itemsPerPage = signal(12);
   totalItems = computed(() => this.products().length);
-  totalPages = computed(() => Math.ceil(this.totalItems() / this.itemsPerPage()));
 
   // Dropdown state
   openDropdownId = signal<number | null>(null);
@@ -509,10 +504,6 @@ export class DiscountsEditComponent implements OnInit, OnDestroy, AfterViewInit 
   onSortChange(event: SortEvent): void {
     this.sortColumn = event.column;
     this.sortDirection = event.direction;
-  }
-
-  onSearch(query: string): void {
-    this.searchQuery.set(query);
   }
 
   // Product modal

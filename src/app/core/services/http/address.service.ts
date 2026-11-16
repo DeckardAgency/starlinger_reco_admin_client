@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, map, tap, catchError, of } from 'rxjs';
+import { Observable, map, catchError, of } from 'rxjs';
 import { ClientAddress, CreateAddressDto, UpdateAddressDto } from '@models/client.model';
 import { environment } from '@env/environment';
 import { LoggerService } from '@core/services/logger.service';
@@ -30,7 +30,6 @@ export class AddressService {
     getAddressesByClient(clientId: string): Observable<ClientAddress[]> {
         const url = `${environment.apiBaseUrl}/api/v1/clients/${clientId}/addresses`;
         return this.http.get<AddressesResponse>(url).pipe(
-            tap(response => this.logger.debug('Addresses response:', response)),
             map(response => response.member || []),
             catchError(error => {
                 this.logger.error('Error loading addresses:', error);
@@ -39,16 +38,8 @@ export class AddressService {
         );
     }
 
-    getAddress(id: string): Observable<ClientAddress> {
-        return this.http.get<ClientAddress>(`${this.apiUrl}/${id}`).pipe(
-            tap(address => this.logger.debug('Address details:', address))
-        );
-    }
-
     createAddress(addressData: CreateAddressDto): Observable<ClientAddress> {
-        return this.http.post<ClientAddress>(this.apiUrl, addressData, this.httpOptions).pipe(
-            tap(address => this.logger.debug('Created address:', address))
-        );
+        return this.http.post<ClientAddress>(this.apiUrl, addressData, this.httpOptions);
     }
 
     createAddressForClient(clientId: string, addressData: Omit<CreateAddressDto, 'client'>): Observable<ClientAddress> {
@@ -65,31 +56,10 @@ export class AddressService {
                 'Content-Type': 'application/merge-patch+json',
                 'Accept': 'application/ld+json'
             })
-        }).pipe(
-            tap(address => this.logger.debug('Updated address:', address))
-        );
+        });
     }
 
     deleteAddress(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.apiUrl}/${id}`).pipe(
-            tap(() => this.logger.debug('Deleted address:', id))
-        );
-    }
-
-    /**
-     * Handle API errors and extract user-friendly messages
-     */
-    handleError(error: any): string {
-        if (error.error) {
-            if (error.status === 422 && error.error.violations) {
-                return error.error.violations
-                    .map((v: { propertyPath: string; message: string }) => `${v.propertyPath}: ${v.message}`)
-                    .join(', ');
-            }
-            if (error.error.detail) {
-                return error.error.detail;
-            }
-        }
-        return 'An unexpected error occurred. Please try again.';
+        return this.http.delete<void>(`${this.apiUrl}/${id}`);
     }
 }

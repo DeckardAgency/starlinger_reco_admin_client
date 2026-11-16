@@ -1,8 +1,6 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, signal, computed, ChangeDetectorRef, ViewChild, TemplateRef, AfterViewInit, ElementRef, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { HttpEventType } from '@angular/common/http';
-import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil, finalize } from 'rxjs/operators';
 
@@ -24,6 +22,7 @@ import { MediaService } from '@core/services/http/media.service';
 import { LoggerService } from '@core/services/logger.service';
 import { environment } from '@env/environment';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
+import { getFileType, formatFileSize, splitFilename } from '@shared/utils/file.utils';
 
 interface WarehouseDetail {
   id: number;
@@ -61,9 +60,6 @@ const EMPTY_WAREHOUSE: WarehouseDetail = {
   selector: 'app-warehouses-edit',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
     FormFieldComponent,
     DataTableComponent,
     ModalComponent,
@@ -202,11 +198,11 @@ export class WarehousesEditComponent implements OnInit, OnDestroy, AfterViewInit
           readyForShop: warehouse.readyForShop ?? false,
           keepUrl: warehouse.keepUrl ?? false,
           autoGenerateUrl: warehouse.autoGenerateUrl ?? false,
-          documents: ((warehouse as any).documents || []).map((m: any) => ({
+          documents: (warehouse.documents || []).map((m: any) => ({
             id: typeof m === 'string' ? m.split('/').pop() : m.id,
-            fileType: this.getFileType(typeof m === 'object' ? m.mimeType : '', typeof m === 'object' ? m.filename : ''),
+            fileType: getFileType(typeof m === 'object' ? m.mimeType : '', typeof m === 'object' ? m.filename : ''),
             name: typeof m === 'object' ? (m.filename || 'unknown') : 'unknown',
-            size: typeof m === 'object' && m.fileSize ? this.formatFileSize(m.fileSize) : '-'
+            size: typeof m === 'object' && m.fileSize ? formatFileSize(m.fileSize) : '-'
           }))
         });
         this.isLoading.set(false);
@@ -218,21 +214,6 @@ export class WarehousesEditComponent implements OnInit, OnDestroy, AfterViewInit
         this.cdr.markForCheck();
       }
     });
-  }
-
-  private getFileType(mimeType: string, filename: string): string {
-    if (mimeType) {
-      if (mimeType.includes('pdf')) return 'PDF';
-      if (mimeType.includes('png')) return 'PNG';
-      if (mimeType.includes('jpeg') || mimeType.includes('jpg')) return 'JPG';
-      if (mimeType.includes('webp')) return 'WEBP';
-      if (mimeType.includes('spreadsheet') || mimeType.includes('excel')) return 'XLS';
-      if (mimeType.includes('word')) return 'DOC';
-      if (mimeType.includes('csv')) return 'CSV';
-      if (mimeType.includes('text')) return 'TXT';
-    }
-    const ext = filename?.split('.').pop()?.toUpperCase();
-    return ext || 'FILE';
   }
 
   onBack(): void {
@@ -395,9 +376,9 @@ export class WarehousesEditComponent implements OnInit, OnDestroy, AfterViewInit
                 ...w,
                 documents: [...w.documents, {
                   id: media.id,
-                  fileType: this.getFileType(media.mimeType || '', media.filename || file.name),
+                  fileType: getFileType(media.mimeType || '', media.filename || file.name),
                   name: media.filename || file.name,
-                  size: this.formatFileSize(file.size)
+                  size: formatFileSize(file.size)
                 }]
               }));
               uploaded++;
@@ -412,11 +393,6 @@ export class WarehousesEditComponent implements OnInit, OnDestroy, AfterViewInit
     });
 
     input.value = '';
-  }
-
-  toggleHeaderDropdown(event: Event): void {
-    event.stopPropagation();
-    this.isHeaderDropdownOpen.set(!this.isHeaderDropdownOpen());
   }
 
   onSelectAllDocuments(): void {
@@ -474,7 +450,7 @@ export class WarehousesEditComponent implements OnInit, OnDestroy, AfterViewInit
   renameDocument(docId: number): void {
     const doc = this.warehouse().documents.find(d => d.id === docId);
     if (doc) {
-      const { name, ext } = this.splitFilename(doc.name);
+      const { name, ext } = splitFilename(doc.name);
       this.renameDocumentId.set(docId);
       this.renameValue.set(name);
       this.renameExtension.set(ext);
@@ -551,7 +527,7 @@ export class WarehousesEditComponent implements OnInit, OnDestroy, AfterViewInit
     );
     this.warehouse.update(w => ({ ...w, documents: updated }));
 
-    this.mediaService.updateMediaItem(String(docId), { filename: fullName } as any)
+    this.mediaService.updateMediaItem(String(docId), { filename: fullName })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         error: (err) => this.logger.error('Error renaming document:', err)
@@ -594,19 +570,6 @@ export class WarehousesEditComponent implements OnInit, OnDestroy, AfterViewInit
     }));
     this.updateWarehouseMedia();
     this.cdr.markForCheck();
-  }
-
-  private formatFileSize(bytes: number): string {
-    if (bytes === 0) return '0 B';
-    const units = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(1024));
-    return parseFloat((bytes / Math.pow(1024, i)).toFixed(1)) + ' ' + units[i];
-  }
-
-  private splitFilename(filename: string): { name: string; ext: string } {
-    const lastDot = filename.lastIndexOf('.');
-    if (lastDot <= 0) return { name: filename, ext: '' };
-    return { name: filename.substring(0, lastDot), ext: filename.substring(lastDot + 1) };
   }
 
   private updateWarehouseMedia(): void {

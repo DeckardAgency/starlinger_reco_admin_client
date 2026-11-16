@@ -1,18 +1,16 @@
-import { Component, ChangeDetectionStrategy, ChangeDetectorRef, OnInit, ElementRef, HostListener, DestroyRef, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef, OnInit, ElementRef, HostListener, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
 import { Router, RouterModule, NavigationEnd } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
 import { MobileMenuService } from '@services/mobile-menu.service';
 import { User, USER_ROLES } from '@core/models';
 import { trigger, transition, style, animate, state } from '@angular/animations';
 import { filter } from 'rxjs/operators';
-import { signal } from '@angular/core';
 
 @Component({
     selector: 'app-mobile-menu',
     standalone: true,
-    imports: [CommonModule, RouterModule],
+    imports: [RouterModule],
     templateUrl: './mobile-menu.component.html',
     styleUrls: ['./mobile-menu.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,12 +51,10 @@ import { signal } from '@angular/core';
     ]
 })
 export class MobileMenuComponent implements OnInit {
-    isInquiriesExpanded = signal<boolean>(false);
     isUserDropdownOpen = signal<boolean>(false);
     currentUser: User | null = null;
     userFullName: string = '';
     userRole: string = '';
-    userInitials: string = '';
 
     private destroyRef = inject(DestroyRef);
 
@@ -124,25 +120,17 @@ export class MobileMenuComponent implements OnInit {
         this.isUserDropdownOpen.update(value => !value);
     }
 
-    toggleInquiriesMenu(): void {
-        this.isInquiriesExpanded.update(value => !value);
-    }
-
     updateUserDisplay(): void {
         if (this.currentUser) {
             if (this.currentUser.firstName && this.currentUser.lastName) {
                 this.userFullName = `${this.currentUser.firstName} ${this.currentUser.lastName}`;
-                this.userInitials = `${this.currentUser.firstName[0]}${this.currentUser.lastName[0]}`.toUpperCase();
             } else if (this.currentUser.firstName) {
                 this.userFullName = this.currentUser.firstName;
-                this.userInitials = this.currentUser.firstName[0].toUpperCase();
             } else if (this.currentUser.email) {
                 this.userFullName = this.currentUser.email;
-                this.userInitials = this.currentUser.email[0].toUpperCase();
             } else {
                 // Partial user (missing name AND email): never index undefined.
                 this.userFullName = '';
-                this.userInitials = '?';
             }
 
             if (this.currentUser.roles && this.currentUser.roles.length > 0) {
@@ -165,34 +153,7 @@ export class MobileMenuComponent implements OnInit {
         return this.router.url.includes(`/${basePath}/`);
     }
 
-    isMyInquiriesRoute(): boolean {
-        return this.router.url.includes('/my-inquiries/');
-    }
-
-    /**
-     * Check if current user is an Admin (Starlinger Admin)
-     * This takes highest priority
-     */
     get isAdmin(): boolean {
         return this.authService.hasRole(USER_ROLES.ADMIN);
-    }
-
-    /**
-     * Check if current user is a Customer Admin (Client Admin)
-     * Only true if user has CLIENT_ADMIN but NOT ADMIN
-     */
-    get isCustomerAdmin(): boolean {
-        return this.authService.hasRole(USER_ROLES.CLIENT_ADMIN) &&
-               !this.authService.hasRole(USER_ROLES.ADMIN);
-    }
-
-    /**
-     * Check if current user is a Customer (Client)
-     * Only true if user has CLIENT but NOT CLIENT_ADMIN or ADMIN
-     */
-    get isCustomer(): boolean {
-        return this.authService.hasRole(USER_ROLES.CLIENT) &&
-               !this.authService.hasRole(USER_ROLES.CLIENT_ADMIN) &&
-               !this.authService.hasRole(USER_ROLES.ADMIN);
     }
 }

@@ -1,10 +1,7 @@
-import { Component, ChangeDetectionStrategy, ChangeDetectorRef, OnInit, OnDestroy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
 import { SearchComponent, SearchSuggestion } from '@app/ui-kit/molecules/search/search.component';
 import { MobileMenuService } from '@services/mobile-menu.service';
-import { AuthService } from '@core/auth/auth.service';
-import { Subject } from 'rxjs';
 
 @Component({
     selector: 'app-top-bar',
@@ -13,40 +10,18 @@ import { Subject } from 'rxjs';
     styleUrls: ['./top-bar.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class TopBarComponent implements OnInit, OnDestroy {
+export class TopBarComponent {
     showMobileSearch = false;
     searchSuggestions: SearchSuggestion[] = [];
     searchLoading = false;
 
-    private destroy$ = new Subject<void>();
-
     constructor(
         private mobileMenuService: MobileMenuService,
-        private router: Router,
-        public authService: AuthService,
         private cdr: ChangeDetectorRef
     ) {}
 
-    ngOnInit(): void {}
-
-    /**
-     * Check if current user is Admin
-     */
-    get isAdmin(): boolean {
-        return this.authService.hasRole('ROLE_ADMIN');
-    }
-
     openMobileSearch(): void {
         this.showMobileSearch = !this.showMobileSearch;
-    }
-
-    closeMobileSearch(): void {
-        this.showMobileSearch = false;
-    }
-
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
     }
 
     toggleMobileMenu(): void {
@@ -65,9 +40,5 @@ export class TopBarComponent implements OnInit, OnDestroy {
             this.searchLoading = false;
             this.cdr.markForCheck();
         }, 300);
-    }
-
-    onSuggestionSelect(suggestion: SearchSuggestion): void {
-        console.log('Selected:', suggestion);
     }
 }

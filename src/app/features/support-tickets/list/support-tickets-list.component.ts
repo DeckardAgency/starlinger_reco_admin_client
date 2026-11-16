@@ -1,8 +1,6 @@
 import { Component, OnInit, OnDestroy, inject, signal, computed, ChangeDetectionStrategy, ViewChild, TemplateRef, AfterViewInit, ChangeDetectorRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { Router, ActivatedRoute } from '@angular/router';
+import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, takeUntil, of, switchMap, catchError } from 'rxjs';
-import { FormsModule } from '@angular/forms';
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { TabsComponent, TabItem } from '@app/ui-kit/molecules/tabs/tabs.component';
 import { ListHeaderComponent } from '@app/ui-kit/molecules/list-header/list-header.component';
@@ -16,18 +14,20 @@ import { SupportTicket } from '@core/models/support-ticket.model';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
+import { LoggerService } from '@core/services/logger.service';
 
 type TicketTab = 'all' | 'open' | 'in_progress' | 'resolved' | 'closed';
 
 @Component({
   selector: 'app-support-tickets-list',
   standalone: true,
-  imports: [CommonModule, BreadcrumbsComponent, TabsComponent, ListHeaderComponent, DataTableComponent, TableFooterComponent, TableActionsDropdownComponent, BadgeComponent, AvatarComponent, FormsModule, ColumnSelectorComponent],
+  imports: [BreadcrumbsComponent, TabsComponent, ListHeaderComponent, DataTableComponent, TableFooterComponent, TableActionsDropdownComponent, BadgeComponent, AvatarComponent, ColumnSelectorComponent],
   templateUrl: './support-tickets-list.component.html',
   styleUrls: ['./support-tickets-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SupportTicketsListComponent implements OnInit, OnDestroy, AfterViewInit {
+  private readonly logger = inject(LoggerService);
   @ViewChild('idTemplate') idTemplate!: TemplateRef<any>;
   @ViewChild('subjectTemplate') subjectTemplate!: TemplateRef<any>;
   @ViewChild('customerTemplate') customerTemplate!: TemplateRef<any>;
@@ -40,13 +40,10 @@ export class SupportTicketsListComponent implements OnInit, OnDestroy, AfterView
   openDropdownId = signal<string | null>(null);
 
   private router = inject(Router);
-  private route = inject(ActivatedRoute);
   private supportTicketService = inject(SupportTicketService);
   private toastService = inject(ToastService);
   private columnSettingsService = inject(ColumnSettingsService);
   private cdr = inject(ChangeDetectorRef);
-
-  Math = Math;
 
   // Column selector
   readonly COLUMN_STORAGE_KEY = 'support-tickets';
@@ -95,21 +92,6 @@ export class SupportTicketsListComponent implements OnInit, OnDestroy, AfterView
     closed: ['closed']
   };
 
-  pagesArray = computed(() => {
-    const total = this.totalPages();
-    const current = this.currentPage();
-    const pages: number[] = [];
-    const max = 5;
-    if (total <= max) {
-      for (let i = 1; i <= total; i++) pages.push(i);
-    } else {
-      const start = Math.max(1, current - Math.floor(max / 2));
-      const end = Math.min(total, start + max - 1);
-      for (let i = start; i <= end; i++) pages.push(i);
-    }
-    return pages;
-  });
-
   private searchSubject = new Subject<string>();
   private loadRequest$ = new Subject<void>();
   private destroy$ = new Subject<void>();
@@ -143,7 +125,7 @@ export class SupportTicketsListComponent implements OnInit, OnDestroy, AfterView
           { status: filters.length > 0 ? filters : undefined }
         ).pipe(
           catchError(err => {
-            console.error('Error loading support tickets:', err);
+            this.logger.error('Error loading support tickets:', err);
             return of(null);
           })
         );
@@ -178,28 +160,6 @@ export class SupportTicketsListComponent implements OnInit, OnDestroy, AfterView
     this.searchSubject.next(term);
   }
 
-  clearSearch(): void {
-    this.searchTerm.set('');
-    this.currentPage.set(1);
-    this.loadTickets();
-  }
-
-  onSort(field: string): void {
-    if (this.sortField() === field) {
-      this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
-    } else {
-      this.sortField.set(field);
-      this.sortDirection.set('asc');
-    }
-    this.currentPage.set(1);
-    this.loadTickets();
-  }
-
-  getSortIcon(field: string): string {
-    if (this.sortField() !== field) return '';
-    return this.sortDirection() === 'asc' ? '\u2191' : '\u2193';
-  }
-
   switchTab(tab: TicketTab): void {
     this.activeTab.set(tab);
     this.currentPage.set(1);
@@ -209,18 +169,6 @@ export class SupportTicketsListComponent implements OnInit, OnDestroy, AfterView
   goToPage(page: number): void {
     this.currentPage.set(page);
     this.loadTickets();
-  }
-
-  nextPage(): void {
-    if (this.currentPage() < this.totalPages()) {
-      this.goToPage(this.currentPage() + 1);
-    }
-  }
-
-  previousPage(): void {
-    if (this.currentPage() > 1) {
-      this.goToPage(this.currentPage() - 1);
-    }
   }
 
   viewTicket(ticketId: number): void {
@@ -364,13 +312,13 @@ export class SupportTicketsListComponent implements OnInit, OnDestroy, AfterView
         this.viewTicket(row.id);
         break;
       case 'mark_in_progress':
-        this.updateStatus(row.id as any, 'in_progress');
+        this.updateStatus(row.id, 'in_progress');
         break;
       case 'mark_resolved':
-        this.updateStatus(row.id as any, 'resolved');
+        this.updateStatus(row.id, 'resolved');
         break;
       case 'mark_closed':
-        this.updateStatus(row.id as any, 'closed');
+        this.updateStatus(row.id, 'closed');
         break;
     }
   }

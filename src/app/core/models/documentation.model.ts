@@ -59,7 +59,3 @@ export interface DocumentationRevisionsResponse {
   revisions: DocumentationRevision[];
   totalItems: number;
 }
-
-export interface CategoriesResponse {
-  categories: string[];
-}

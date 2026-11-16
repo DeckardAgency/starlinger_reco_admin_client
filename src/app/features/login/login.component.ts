@@ -1,4 +1,4 @@
-import { Component, inject, DestroyRef, ChangeDetectionStrategy, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -47,8 +47,6 @@ export class LoginComponent {
   errorMessage = signal('');
   isLoading = signal(false);
   rememberMe = signal(false);
-
-  private destroyRef = inject(DestroyRef);
   private logger!: ScopedLogger;
 
   constructor(

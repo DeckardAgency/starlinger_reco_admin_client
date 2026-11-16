@@ -1,11 +1,10 @@
 import { Component, ChangeDetectionStrategy, Input, Output, EventEmitter, booleanAttribute } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { IconComponent } from '../../atoms/icon/icon.component';
 
 @Component({
   selector: 'ui-detail-header',
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [IconComponent],
   templateUrl: './detail-header.component.html',
   styleUrls: ['./detail-header.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

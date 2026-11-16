@@ -1,4 +1,3 @@
-import { User } from '@models/auth.model';
 import { PaginationLinks } from '@models/pagination.model';
 
 export interface ClientAddress {
@@ -217,16 +216,4 @@ export interface ValidationError {
     type?: string;
     title?: string;
     instance?: string;
-}
-
-export interface ApiError {
-    '@context'?: string;
-    '@id'?: string;
-    '@type'?: string;
-    title: string;
-    detail: string;
-    status: number;
-    instance?: string;
-    type?: string;
-    description?: string;
 }

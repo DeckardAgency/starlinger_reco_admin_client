@@ -1,9 +1,7 @@
-import { HttpClient, HttpHeaders, HttpParams, HttpEvent } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
 import { environment } from '@env/environment';
-import { normalizeHydraCollection, NormalizedCollection } from '@models/api/hydra-api.model';
 
 /** Common HTTP helpers (headers, params, URL building) shared by the API services. */
 @Injectable()
@@ -39,12 +37,6 @@ export abstract class BaseHttpService {
     });
   }
 
-  protected putWithJsonLd<T>(url: string, body: unknown): Observable<T> {
-    return this.http.put<T>(url, body, {
-      headers: this.getJsonLdHeaders()
-    });
-  }
-
   /**
    * PATCH request with merge-patch headers (required by API Platform)
    */
@@ -64,42 +56,6 @@ export abstract class BaseHttpService {
     return this.http.delete<T>(url);
   }
 
-  protected getPdf(url: string): Observable<Blob> {
-    return this.http.get(url, {
-      headers: new HttpHeaders({
-        'Accept': 'application/pdf'
-      }),
-      responseType: 'blob'
-    });
-  }
-
-  protected postFormData<T>(
-    url: string,
-    formData: FormData,
-    options?: {
-      reportProgress?: boolean;
-      observe?: 'body' | 'events' | 'response';
-    }
-  ): Observable<HttpEvent<T> | T> {
-    const defaultOptions = {
-      reportProgress: false,
-      observe: 'body' as const
-    };
-
-    const finalOptions = { ...defaultOptions, ...options };
-
-    if (finalOptions.observe === 'events') {
-      return this.http.post<T>(url, formData, {
-        reportProgress: finalOptions.reportProgress,
-        observe: 'events'
-      }) as Observable<HttpEvent<T>>;
-    }
-
-    return this.http.post<T>(url, formData, {
-      reportProgress: finalOptions.reportProgress
-    });
-  }
-
   /**
    * Build HttpParams from object, filtering out undefined/null values
    */
@@ -111,72 +67,6 @@ export abstract class BaseHttpService {
       }
     });
     return httpParams;
-  }
-
-  /**
-   * Build HttpParams supporting arrays for multiple values
-   */
-  protected buildArrayParams(
-    params: Record<string, string | string[] | number | boolean | undefined | null>
-  ): HttpParams {
-    let httpParams = new HttpParams();
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) {
-        if (Array.isArray(value)) {
-          value.forEach(item => {
-            httpParams = httpParams.append(`${key}[]`, item.toString());
-          });
-        } else {
-          httpParams = httpParams.set(key, value.toString());
-        }
-      }
-    });
-    return httpParams;
-  }
-
-  protected buildUserFilterParams(
-    email: string,
-    filters?: {
-      status?: string;
-      isDraft?: boolean;
-      [key: string]: string | boolean | undefined;
-    }
-  ): HttpParams {
-    let params = new HttpParams().set('user.email', email);
-
-    if (filters) {
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value !== undefined) {
-          params = params.set(key, value.toString());
-        }
-      });
-    }
-
-    return params;
-  }
-
-  protected normalizeHydraCollection<T>(response: Record<string, unknown>): NormalizedCollection<T> {
-    return normalizeHydraCollection<T>(response);
-  }
-
-  protected transformCollection<T, R = T>(
-    source: Observable<NormalizedCollection<T>>,
-    transform: (item: T) => R
-  ): Observable<NormalizedCollection<R>> {
-    return source.pipe(
-      map(response => ({
-        ...response,
-        member: response.member.map(transform)
-      }))
-    );
-  }
-
-  protected buildIri(resource: string, id: string): string {
-    return `${this.apiUrl}/${resource}/${id}`;
-  }
-
-  protected buildClientUrl(clientId: string, ...segments: string[]): string {
-    return this.buildUrl('client', clientId, ...segments);
   }
 
   protected buildUrl(...segments: string[]): string {

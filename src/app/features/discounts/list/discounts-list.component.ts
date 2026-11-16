@@ -1,7 +1,5 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, ViewChild, TemplateRef, AfterViewInit, inject, OnInit, DestroyRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap, catchError } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -20,6 +18,7 @@ import { TableActionsDropdownComponent, TableAction } from '@app/ui-kit/molecule
 import { TableCheckboxSelectionComponent } from '@app/ui-kit/molecules/table-checkbox-selection/table-checkbox-selection.component';
 import { TableFooterComponent } from '@app/ui-kit/molecules/table-footer/table-footer.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
+import { LoggerService } from '@core/services/logger.service';
 
 interface DiscountRow extends Discount {
   status: 'active' | 'inactive';
@@ -34,9 +33,6 @@ interface DiscountRow extends Discount {
   selector: 'app-discounts-list',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
     DataTableComponent,
     BadgeComponent,
     BreadcrumbsComponent,
@@ -52,6 +48,7 @@ interface DiscountRow extends Discount {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class DiscountsListComponent implements OnInit, AfterViewInit {
+  private readonly logger = inject(LoggerService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private discountService = inject(DiscountService);
@@ -87,12 +84,6 @@ export class DiscountsListComponent implements OnInit, AfterViewInit {
   // Selection state
   selectAll = signal(false);
 
-  // Computed: selected discounts count
-  selectedCount = computed(() => this.discounts().filter(d => d.selected).length);
-
-  // Computed: has any selected
-  hasSelected = computed(() => this.selectedCount() > 0);
-
   // Column selector
   readonly COLUMN_STORAGE_KEY = 'discounts';
   columnDefs: ColumnDefinition[] = [];
@@ -104,7 +95,6 @@ export class DiscountsListComponent implements OnInit, AfterViewInit {
   // Table actions
   tableActions: TableAction[] = [
     { id: 'edit', label: 'Edit', icon: 'pencil' },
-    { id: 'clone', label: 'Clone', icon: 'copy' },
     { id: 'delete', label: 'Delete', icon: 'trash', variant: 'danger' }
   ];
 
@@ -135,7 +125,7 @@ export class DiscountsListComponent implements OnInit, AfterViewInit {
     this.loadRequest$.pipe(
       switchMap(() => this.discountService.getDiscounts(this.buildLoadParams()).pipe(
         catchError(error => {
-          console.error('Error loading discounts:', error);
+          this.logger.error('Error loading discounts:', error);
           return of(null);
         })
       )),
@@ -279,8 +269,6 @@ export class DiscountsListComponent implements OnInit, AfterViewInit {
     const discount = event.row as DiscountRow;
     if (event.action.id === 'edit') {
       this.router.navigate(['/admin/discounts', discount.id, 'edit']);
-    } else if (event.action.id === 'clone') {
-      console.log('Clone discount:', discount);
     } else if (event.action.id === 'delete') {
       this.deleteDiscount(discount);
       return;
@@ -298,27 +286,9 @@ export class DiscountsListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadDiscounts();
       },
-      error: (error) => console.error('Error deleting discount:', error)
+      error: (error) => this.logger.error('Error deleting discount:', error)
     });
     this.closeDropdown();
-  }
-
-  async onBulkDelete(): Promise<void> {
-    const selected = this.discounts().filter(d => d.selected);
-    if (selected.length === 0) return;
-    const confirmed = await this.alertService.confirm(`Are you sure you want to delete ${selected.length} discount(s)?`, 'Delete');
-    if (!confirmed) return;
-
-    const deleteOps = selected.map(d =>
-      this.discountService.deleteDiscount(String(d.id)).toPromise()
-    );
-    Promise.all(deleteOps).then(() => {
-      this.selectAll.set(false);
-      this.loadDiscounts();
-    }).catch(error => {
-      console.error('Error bulk deleting discounts:', error);
-      this.loadDiscounts();
-    });
   }
 
   onHeaderDropdownToggle(isOpen: boolean): void {

@@ -111,12 +111,6 @@ describe('AuthService (cookie auth)', () => {
     expect(localStorage.getItem(USER_KEY)).toBeNull();
   }));
 
-  it('getToken / getRefreshToken return null (tokens are HttpOnly)', fakeAsync(() => {
-    boot(401);
-    expect(service.getToken()).toBeNull();
-    expect(service.getRefreshToken()).toBeNull();
-  }));
-
   it('restores a cached user synchronously, then validates via /me', fakeAsync(() => {
     localStorage.setItem(USER_KEY, JSON.stringify({
       id: 1, email: 'c@c.com', firstName: 'C', lastName: 'D', roles: ['ROLE_CLIENT']
@@ -129,19 +123,13 @@ describe('AuthService (cookie auth)', () => {
     expect(service.isAuthenticated()).toBeTrue();
   }));
 
-  it('hasRole / getClientInfo / isClientArchived read the current user', fakeAsync(() => {
+  it('hasRole / isClientArchived read the current user', fakeAsync(() => {
     boot(200, {
       ...meUser, roles: ['ROLE_ADMIN', 'ROLE_USER'],
       client: { id: 3, name: 'Acme', code: 'AC', isActive: true, isArchived: false }
     });
     expect(service.hasRole('ROLE_ADMIN')).toBeTrue();
     expect(service.hasRole('ROLE_MISSING')).toBeFalse();
-    expect(service.getClientInfo()).toEqual({ name: 'Acme', code: 'AC' });
     expect(service.isClientArchived()).toBeFalse();
-  }));
-
-  it('getUserFullName falls back to email when names are empty', fakeAsync(() => {
-    boot(200, { ...meUser, firstName: '', lastName: '' });
-    expect(service.getUserFullName()).toBe('test@test.com');
   }));
 });

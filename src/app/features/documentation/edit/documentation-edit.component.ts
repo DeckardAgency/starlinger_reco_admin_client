@@ -1,5 +1,4 @@
 import { Component, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
@@ -14,7 +13,7 @@ import { AlertService } from '@services/alert.service';
 @Component({
   selector: 'app-documentation-edit',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, BreadcrumbsComponent],
+  imports: [FormsModule, ReactiveFormsModule, BreadcrumbsComponent],
   templateUrl: './documentation-edit.component.html',
   styleUrls: ['./documentation-edit.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

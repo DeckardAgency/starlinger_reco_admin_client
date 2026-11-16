@@ -42,14 +42,3 @@
     gap: 16px;
   }
 }
-
-// =============================================================================
-// Select with Pill Styling
-// =============================================================================
-.select-with-pill {
-  @include admin.select-with-pill;
-
-  .select-field {
-    @include admin.select-with-pill-field;
-  }
-}

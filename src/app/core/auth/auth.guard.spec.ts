@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Router, ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { Router, UrlTree } from '@angular/router';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 import { LoggerService } from '@services/logger.service';
@@ -47,19 +47,11 @@ describe('AuthGuard', () => {
   });
 
   describe('canActivate', () => {
-    let mockRoute: ActivatedRouteSnapshot;
-    let mockState: RouterStateSnapshot;
-
-    beforeEach(() => {
-      mockRoute = {} as ActivatedRouteSnapshot;
-      mockState = { url: '/dashboard' } as RouterStateSnapshot;
-    });
-
     it('should allow activation when user is authenticated and client not archived', () => {
       authService.isAuthenticated.and.returnValue(true);
       authService.isClientArchived.and.returnValue(false);
 
-      const result = guard.canActivate(mockRoute, mockState);
+      const result = guard.canActivate();
 
       expect(result).toBe(true);
       expect(router.navigate).not.toHaveBeenCalled();
@@ -70,7 +62,7 @@ describe('AuthGuard', () => {
       router.createUrlTree.and.returnValue(loginTree);
       authService.isAuthenticated.and.returnValue(false);
 
-      const result = guard.canActivate(mockRoute, mockState);
+      const result = guard.canActivate();
 
       expect(result).toBe(loginTree);
       expect(router.createUrlTree).toHaveBeenCalledOnceWith(['/login']);
@@ -82,7 +74,7 @@ describe('AuthGuard', () => {
       authService.isAuthenticated.and.returnValue(true);
       authService.isClientArchived.and.returnValue(true);
 
-      const result = guard.canActivate(mockRoute, mockState);
+      const result = guard.canActivate();
 
       expect(result).toBe(loginTree);
       expect(authService.logout).toHaveBeenCalled();

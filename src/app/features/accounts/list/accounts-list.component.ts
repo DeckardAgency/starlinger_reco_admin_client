@@ -1,7 +1,6 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, inject, signal, computed, TemplateRef, ViewChild, AfterViewInit, OnInit, DestroyRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule, Router, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap, catchError } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -20,15 +19,14 @@ import { ListHeaderComponent } from '@app/ui-kit/molecules/list-header/list-head
 import { TableActionsDropdownComponent, TableAction } from '@app/ui-kit/molecules/table-actions-dropdown/table-actions-dropdown.component';
 import { TableFooterComponent } from '@app/ui-kit/molecules/table-footer/table-footer.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
+import { LoggerService } from '@core/services/logger.service';
 
 @Component({
   selector: 'app-accounts-list',
   standalone: true,
   imports: [
     IconComponent,
-    CommonModule,
     FormsModule,
-    RouterModule,
     DataTableComponent,
     BadgeComponent,
     BreadcrumbsComponent,
@@ -43,6 +41,7 @@ import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobil
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AccountsListComponent implements OnInit, AfterViewInit {
+  private readonly logger = inject(LoggerService);
   private cdr = inject(ChangeDetectorRef);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -122,7 +121,7 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
     this.loadRequest$.pipe(
       switchMap(() => this.clientService.getClients(this.buildLoadParams()).pipe(
         catchError(error => {
-          console.error('Failed to load clients:', error);
+          this.logger.error('Failed to load clients:', error);
           return of(null);
         })
       )),
@@ -311,7 +310,7 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
         a.click();
         window.URL.revokeObjectURL(url);
       },
-      error: (err) => console.error('Export failed:', err)
+      error: (err) => this.logger.error('Export failed:', err)
     });
   }
 
@@ -348,7 +347,7 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadClients();
       },
-      error: (error) => console.error('Error deleting client:', error)
+      error: (error) => this.logger.error('Error deleting client:', error)
     });
   }
 

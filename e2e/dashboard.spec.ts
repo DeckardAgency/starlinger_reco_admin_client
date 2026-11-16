@@ -24,16 +24,16 @@ test.describe('Dashboard', () => {
     const quickActions = page.locator('.dashboard__quick-action');
     await expect(quickActions).toHaveCount(4);
 
-    await expect(page.locator('.dashboard__quick-action-label', { hasText: 'Clients' })).toBeVisible();
+    await expect(page.locator('.dashboard__quick-action-label', { hasText: 'Customers' })).toBeVisible();
     await expect(page.locator('.dashboard__quick-action-label', { hasText: 'Products' })).toBeVisible();
     await expect(page.locator('.dashboard__quick-action-label', { hasText: 'Orders' })).toBeVisible();
     await expect(page.locator('.dashboard__quick-action-label', { hasText: 'Users' })).toBeVisible();
   });
 
   test('should navigate via quick action', async ({ page }) => {
-    await page.locator('.dashboard__quick-action', { hasText: 'Clients' }).click();
+    await page.locator('.dashboard__quick-action', { hasText: 'Customers' }).click();
 
-    await expect(page).toHaveURL(/\/admin\/clients\/list/);
+    await expect(page).toHaveURL(/\/admin\/customers\/list/);
   });
 
   test('should display recent orders section', async ({ page }) => {

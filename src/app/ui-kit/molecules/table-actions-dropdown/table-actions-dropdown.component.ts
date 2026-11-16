@@ -1,5 +1,4 @@
 import { Component, ChangeDetectionStrategy, Input, Output, EventEmitter, ElementRef, inject, booleanAttribute, ViewChild, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { IconComponent } from '../../atoms/icon/icon.component';
 
 export interface TableAction {
@@ -19,7 +18,7 @@ export interface ActionClickEvent {
 @Component({
   selector: 'ui-table-actions-dropdown',
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [IconComponent],
   templateUrl: './table-actions-dropdown.component.html',
   styleUrls: ['./table-actions-dropdown.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

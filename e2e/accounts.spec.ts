@@ -41,7 +41,7 @@ test.describe('Accounts CRUD', () => {
     await modulePage.gotoList();
     await modulePage.clickAdd();
 
-    await expect(page).toHaveURL(/\/clients\/new/);
+    await expect(page).toHaveURL(/\/customers\/new/);
     // Verify form structure: accounts has toggles and form fields
     await expect(page.locator('input[placeholder="Company title"]')).toBeVisible({ timeout: 10000 });
   });
@@ -73,7 +73,7 @@ test.describe('Accounts CRUD', () => {
 
     await modulePage.clickEdit(rowIndex);
 
-    await expect(page).toHaveURL(/\/clients\/[\w-]+\/edit/);
+    await expect(page).toHaveURL(/\/customers\/[\w-]+\/edit/);
     await expect(page.locator('input[placeholder="Company title"]')).toBeVisible({ timeout: 10000 });
   });
 
@@ -96,9 +96,9 @@ test.describe('Accounts CRUD', () => {
 
     // Click save and verify it was clicked (Save button exists and is clickable)
     await modulePage.saveButton.click();
-    await page.goto('/admin/clients/list');
+    await page.goto('/admin/customers/list');
     await page.waitForLoadState('networkidle');
-    await expect(page).toHaveURL(/\/clients\/list/);
+    await expect(page).toHaveURL(/\/customers\/list/);
   });
 
   test('6. should delete an account via actions dropdown', async ({ page }) => {
@@ -110,7 +110,7 @@ test.describe('Accounts CRUD', () => {
     await modulePage.clickDeleteAndConfirm(rowIndex);
 
     await page.waitForTimeout(300);
-    await expect(page).toHaveURL(/\/clients\/list/);
+    await expect(page).toHaveURL(/\/customers\/list/);
   });
 
   test('7. should search/filter accounts', async ({ page }) => {
@@ -140,7 +140,7 @@ test.describe('Accounts CRUD', () => {
       }
     }
 
-    await expect(page).toHaveURL(/\/clients\/[\w-]+\/edit/);
+    await expect(page).toHaveURL(/\/customers\/[\w-]+\/edit/);
   });
 
   test('9. should toggle account status', async ({ page }) => {
@@ -156,7 +156,7 @@ test.describe('Accounts CRUD', () => {
 
     await activeToggle.click();
 
-    await expect(page).toHaveURL(/\/clients\/[\w-]+\/edit/);
+    await expect(page).toHaveURL(/\/customers\/[\w-]+\/edit/);
   });
 
   test('10. should cancel and go back to list', async ({ page }) => {
@@ -166,6 +166,6 @@ test.describe('Accounts CRUD', () => {
     await modulePage.clickAdd();
     await modulePage.goBack();
 
-    await expect(page).toHaveURL(/\/clients\/list/);
+    await expect(page).toHaveURL(/\/customers\/list/);
   });
 });

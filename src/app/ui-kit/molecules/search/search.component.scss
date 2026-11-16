@@ -358,22 +358,6 @@
     .ui-search__item-type {
       background-color: #3F3F46;
       color: #D4D4D8;
-
-      // Badge variants for dark mode
-      &--photo {
-        background-color: #075985;
-        color: #BAE6FD;
-      }
-
-      &--file {
-        background-color: #3F3F46;
-        color: #D4D4D8;
-      }
-
-      &--order {
-        background-color: #9A3412;
-        color: #FDBA74;
-      }
     }
 
     .ui-search__empty-icon {

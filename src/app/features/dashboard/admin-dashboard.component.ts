@@ -180,14 +180,6 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         }).format(amount);
     }
 
-    getCustomerName(order: DashboardOrder): string {
-        if (order.user) {
-            const name = `${order.user.firstName || ''} ${order.user.lastName || ''}`.trim();
-            return name || order.user.email || 'Unknown';
-        }
-        return 'Unknown';
-    }
-
     getInitials(order: DashboardOrder): string {
         if (order.user) {
             const first = order.user.firstName?.charAt(0) || '';

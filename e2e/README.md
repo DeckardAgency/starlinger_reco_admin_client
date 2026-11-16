@@ -10,28 +10,25 @@ The E2E tests use **Playwright** with a **Page Object Model (POM)** pattern for 
 
 ```
 e2e/
-├── pages/                    # Page Object Models
-│   ├── base.page.ts         # Base page with common methods
-│   ├── login.page.ts        # Login page object
-│   ├── admin-module.page.ts # Generic admin module POM and module configs
-│   └── index.ts             # Exports all page objects
-├── fixtures/                 # Test fixtures and data
-│   ├── auth.fixture.ts      # Authentication fixture
-│   ├── api-cleanup.ts       # Removes E2E records through the API
-│   └── test-data.ts         # Test accounts and test data
-├── .auth/                    # Auth state storage (gitignored)
-├── global-setup.ts          # Logs in once and saves the auth state
-├── global-teardown.ts       # Removes E2E records after the run
-├── auth.spec.ts             # Authentication tests
-├── dashboard.spec.ts        # Dashboard tests
-├── simple-crud.spec.ts      # Simple CRUD modules (POM-based)
-├── users.spec.ts            # Users module tests
-├── products.spec.ts         # Products module tests
-├── accounts.spec.ts         # Accounts module tests
-├── documentation.spec.ts    # Documentation module tests
-├── shop-orders.spec.ts      # Shop Orders (read-only) tests
-├── support-tickets.spec.ts  # Support Tickets tests
-└── README.md                # This file
+  pages/
+    base.page.ts          Base page with common waits and helpers
+    admin-module.page.ts  Generic page object for the CRUD modules, and the module configs
+    index.ts              Exports the page objects
+  fixtures/
+    api-cleanup.ts        API session (cookie login) and removal of E2E records
+    test-data.ts          Test account, read from the environment
+  .auth/                  Saved browser state (not committed)
+  global-setup.ts         Logs in once through the login page and saves the browser state
+  global-teardown.ts      Removes E2E records after the run
+  auth.spec.ts            Login, logout redirect, session reload, forgot password
+  dashboard.spec.ts       Dashboard
+  simple-crud.spec.ts     The simple CRUD modules, driven by the module configs
+  users.spec.ts           Users
+  products.spec.ts        Products
+  accounts.spec.ts        Customers (companies)
+  documentation.spec.ts   Documentation
+  shop-orders.spec.ts     Shop orders (read-only)
+  support-tickets.spec.ts Support tickets
 ```
 
 ## Running Tests
@@ -93,7 +90,7 @@ Uses the generic `AdminModulePage` POM to test:
 - Payment Types
 - Tax Types
 - Discounts
-- Product Groups
+- Product Categories (API resource `product_groups`)
 - Delivery Prices
 - Packaging Prices
 - Fuel Surcharges
@@ -178,11 +175,21 @@ const SIMPLE_CRUD_MODULES = [
 
 ## Authentication
 
-Tests use a global setup to authenticate once and reuse the session:
+The backend keeps the session in HttpOnly cookies. `POST /api/login_check` answers with
+`204 No Content` and sets the cookies; no token is returned and none is stored by the
+application or by the tests.
 
-1. `global-setup.ts` logs in and saves auth state to `e2e/.auth/user.json`
-2. Tests use the saved auth state via `storageState` config
-3. Auth state is cached for the test session
+1. `global-setup.ts` logs in through the login page and saves the browser state
+   (cookies and the cached user profile) to `e2e/.auth/user.json`.
+2. The `chromium` project starts every test from that state (`storageState` in
+   `playwright.config.ts`). The `auth-tests` project runs `auth.spec.ts` without it.
+3. Cleanup code does not use the browser. `createApiSession()` in
+   `fixtures/api-cleanup.ts` logs in with a Playwright request context, which keeps the
+   cookies for the following API calls. `cleanupE2ERecords()` uses it in `afterAll`
+   hooks, and `global-teardown.ts` uses it once more for all endpoints.
+
+The setup logs in on every run. The saved state is only valid as long as the session
+cookies are.
 
 ### Test Credentials
 
@@ -192,9 +199,7 @@ not set:
 
 | Variable | Used for |
 |----------|----------|
-| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | Admin account (`ROLE_ADMIN`) - global setup, auth tests, teardown/cleanup. **Required.** |
-| `E2E_CLIENT_ADMIN_EMAIL` / `E2E_CLIENT_ADMIN_PASSWORD` | Client admin account (`ROLE_CLIENT_ADMIN`) - only needed by tests that use `TEST_USERS.clientAdmin`. |
-| `E2E_CLIENT_EMAIL` / `E2E_CLIENT_PASSWORD` | Client account (`ROLE_CLIENT`) - only needed by tests that use `TEST_USERS.client`. |
+| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | Admin account (`ROLE_ADMIN`): global setup, auth tests and cleanup. **Required.** |
 
 Export them in your shell (or configure them as CI secrets) before running the tests:
 
@@ -255,14 +260,22 @@ Delete test data at the end of test runs to prevent accumulation.
 - Use `--debug` flag to see what's happening
 
 ### Authentication Failures
-- Delete `e2e/.auth/user.json` and re-run
-- Verify credentials are correct
-- Check if backend is responding
+- Verify that `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` are set and that the account has `ROLE_ADMIN`
+- Check that the backend is responding on `http://localhost:8000`
+- The session cookies must be accepted for `localhost`: if the backend marks them
+  `Secure`, run it so that the cookies are valid over the URL the tests use
 
 ### Flaky Tests
 - Add explicit waits for data loading
 - Use `toPass()` for polling assertions
 - Check for race conditions
+
+## Status
+
+The suite needs a running backend and was last changed without one: the session
+handling was moved from a stored token to cookies, unused helpers were removed and the
+paths were aligned with the current routes (`customers`, `product-categories`). Expect
+to adjust selectors or labels on the first run against a backend.
 
 ## Configuration
 

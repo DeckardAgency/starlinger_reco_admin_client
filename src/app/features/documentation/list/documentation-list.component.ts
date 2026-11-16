@@ -1,8 +1,6 @@
 import { Component, OnInit, OnDestroy, inject, signal, computed, ChangeDetectionStrategy, ViewChild, TemplateRef, AfterViewInit, ChangeDetectorRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { Router, ActivatedRoute } from '@angular/router';
-import { Subject, debounceTime, distinctUntilChanged, takeUntil, finalize, of, switchMap, catchError } from 'rxjs';
-import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { Subject, debounceTime, distinctUntilChanged, takeUntil, of, switchMap, catchError } from 'rxjs';
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { ListHeaderComponent } from '@app/ui-kit/molecules/list-header/list-header.component';
 import { DataTableComponent, TableColumn, SortEvent } from '@app/ui-kit/organisms/data-table/data-table.component';
@@ -15,6 +13,7 @@ import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-contai
 import { AlertService } from '@services/alert.service';
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
+import { LoggerService } from '@core/services/logger.service';
 
 /** Documentation plus precomputed display fields (avoids per-row method calls in the template). */
 type DocumentationRow = Documentation & {
@@ -27,12 +26,13 @@ type DocumentationRow = Documentation & {
 @Component({
   selector: 'app-documentation-list',
   standalone: true,
-  imports: [CommonModule, BreadcrumbsComponent, ListHeaderComponent, DataTableComponent, TableFooterComponent, TableActionsDropdownComponent, BadgeComponent, FormsModule, ColumnSelectorComponent],
+  imports: [BreadcrumbsComponent, ListHeaderComponent, DataTableComponent, TableFooterComponent, TableActionsDropdownComponent, BadgeComponent, ColumnSelectorComponent],
   templateUrl: './documentation-list.component.html',
   styleUrls: ['./documentation-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class DocumentationListComponent implements OnInit, OnDestroy, AfterViewInit {
+  private readonly logger = inject(LoggerService);
   @ViewChild('checkboxHeaderTemplate') checkboxHeaderTemplate!: TemplateRef<any>;
   @ViewChild('checkboxTemplate') checkboxTemplate!: TemplateRef<any>;
   @ViewChild('titleTemplate') titleTemplate!: TemplateRef<any>;
@@ -49,7 +49,6 @@ export class DocumentationListComponent implements OnInit, OnDestroy, AfterViewI
   ];
 
   private router = inject(Router);
-  private route = inject(ActivatedRoute);
   private documentationService = inject(DocumentationService);
   private toastService = inject(ToastService);
   private alertService = inject(AlertService);
@@ -75,17 +74,6 @@ export class DocumentationListComponent implements OnInit, OnDestroy, AfterViewI
 
   selectedIds = signal<Set<number>>(new Set());
   allSelected = signal(false);
-
-  pagesArray = computed(() => {
-    const total = this.totalPages();
-    const current = this.currentPage();
-    if (total <= 1) return [];
-    const max = 5;
-    let start = Math.max(1, current - Math.floor(max / 2));
-    const end = Math.min(total, start + max - 1);
-    start = Math.max(1, end - max + 1);
-    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
-  });
 
   private searchSubject = new Subject<string>();
   private loadRequest$ = new Subject<void>();
@@ -114,7 +102,7 @@ export class DocumentationListComponent implements OnInit, OnDestroy, AfterViewI
         this.sortDirection()
       ).pipe(
         catchError(err => {
-          console.error('Error loading documentation:', err);
+          this.logger.error('Error loading documentation:', err);
           return of(null);
         })
       )),
@@ -148,38 +136,11 @@ export class DocumentationListComponent implements OnInit, OnDestroy, AfterViewI
     this.searchSubject.next(term);
   }
 
-  clearSearch(): void {
-    this.searchTerm.set('');
-    this.currentPage.set(1);
-    this.loadDocs();
-  }
-
-  sortBy(field: string): void {
-    if (this.sortField() === field) {
-      this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
-    } else {
-      this.sortField.set(field);
-      this.sortDirection.set('asc');
-    }
-    this.currentPage.set(1);
-    this.loadDocs();
-  }
-
-  getSortIcon(field: string): string {
-    if (this.sortField() !== field) return '';
-    return this.sortDirection() === 'asc' ? '\u2191' : '\u2193';
-  }
-
   changePage(page: number): void {
     if (page < 1 || page > this.totalPages() || page === this.currentPage()) return;
     this.currentPage.set(page);
     this.loadDocs();
   }
-
-  goToPreviousPage(): void { this.changePage(this.currentPage() - 1); }
-  goToNextPage(): void { this.changePage(this.currentPage() + 1); }
-  goToFirstPage(): void { this.changePage(1); }
-  goToLastPage(): void { this.changePage(this.totalPages()); }
 
   addDocumentation(): void {
     this.router.navigate(['/admin/documentation/new']);
@@ -285,14 +246,6 @@ export class DocumentationListComponent implements OnInit, OnDestroy, AfterViewI
     if (!dateStr) return '-';
     const d = new Date(dateStr);
     return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-  }
-
-  getResultsText(): string {
-    const page = this.currentPage();
-    const total = this.totalItems();
-    const start = (page - 1) * 30 + 1;
-    const end = Math.min(page * 30, total);
-    return `Showing ${start} to ${end} of ${total} results`;
   }
 
   ngAfterViewInit(): void {

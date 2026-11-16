@@ -1,11 +1,10 @@
 import { Component, ChangeDetectionStrategy, Input, Output, EventEmitter, ElementRef, inject, booleanAttribute, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { IconComponent } from '../../atoms/icon/icon.component';
 
 @Component({
   selector: 'ui-table-checkbox-selection',
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [IconComponent],
   templateUrl: './table-checkbox-selection.component.html',
   styleUrls: ['./table-checkbox-selection.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

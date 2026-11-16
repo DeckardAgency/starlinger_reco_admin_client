@@ -34,8 +34,6 @@ export class AlertService {
     private alertSubject = new Subject<AlertEvent | null>();
     alert$: Observable<AlertEvent | null> = this.alertSubject.asObservable();
 
-    constructor() {}
-
     /**
      * Show an alert with custom configuration
      * Returns a promise that resolves with the button value clicked
@@ -117,9 +115,5 @@ export class AlertService {
                 { text: 'Confirm', type: 'primary', value: true }
             ]
         });
-    }
-
-    close(): void {
-        this.alertSubject.next(null);
     }
 }

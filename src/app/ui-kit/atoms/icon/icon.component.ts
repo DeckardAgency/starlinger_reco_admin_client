@@ -1,7 +1,8 @@
-import { Component, ChangeDetectionStrategy, Input, OnChanges } from '@angular/core';
+import { Component, ChangeDetectionStrategy, Input, OnChanges, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ICON_REGISTRY } from './icon-registry';
+import { LoggerService } from '@core/services/logger.service';
 
 export type IconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | string;
 
@@ -37,6 +38,7 @@ export type IconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | string;
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class IconComponent implements OnChanges {
+  private readonly logger = inject(LoggerService);
   @Input() name!: string;
   @Input() size: IconSize = 'md';
   @Input() color: string = 'currentColor';
@@ -81,7 +83,7 @@ export class IconComponent implements OnChanges {
         color: this.color
       };
     } else {
-      console.warn(`[ui-icon] Icon "${this.name}" not found in registry`);
+      this.logger.warn(`[ui-icon] Icon "${this.name}" not found in registry`);
       this.svgIcon = null;
     }
   }

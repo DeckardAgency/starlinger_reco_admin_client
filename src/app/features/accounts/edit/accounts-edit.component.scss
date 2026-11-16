@@ -170,17 +170,6 @@
   --data-table-row-hover-background: transparent;
 }
 
-// Empty state for tables
-.table-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 120px;
-  color: #71717a;
-  font-family: 'Inter', sans-serif;
-  font-size: 14px;
-}
-
 // =============================================================================
 // Actions Cell & Dropdown
 // =============================================================================
@@ -257,21 +246,6 @@
 }
 
 // =============================================================================
-// Page Footer
-// =============================================================================
-.page-footer {
-  @include admin.page-footer;
-
-  &__info {
-    font-family: 'Inter', sans-serif;
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 20px;
-    color: #71717a;
-  }
-}
-
-// =============================================================================
 // Customer Cell with Avatar
 // =============================================================================
 .customer-cell {
@@ -285,10 +259,6 @@
   span {
     color: white;
     text-transform: uppercase;
-  }
-
-  &--has-image {
-    background: transparent;
   }
 }
 
@@ -377,7 +347,6 @@
     color: #6b7280;
   }
 }
-
 
 // Amber attention banner (shared look, see _admin-shared.scss)
 .notice {

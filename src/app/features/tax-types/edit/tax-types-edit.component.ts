@@ -1,7 +1,5 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, signal, computed, ChangeDetectorRef, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil, finalize } from 'rxjs/operators';
 
@@ -9,7 +7,6 @@ import { FormFieldComponent } from '@app/ui-kit/molecules/form-field/form-field.
 import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { DetailHeaderComponent } from '@app/ui-kit/molecules/detail-header/detail-header.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
-import { TaxType } from '@core/models/tax-type.model';
 import { TaxTypeService } from '@core/services/http/tax-type.service';
 import { LoggerService } from '@core/services/logger.service';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
@@ -34,9 +31,6 @@ const EMPTY_TAX_TYPE: TaxTypeDetail = {
   selector: 'app-tax-types-edit',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
     FormFieldComponent,
     BreadcrumbsComponent,
     DetailHeaderComponent,

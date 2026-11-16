@@ -3,25 +3,22 @@ import {
   OnInit,
   ChangeDetectionStrategy,
   inject,
-  DestroyRef,
   signal,
   computed,
   LOCALE_ID,
   forwardRef,
   Input,
-  ElementRef,
   effect,
   Injector
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import {
   ControlValueAccessor,
-  NG_VALUE_ACCESSOR,
-  FormsModule,
-  ReactiveFormsModule
+  NG_VALUE_ACCESSOR
 } from '@angular/forms';
 import { trigger, transition, style, animate } from '@angular/animations';
 import { CalendarComponent } from "@shared/components/calendar/calendar.component";
+import { LoggerService } from '@core/services/logger.service';
 
 type DateValue = Date | { start: Date, end: Date } | null;
 
@@ -33,7 +30,7 @@ interface StoredSelection {
 
 @Component({
   selector: 'app-date-picker',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, CalendarComponent],
+  imports: [CommonModule, CalendarComponent],
   templateUrl: './date-picker.component.html',
   styleUrls: ['./date-picker.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,10 +63,9 @@ interface StoredSelection {
   ]
 })
 export class DatePickerComponent implements OnInit, ControlValueAccessor {
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly logger = inject(LoggerService);
   private readonly locale = inject(LOCALE_ID);
   private readonly datePipe = new DatePipe(this.locale);
-  private readonly elementRef = inject(ElementRef);
   private readonly injector = inject(Injector);
 
   // Configuration inputs
@@ -119,14 +115,6 @@ export class DatePickerComponent implements OnInit, ControlValueAccessor {
     }
   });
 
-  // Computed validation state
-  readonly isValid = computed(() => {
-    if (this.isRange) {
-      return this.startDate() && this.endDate();
-    }
-    return !!this.selectedDate();
-  });
-
   // Control Value Accessor callbacks
   private onChange: (value: DateValue) => void = () => {};
   private onTouched: () => void = () => {};
@@ -139,7 +127,7 @@ export class DatePickerComponent implements OnInit, ControlValueAccessor {
         const key = this.getStorageKey();
         localStorage.setItem(key, JSON.stringify(selection));
       } catch (error) {
-        console.warn('Failed to save date selection:', error);
+        this.logger.warn('Failed to save date selection:', error);
       }
     },
 
@@ -150,7 +138,7 @@ export class DatePickerComponent implements OnInit, ControlValueAccessor {
         const stored = localStorage.getItem(key);
         return stored ? JSON.parse(stored) : null;
       } catch (error) {
-        console.warn('Failed to load date selection:', error);
+        this.logger.warn('Failed to load date selection:', error);
         return null;
       }
     },
@@ -161,7 +149,7 @@ export class DatePickerComponent implements OnInit, ControlValueAccessor {
         const key = this.getStorageKey();
         localStorage.removeItem(key);
       } catch (error) {
-        console.warn('Failed to clear date selection:', error);
+        this.logger.warn('Failed to clear date selection:', error);
       }
     }
   };
@@ -277,55 +265,10 @@ export class DatePickerComponent implements OnInit, ControlValueAccessor {
     }
   }
 
-  onRangeStartSelected(date: Date): void {
-    const normalizedDate = this.normalizeDate(date);
-    this.startDate.set(normalizedDate);
-    this.endDate.set(null);
-    this.isSelectingRange.set(true);
-    this.hoveredDate.set(null);
-    this.markAsTouched();
-  }
-
-  onDateHovered(date: Date | null): void {
-    if (this.isRange && this.isSelectingRange()) {
-      this.hoveredDate.set(date ? this.normalizeDate(date) : null);
-    }
-  }
-
   onCloseCalendar(): void {
     this.showCalendar.set(false);
     this.isSelectingRange.set(false);
     this.hoveredDate.set(null);
-    this.markAsTouched();
-  }
-
-  // Programmatic control methods
-  setDateRange(start: Date, end: Date): void {
-    const range = {
-      start: this.normalizeDate(start),
-      end: this.normalizeDate(end)
-    };
-    this.startDate.set(range.start);
-    this.endDate.set(range.end);
-    this.isSelectingRange.set(false);
-    this.hoveredDate.set(null);
-    this.onChange(range);
-    this.markAsTouched();
-  }
-
-  setDate(date: Date): void {
-    const normalizedDate = this.normalizeDate(date);
-    this.selectedDate.set(normalizedDate);
-    this.onChange(normalizedDate);
-    this.markAsTouched();
-  }
-
-  clearSelection(): void {
-    this.storageManager.clear();
-    this.resetValues();
-    this.isSelectingRange.set(false);
-    this.hoveredDate.set(null);
-    this.onChange(null);
     this.markAsTouched();
   }
 
@@ -334,16 +277,8 @@ export class DatePickerComponent implements OnInit, ControlValueAccessor {
     this.minDate = typeof date === 'string' ? this.parseDate(date) : this.normalizeDate(date);
   }
 
-  setMaxDate(date: Date | string): void {
-    this.maxDate = typeof date === 'string' ? this.parseDate(date) : this.normalizeDate(date);
-  }
-
   setDisableFutureDates(disable: boolean): void {
     this.disableFutureDates = disable;
-  }
-
-  setDisablePastDates(disable: boolean): void {
-    this.disablePastDates = disable;
   }
 
   // Private helper methods
@@ -455,7 +390,7 @@ export class DatePickerComponent implements OnInit, ControlValueAccessor {
         this.onChange(date);
       }
     } catch (error) {
-      console.warn('Error loading saved date selection:', error);
+      this.logger.warn('Error loading saved date selection:', error);
       this.resetValues();
     }
   }

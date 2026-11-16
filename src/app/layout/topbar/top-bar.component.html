@@ -14,7 +14,6 @@
           [suggestions]="searchSuggestions"
           [loading]="searchLoading"
           (search)="onSearch($event)"
-          (suggestionSelect)="onSuggestionSelect($event)"
         ></ui-search>
       </div>
     </div>
@@ -50,7 +49,6 @@
       [loading]="searchLoading"
       [showShortcut]="false"
       (search)="onSearch($event)"
-      (suggestionSelect)="onSuggestionSelect($event)"
     ></ui-search>
   </div>
 </div>

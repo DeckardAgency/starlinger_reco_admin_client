@@ -64,19 +64,6 @@
     }
   }
 
-  &--text {
-    background: transparent;
-    border: none;
-    color: #71717a;
-    padding: 4px 8px;
-    height: auto;
-
-    &:hover {
-      color: #09090b;
-      background: transparent;
-    }
-  }
-
   &--sm {
     height: 36px;
     padding: 8px 12px;
@@ -125,17 +112,6 @@
     font-size: 12px;
     line-height: 16px;
     color: #71717a;
-  }
-}
-
-// =============================================================================
-// Select with Pill
-// =============================================================================
-.select-with-pill {
-  @include admin.select-with-pill;
-
-  .select-field {
-    @include admin.select-with-pill-field;
   }
 }
 
@@ -429,24 +405,6 @@
   --data-table-header-background: transparent;
   --data-table-row-background: transparent;
   --data-table-row-hover-background: transparent;
-}
-
-
-// =============================================================================
-// Discounts Table
-// =============================================================================
-.discounts-table {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-.discount-table {
-  @include admin.inline-data-table;
-  min-width: 800px;
-
-  &__row--odd {
-    background: #f4f4f5;
-  }
 }
 
 // =============================================================================
@@ -772,15 +730,5 @@
     align-items: center;
     justify-content: flex-end;
     gap: 16px;
-  }
-}
-
-// Override modal styles for rename modal using CSS custom properties
-.rename-modal-container {
-  ui-modal {
-    --modal-container-border-radius: 6px;
-    --modal-header-display: none;
-    --modal-footer-display: none;
-    --modal-body-padding: 21px 23px;
   }
 }

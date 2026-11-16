@@ -1,7 +1,5 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, signal, computed, ChangeDetectorRef, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil, finalize } from 'rxjs/operators';
 
@@ -16,6 +14,7 @@ import { DeliveryPriceService } from '@core/services/http/delivery-price.service
 import { DeliveryTypeService } from '@core/services/http/delivery-type.service';
 import { LoggerService } from '@core/services/logger.service';
 import { DHL_ZONES } from '@core/models/country.model';
+import { clampNonNegative } from '@shared/utils/number.utils';
 
 interface DeliveryPriceDetail {
   id: number;
@@ -53,9 +52,6 @@ interface SelectOption {
   selector: 'app-delivery-prices-edit',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
     FormFieldComponent,
     BreadcrumbsComponent,
     DetailHeaderComponent,
@@ -255,23 +251,6 @@ export class DeliveryPricesEditComponent implements OnInit, OnDestroy {
     });
   }
 
-  // Coerce numeric text fields: keep the raw value when it is a valid
-  // non-negative number, otherwise clamp to '0'. Preserves in-progress decimals.
-  private clampNonNegative(value: string): string {
-    if (value === '') return '';
-    const parsed = parseFloat(value);
-    return isNaN(parsed) || parsed < 0 ? '0' : value;
-  }
-
-  // Input handlers
-  onFieldChange(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const field = input.name;
-    if (field) {
-      this.deliveryPrice.update(dp => ({ ...dp, [field]: input.value }));
-    }
-  }
-
   onNameChange(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.deliveryPrice.update(dp => ({ ...dp, name: input.value }));
@@ -279,33 +258,33 @@ export class DeliveryPricesEditComponent implements OnInit, OnDestroy {
 
   onSizeFromChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.deliveryPrice.update(dp => ({ ...dp, sizeFrom: this.clampNonNegative(input.value) }));
+    this.deliveryPrice.update(dp => ({ ...dp, sizeFrom: clampNonNegative(input.value) }));
   }
 
   onSizeToChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.deliveryPrice.update(dp => ({ ...dp, sizeTo: this.clampNonNegative(input.value) }));
+    this.deliveryPrice.update(dp => ({ ...dp, sizeTo: clampNonNegative(input.value) }));
   }
 
   onPriceBaseChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.deliveryPrice.update(dp => ({ ...dp, priceBase: this.clampNonNegative(input.value) }));
+    this.deliveryPrice.update(dp => ({ ...dp, priceBase: clampNonNegative(input.value) }));
     this.markFieldTouched('priceBase');
   }
 
   onStepStartsAtChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.deliveryPrice.update(dp => ({ ...dp, stepStartsAt: this.clampNonNegative(input.value) }));
+    this.deliveryPrice.update(dp => ({ ...dp, stepStartsAt: clampNonNegative(input.value) }));
   }
 
   onForEveryNextSizeChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.deliveryPrice.update(dp => ({ ...dp, forEveryNextSize: this.clampNonNegative(input.value) }));
+    this.deliveryPrice.update(dp => ({ ...dp, forEveryNextSize: clampNonNegative(input.value) }));
   }
 
   onPriceBaseStepChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.deliveryPrice.update(dp => ({ ...dp, priceBaseStep: this.clampNonNegative(input.value) }));
+    this.deliveryPrice.update(dp => ({ ...dp, priceBaseStep: clampNonNegative(input.value) }));
   }
 
   // Select handlers

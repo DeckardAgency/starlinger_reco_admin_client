@@ -39,28 +39,6 @@ export class ColumnSettingsService {
         localStorage.setItem(this.getFullKey(storageKey), JSON.stringify(visibilityMap));
     }
 
-    /**
-     * Reset column settings to defaults
-     * @param storageKey Unique key for the table
-     */
-    resetColumns(storageKey: string): void {
-        localStorage.removeItem(this.getFullKey(storageKey));
-    }
-
-    /**
-     * Check if a specific column is visible
-     * @param storageKey Unique key for the table
-     * @param columnKey Column key to check
-     * @param defaultVisible Default visibility if not saved
-     */
-    isColumnVisible(storageKey: string, columnKey: string, defaultVisible: boolean = true): boolean {
-        const savedSettings = this.getSavedSettings(storageKey);
-        if (!savedSettings) {
-            return defaultVisible;
-        }
-        return savedSettings[columnKey] !== undefined ? savedSettings[columnKey] : defaultVisible;
-    }
-
     private getSavedSettings(storageKey: string): Record<string, boolean> | null {
         const saved = localStorage.getItem(this.getFullKey(storageKey));
         if (!saved) {

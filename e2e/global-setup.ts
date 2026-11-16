@@ -1,67 +1,35 @@
 import { chromium, FullConfig } from '@playwright/test';
 import { TEST_USERS } from './fixtures/test-data';
-import * as fs from 'fs';
 
 const AUTH_FILE = 'e2e/.auth/user.json';
 
-function isAuthTokenValid(): boolean {
-  try {
-    const data = JSON.parse(fs.readFileSync(AUTH_FILE, 'utf-8'));
-    const origin = data.origins?.find((o: any) => o.localStorage);
-    const tokenEntry = origin?.localStorage?.find((e: any) => e.name === 'auth_token');
-    if (!tokenEntry?.value) return false;
-
-    // Decode JWT payload (base64url)
-    const parts = tokenEntry.value.split('.');
-    if (parts.length !== 3) return false;
-    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
-
-    // Check expiration with 5-minute buffer
-    const now = Math.floor(Date.now() / 1000);
-    return payload.exp > now + 300;
-  } catch {
-    return false;
-  }
-}
-
+/**
+ * Global setup: logs in once through the login page and saves the browser state.
+ * The session lives in HttpOnly cookies, and the application caches the user
+ * profile in localStorage; the saved state holds both, so the tests start signed in.
+ */
 async function globalSetup(config: FullConfig) {
-  // Skip login if we already have a valid auth token
-  if (isAuthTokenValid()) {
-    console.log('Auth token still valid, skipping login');
-    return;
-  }
-
   const { baseURL } = config.projects[0].use;
 
   const browser = await chromium.launch();
   const context = await browser.newContext();
   const page = await context.newPage();
 
-  console.log('Setting up authentication...');
-
   await page.goto(`${baseURL}/login`);
   await page.waitForLoadState('networkidle');
 
-  const emailInput = page.locator('input[type="email"], input[formcontrolname="email"]').first();
-  const passwordInput = page.locator('input[type="password"]').first();
-  const submitButton = page.locator('button[type="submit"]').first();
-
-  await emailInput.fill(TEST_USERS.admin.email);
-  await passwordInput.fill(TEST_USERS.admin.password);
+  await page.locator('input[name="username"]').fill(TEST_USERS.admin.email);
+  await page.locator('input[type="password"]').first().fill(TEST_USERS.admin.password);
 
   await Promise.all([
-    page.waitForResponse(resp => resp.url().includes('login_check')).catch(() => {}),
-    submitButton.click(),
+    page.waitForResponse(resp => resp.url().includes('login_check')),
+    page.locator('button[type="submit"]').first().click(),
   ]);
 
-  await page.waitForURL(/\/(admin|dashboard)/, { timeout: 30000 });
+  await page.waitForURL(/\/admin\//, { timeout: 30000 });
 
-  console.log('Logged in successfully');
-
-  // Save storage state (cookies + localStorage)
   await context.storageState({ path: AUTH_FILE });
-
-  console.log(`Auth state saved to ${AUTH_FILE}`);
+  console.log(`Logged in, auth state saved to ${AUTH_FILE}`);
 
   await browser.close();
 }

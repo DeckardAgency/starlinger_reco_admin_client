@@ -116,72 +116,6 @@
   font-weight: 500;
 }
 
-// Enhanced range visual feedback styles
-.date-range-feedback {
-  .start-date-selected {
-    background-color: #f3f4f6;
-    color: #18181B;
-    border-color: #18181B;
-    font-weight: 500;
-
-    &::after {
-      content: '';
-      position: absolute;
-      bottom: -2px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 6px;
-      height: 2px;
-      background-color: #18181B;
-      border-radius: 1px;
-    }
-  }
-
-  .selecting-range-text {
-    font-size: 0.75rem;
-    color: #6b7280;
-    text-align: center;
-    padding: 8px 12px;
-    background-color: #f9fafb;
-    border-radius: 6px;
-    margin-bottom: 8px;
-
-    .highlight {
-      color: #18181B;
-      font-weight: 600;
-    }
-  }
-
-  .range-preview {
-    border: 1px dashed #18181B;
-    background-color: rgba(24, 24, 27, 0.05);
-    color: #18181B;
-  }
-
-  .range-selected {
-    background-color: #d1fae5;
-    color: #059669;
-    border-color: #10b981;
-  }
-
-  .range-between {
-    background-color: #f3f4f6;
-    color: #374151;
-    position: relative;
-
-    &::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: rgba(24, 24, 27, 0.05);
-      border-radius: 0;
-    }
-  }
-}
-
 // Responsive styles
 @media (max-width: 767px) {
   .date-picker-container {
@@ -189,72 +123,10 @@
   }
 }
 
-// Animation classes
-.fade-in {
-  animation: fadeIn 0.2s ease-out;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-// Smooth range selection animations
-.range-highlight-transition {
-  transition: all 0.15s ease-in-out;
-}
-
 // Focus and accessibility improvements
 .calendar-wrapper {
   :focus-visible {
     outline: 2px solid #18181B;
     outline-offset: 2px;
-  }
-}
-
-// Status indicator for range selection
-.range-selection-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background-color: #f9fafb;
-  border-radius: 6px;
-  font-size: 0.8125rem;
-  color: #374151;
-  margin-bottom: 12px;
-
-  .status-icon {
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    font-weight: bold;
-
-    &.step-1 {
-      background-color: #18181B;
-      color: white;
-    }
-
-    &.step-2 {
-      background-color: #10b981;
-      color: white;
-    }
-
-    &.complete {
-      background-color: #059669;
-      color: white;
-    }
-  }
-
-  .status-text {
-    flex: 1;
   }
 }

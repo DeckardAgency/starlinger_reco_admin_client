@@ -1,13 +1,12 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
-import { Observable, forkJoin, map, of, catchError, tap } from 'rxjs';
+import { Observable, forkJoin, map, of, catchError } from 'rxjs';
 import {
   Documentation,
   DocumentationsResponse,
   DocumentationRevision,
   DocumentationRevisionsResponse,
-  DocumentationMedia,
-  CategoriesResponse
+  DocumentationMedia
 } from '@models/documentation.model';
 import { environment } from "@env/environment";
 import { LoggerService } from '@core/services/logger.service';
@@ -50,7 +49,6 @@ export interface RestoreResponse {
 })
 export class DocumentationService {
   private apiUrl = `${environment.apiBaseUrl}/api/v1/documentations`;
-  private revisionsUrl = `${environment.apiBaseUrl}/api/v1/documentation_revisions`;
   private httpOptions = {
     headers: new HttpHeaders({
       'Content-Type': 'application/ld+json',
@@ -87,7 +85,6 @@ export class DocumentationService {
     }
 
     return this.http.get<HydraResponse<Documentation>>(this.apiUrl, { params }).pipe(
-      tap(response => this.logger.debug('Raw API response:', response)),
       map(response => {
         const documentationsResponse: DocumentationsResponse = {
           documentations: response.member || [],
@@ -136,19 +133,6 @@ export class DocumentationService {
    */
   getDocumentation(id: string): Observable<Documentation> {
     return this.http.get<Documentation>(`${this.apiUrl}/${id}`);
-  }
-
-  getDocumentationBySlug(slug: string): Observable<Documentation> {
-    return this.http.get<HydraResponse<Documentation>>(`${this.apiUrl}`, {
-      params: new HttpParams().set('slug', slug)
-    }).pipe(
-      map(response => {
-        if (response.member && response.member.length > 0) {
-          return response.member[0];
-        }
-        throw new Error('Documentation not found');
-      })
-    );
   }
 
   createDocumentation(documentation: Partial<Documentation>): Observable<Documentation> {
@@ -216,20 +200,12 @@ export class DocumentationService {
     );
   }
 
-  getRevision(id: string): Observable<DocumentationRevision> {
-    return this.http.get<DocumentationRevision>(`${this.revisionsUrl}/${id}`);
-  }
-
   restoreFromRevision(documentationId: string, revisionId: string): Observable<RestoreResponse> {
     return this.http.post<RestoreResponse>(
       `${this.apiUrl}/${documentationId}/restore/${revisionId}`,
       {},
       this.httpOptions
     );
-  }
-
-  getCategories(): Observable<CategoriesResponse> {
-    return this.http.get<CategoriesResponse>(`${this.apiUrl}/categories`);
   }
 
   uploadMedia(documentationId: string, file: File): Observable<DocumentationMedia> {
@@ -253,9 +229,5 @@ export class DocumentationService {
 
   deleteMedia(documentationId: string, mediaId: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${documentationId}/media/${mediaId}`);
-  }
-
-  getMediaUrl(filePath: string): string {
-    return `${environment.apiBaseUrl}${filePath}`;
   }
 }

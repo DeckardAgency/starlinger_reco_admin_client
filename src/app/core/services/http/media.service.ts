@@ -39,10 +39,6 @@ export class MediaService {
         return this.http.delete<any>(`${this.apiUrl}/${id}`, this.httpOptions);
     }
 
-    getMediaItems(): Observable<any> {
-        return this.http.get<any>(this.apiUrl, this.httpOptions);
-    }
-
     updateMediaItem(id: string, data: Partial<MediaItem>): Observable<MediaItem> {
         return this.http.patch<MediaItem>(`${this.apiUrl}/${id}`, data, {
             headers: new HttpHeaders({

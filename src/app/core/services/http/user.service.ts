@@ -12,41 +12,6 @@ import { environment } from '@env/environment';
 export class UserService extends BaseHttpService {
   private usersUrl = this.buildUrl('users');
 
-  /** Looks a user up by email; emits null when there is none. */
-  getUserByEmail(email: string): Observable<User | null> {
-    const params = new HttpParams().set('email', email);
-
-    return this.getWithJsonLd<UserCollectionResponse>(this.usersUrl, params)
-      .pipe(
-        map(response => {
-          if (response.member && response.member.length > 0) {
-            const userMember = response.member[0];
-
-            const user: User = {
-              id: userMember.id,
-              email: userMember.email,
-              roles: userMember.roles,
-              firstName: userMember.firstName,
-              lastName: userMember.lastName,
-              createdAt: userMember.createdAt,
-              updatedAt: userMember.updatedAt,
-              orders: userMember.orders,
-              username: userMember.email, // Ensure the username is set for compatibility
-              client: userMember.client
-            };
-
-            return user;
-          }
-          return null;
-        })
-      );
-  }
-
-  getUsersByClientCode(clientCode: string): Observable<UserCollectionResponse> {
-    const params = new HttpParams().set('client.code', clientCode);
-    return this.getWithJsonLd<UserCollectionResponse>(this.usersUrl, params);
-  }
-
   /** Emits the user, or null when not found. */
   getUserById(id: string): Observable<User | null> {
     const url = `${this.usersUrl}/${id}`;

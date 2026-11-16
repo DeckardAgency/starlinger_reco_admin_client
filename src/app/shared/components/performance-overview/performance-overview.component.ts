@@ -1,10 +1,11 @@
-import { Component, ChangeDetectionStrategy, Input, OnInit, ViewChild, AfterViewInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
+import { Component, ChangeDetectionStrategy, Input, OnInit, ViewChild, AfterViewInit, OnDestroy, ChangeDetectorRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DatePickerComponent } from "@shared/components/date-picker/date-picker.component";
 import { ReactiveFormsModule, FormGroup, FormBuilder } from "@angular/forms";
 import { HttpClient } from '@angular/common/http';
 import { Subject, takeUntil } from 'rxjs';
 import { environment } from "@env/environment";
+import { LoggerService } from '@core/services/logger.service';
 
 interface PerformanceMetric {
     label: string;
@@ -51,6 +52,7 @@ interface DashboardResponse {
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PerformanceOverviewComponent implements OnInit, AfterViewInit, OnDestroy {
+    private readonly logger = inject(LoggerService);
     @Input() startDate: string = '';
     @Input() endDate: string = '';
     @ViewChild(DatePickerComponent) rangePicker!: DatePickerComponent;
@@ -213,7 +215,7 @@ export class PerformanceOverviewComponent implements OnInit, AfterViewInit, OnDe
                     try {
                         this.updateMetrics(data);
                     } catch (e) {
-                        console.error('Error processing dashboard data:', e);
+                        this.logger.error('Error processing dashboard data:', e);
                         this.setDefaultMetrics();
                     }
                     this.isLoading = false;
@@ -221,7 +223,7 @@ export class PerformanceOverviewComponent implements OnInit, AfterViewInit, OnDe
                 },
                 error: (error) => {
                     if (requestId !== this.currentRequestId) return;
-                    console.error('Error loading performance data:', error);
+                    this.logger.error('Error loading performance data:', error);
                     this.error = 'Failed to load performance data. Please try again.';
                     this.isLoading = false;
                     this.setDefaultMetrics();

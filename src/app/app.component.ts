@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, ChangeDetectorRef, OnInit, inject, DestroyRef } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef, inject, DestroyRef } from '@angular/core';
 import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SidebarComponent } from './layout/sidebar/sidebar.component';
@@ -27,8 +27,7 @@ import { AlertComponent } from './shared/components/alert/alert.component';
     styleUrls: ['./app.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AppComponent implements OnInit {
-  title = 'starlinger_reco_admin_client';
+export class AppComponent {
   currentRoute: string = '';
   isAuthenticated: boolean = false;
   isAuthPage: boolean = false;
@@ -74,9 +73,5 @@ export class AppComponent implements OnInit {
       }
       this.cdr.markForCheck();
     });
-  }
-
-  ngOnInit(): void {
-    // Admin app initialization
   }
 }

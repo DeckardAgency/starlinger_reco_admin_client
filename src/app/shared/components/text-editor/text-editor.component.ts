@@ -244,13 +244,4 @@ export class TextEditorComponent implements OnInit, OnChanges, OnDestroy {
     emitContentChange(): void {
         this.contentChange.emit(this.editorElement.nativeElement.innerHTML);
     }
-
-    getContent(): string {
-        return this.editorElement.nativeElement.innerHTML;
-    }
-
-    setContent(html: string): void {
-        this.editorElement.nativeElement.innerHTML = this.sanitizeHtml(html);
-        this.emitContentChange();
-    }
 }

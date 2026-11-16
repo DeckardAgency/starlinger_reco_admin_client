@@ -1,7 +1,5 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, ViewChild, TemplateRef, AfterViewInit, OnInit, inject, DestroyRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap, catchError } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -22,6 +20,7 @@ import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-contai
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
 import { ColumnSelectorComponent, ColumnDefinition } from '@shared/components/column-selector/column-selector.component';
 import { ColumnSettingsService } from '@core/services/column-settings.service';
+import { LoggerService } from '@core/services/logger.service';
 
 interface ProductCategoryRow extends ProductCategory {
   selected?: boolean;
@@ -31,9 +30,6 @@ interface ProductCategoryRow extends ProductCategory {
   selector: 'app-product-categories-list',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
     DataTableComponent,
     BadgeComponent,
     BreadcrumbsComponent,
@@ -49,6 +45,7 @@ interface ProductCategoryRow extends ProductCategory {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ProductCategoriesListComponent implements OnInit, AfterViewInit {
+  private readonly logger = inject(LoggerService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private productCategoryService = inject(ProductCategoryService);
@@ -133,7 +130,7 @@ export class ProductCategoriesListComponent implements OnInit, AfterViewInit {
     this.loadRequest$.pipe(
       switchMap(() => this.productCategoryService.getProductCategories(this.buildLoadParams()).pipe(
         catchError(error => {
-          console.error('Failed to load product categories:', error);
+          this.logger.error('Failed to load product categories:', error);
           return of(null);
         })
       )),
@@ -282,7 +279,7 @@ export class ProductCategoriesListComponent implements OnInit, AfterViewInit {
           this.loadProductCategories();
         },
         error: (error) => {
-          console.error('Failed to delete product category:', error);
+          this.logger.error('Failed to delete product category:', error);
           this.toastService.error('Failed to delete product category');
         }
       });

@@ -25,7 +25,6 @@
     >
       <app-column-selector
         [columns]="columnDefs"
-        [storageKey]="COLUMN_STORAGE_KEY"
         (columnsChange)="onColumnsChange($event)">
       </app-column-selector>
       <button class="btn btn--icon" (click)="onExport()" type="button">

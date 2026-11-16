@@ -1,26 +1,16 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
-import { Observable, forkJoin, map, of, catchError, tap } from 'rxjs';
+import { Observable, map, of, catchError } from 'rxjs';
 import {
     Client,
     ClientDetail,
     ClientsResponse,
     TransformedClientsResponse,
     CreateClientDto,
-    UpdateClientDto,
-    ValidationError,
-    ApiError
+    UpdateClientDto
 } from '@models/client.model';
 import { environment } from '@env/environment';
 import { LoggerService } from '@core/services/logger.service';
-
-// Result interface for bulk operations
-export interface DeleteResult {
-    deletedCount: number;
-    failedCount: number;
-    successIds: string[];
-    failedIds: string[];
-}
 
 @Injectable({
     providedIn: 'root'
@@ -68,29 +58,11 @@ export class ClientService {
     }
 
     getClient(id: string): Observable<ClientDetail> {
-        return this.http.get<ClientDetail>(`${this.apiUrl}/${id}`).pipe(
-            tap(client => this.logger.debug('Client details:', client))
-        );
-    }
-
-    /** Looks a client up by its unique code; emits null when there is none. */
-    getClientByCode(code: string): Observable<Client | null> {
-        const params = new HttpParams().set('code', code);
-
-        return this.http.get<ClientsResponse>(this.apiUrl, { params }).pipe(
-            map(response => {
-                if (response.member && response.member.length > 0) {
-                    return response.member[0];
-                }
-                return null;
-            })
-        );
+        return this.http.get<ClientDetail>(`${this.apiUrl}/${id}`);
     }
 
     createClient(clientData: CreateClientDto): Observable<Client> {
-        return this.http.post<Client>(this.apiUrl, clientData, this.httpOptions).pipe(
-            tap(client => this.logger.debug('Created client:', client))
-        );
+        return this.http.post<Client>(this.apiUrl, clientData, this.httpOptions);
     }
 
     /**
@@ -102,97 +74,11 @@ export class ClientService {
                 'Content-Type': 'application/merge-patch+json',
                 'Accept': 'application/ld+json'
             })
-        }).pipe(
-            tap(client => this.logger.debug('Updated client:', client))
-        );
-    }
-
-    /**
-     * Replace an existing client (full update)
-     */
-    replaceClient(id: string, clientData: CreateClientDto): Observable<Client> {
-        return this.http.put<Client>(`${this.apiUrl}/${id}`, clientData, this.httpOptions).pipe(
-            tap(client => this.logger.debug('Replaced client:', client))
-        );
+        });
     }
 
     deleteClient(id: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/${id}`);
-    }
-
-    /**
-     * Delete multiple clients in parallel
-     */
-    deleteClients(ids: string[]): Observable<DeleteResult> {
-        if (ids.length === 0) {
-            return of({
-                deletedCount: 0,
-                failedCount: 0,
-                successIds: [],
-                failedIds: []
-            });
-        }
-
-        const deleteRequests = ids.map(id =>
-            this.deleteClient(id).pipe(
-                map(() => ({ success: true, id })),
-                catchError(error => of({ success: false, id, error }))
-            )
-        );
-
-        return forkJoin(deleteRequests).pipe(
-            map(results => {
-                const successResults = results.filter(r => r.success);
-                const failedResults = results.filter(r => !r.success);
-
-                return {
-                    deletedCount: successResults.length,
-                    failedCount: failedResults.length,
-                    successIds: successResults.map(r => r.id),
-                    failedIds: failedResults.map(r => r.id)
-                };
-            })
-        );
-    }
-
-    /**
-     * Search clients by name (partial match)
-     */
-    searchClientsByName(name: string): Observable<Client[]> {
-        const params = new HttpParams().set('name', name);
-
-        return this.http.get<ClientsResponse>(this.apiUrl, { params }).pipe(
-            map(response => response.member || [])
-        );
-    }
-
-    /**
-     * Validate client data before submission
-     * This is a client-side validation helper
-     */
-    validateClientData(clientData: CreateClientDto | UpdateClientDto): string[] {
-        const errors: string[] = [];
-
-        if ('name' in clientData && !clientData.name) {
-            errors.push('Name is required');
-        }
-
-        if ('code' in clientData) {
-            if (!clientData.code) {
-                errors.push('Code is required');
-            } else if (clientData.code.length < 2 || clientData.code.length > 50) {
-                errors.push('Code must be between 2 and 50 characters');
-            }
-        }
-
-        if ('email' in clientData && clientData.email) {
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (!emailRegex.test(clientData.email)) {
-                errors.push('Invalid email format');
-            }
-        }
-
-        return errors;
     }
 
     private transformClientsResponse(response: ClientsResponse, currentPage: number): TransformedClientsResponse {
@@ -252,26 +138,5 @@ export class ClientService {
                 responseType: 'blob'
             }
         );
-    }
-
-    /**
-     * Handle API errors and extract user-friendly messages
-     */
-    handleError(error: any): string {
-        if (error.error) {
-            if (error.status === 422 && error.error.violations) {
-                const validationError = error.error as ValidationError;
-                return validationError.violations
-                    .map(v => `${v.propertyPath}: ${v.message}`)
-                    .join(', ');
-            }
-
-            if (error.error.detail) {
-                const apiError = error.error as ApiError;
-                return apiError.detail;
-            }
-        }
-
-        return 'An unexpected error occurred. Please try again.';
     }
 }

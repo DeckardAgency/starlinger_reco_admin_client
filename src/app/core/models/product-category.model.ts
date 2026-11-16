@@ -28,7 +28,3 @@ export interface ProductCategoriesCollection {
   totalItems: number;
   member: ProductCategory[];
 }
-
-// Backward compatibility aliases
-export type ProductGroup = ProductCategory;
-export type ProductGroupsCollection = ProductCategoriesCollection;

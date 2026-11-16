@@ -1,7 +1,5 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, ViewChild, TemplateRef, AfterViewInit, OnInit, inject, DestroyRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap, catchError } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -20,14 +18,12 @@ import { TableCheckboxSelectionComponent } from '@app/ui-kit/molecules/table-che
 import { TableFooterComponent } from '@app/ui-kit/molecules/table-footer/table-footer.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
 import { BadgeComponent } from '@app/ui-kit/atoms/badge/badge.component';
+import { LoggerService } from '@core/services/logger.service';
 
 @Component({
   selector: 'app-delivery-prices-list',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
     DataTableComponent,
     BreadcrumbsComponent,
     ListHeaderComponent,
@@ -43,6 +39,7 @@ import { BadgeComponent } from '@app/ui-kit/atoms/badge/badge.component';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class DeliveryPricesListComponent implements OnInit, AfterViewInit {
+  private readonly logger = inject(LoggerService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private deliveryPriceService = inject(DeliveryPriceService);
@@ -122,7 +119,7 @@ export class DeliveryPricesListComponent implements OnInit, AfterViewInit {
     this.loadRequest$.pipe(
       switchMap(() => this.deliveryPriceService.getDeliveryPrices(this.buildLoadParams()).pipe(
         catchError(error => {
-          console.error('Failed to load delivery prices:', error);
+          this.logger.error('Failed to load delivery prices:', error);
           return of(null);
         })
       )),
@@ -271,7 +268,7 @@ export class DeliveryPricesListComponent implements OnInit, AfterViewInit {
       next: () => {
         this.loadDeliveryPrices();
       },
-      error: (error) => console.error('Error deleting delivery price:', error)
+      error: (error) => this.logger.error('Error deleting delivery price:', error)
     });
     this.closeDropdown();
   }
@@ -289,7 +286,7 @@ export class DeliveryPricesListComponent implements OnInit, AfterViewInit {
       this.selectAll.set(false);
       this.loadDeliveryPrices();
     }).catch(error => {
-      console.error('Error bulk deleting delivery prices:', error);
+      this.logger.error('Error bulk deleting delivery prices:', error);
       this.loadDeliveryPrices();
     });
   }

@@ -1,7 +1,8 @@
 # Column selector
 
 `<app-column-selector>` is the dropdown on the list pages that lets a user show or hide
-table columns. The choice is stored in `localStorage` and restored on the next visit.
+table columns. The component only emits the new selection; the list stores it in
+`localStorage` through `ColumnSettingsService` and restores it on the next visit.
 
 ## Usage
 
@@ -30,7 +31,6 @@ onColumnsChange(columns: ColumnDefinition[]): void {
 ```html
 <app-column-selector
   [columns]="columnDefs"
-  [storageKey]="COLUMN_STORAGE_KEY"
   (columnsChange)="onColumnsChange($event)">
 </app-column-selector>
 ```
@@ -43,7 +43,6 @@ The list then renders only the columns whose definition has `visible: true`. See
 | Member | Type | Description |
 |--------|------|-------------|
 | `columns` (input) | `ColumnDefinition[]` | Columns offered in the dropdown. |
-| `storageKey` (input) | `string` | Key that identifies the table. Use one key per list. |
 | `columnsChange` (output) | `ColumnDefinition[]` | Emitted with the full list after every change. |
 
 ```typescript
@@ -58,7 +57,7 @@ interface ColumnDefinition {
 ## Notes
 
 - `ColumnSettingsService` stores a `{ [key]: visible }` map under
-  `table-columns-<storageKey>`. Columns without a stored value keep their default, so
+  `table-columns-<key>`. Columns without a stored value keep their default, so
   adding a column to a list does not require clearing stored settings.
 - "Select all" and "Deselect all" leave locked columns visible.
 - The dropdown closes on a click outside the component.

@@ -1,5 +1,4 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, effect, OnInit, OnDestroy, ElementRef, HostBinding } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { Router, RouterModule, NavigationEnd } from '@angular/router';
 import { SidebarService } from '@services/sidebar.service';
 import { AuthService } from '@core/auth/auth.service';
@@ -8,11 +7,11 @@ import { trigger, transition, style, animate, state } from '@angular/animations'
 import { filter, takeUntil } from 'rxjs/operators';
 import { Subject } from 'rxjs';
 
-type SectionKey = 'customer' | 'actions' | 'product' | 'ecommerce' | 'user' | 'shop' | 'inquiries';
+type SectionKey = 'customer' | 'actions' | 'product' | 'ecommerce' | 'user';
 
 @Component({
     selector: 'app-sidebar',
-    imports: [CommonModule, RouterModule],
+    imports: [RouterModule],
     templateUrl: './sidebar.component.html',
     styleUrls: ['./sidebar.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,11 +53,10 @@ export class SidebarComponent implements OnInit, OnDestroy {
   currentUser: User | null = null;
   userFullName: string = '';
   userRole: string = '';
-  userInitials: string = '';
   private destroy$ = new Subject<void>();
 
   // Section expansion states - all expanded by default
-  private expandedSections = signal<Set<SectionKey>>(new Set(['customer', 'actions', 'product', 'ecommerce', 'user', 'shop', 'inquiries']));
+  private expandedSections = signal<Set<SectionKey>>(new Set(['customer', 'actions', 'product', 'ecommerce', 'user']));
 
   constructor(
     private sidebarService: SidebarService,
@@ -135,7 +133,6 @@ export class SidebarComponent implements OnInit, OnDestroy {
     const u = this.currentUser;
     if (!u) {
       this.userFullName = '';
-      this.userInitials = '';
       this.userRole = 'User';
       return;
     }
@@ -145,16 +142,12 @@ export class SidebarComponent implements OnInit, OnDestroy {
     // the crash takes down the whole sidebar/layout on every page.
     if (u.firstName && u.lastName) {
       this.userFullName = `${u.firstName} ${u.lastName}`;
-      this.userInitials = `${u.firstName[0]}${u.lastName[0]}`.toUpperCase();
     } else if (u.firstName) {
       this.userFullName = u.firstName;
-      this.userInitials = u.firstName[0].toUpperCase();
     } else if (u.email) {
       this.userFullName = u.email;
-      this.userInitials = u.email[0].toUpperCase();
     } else {
       this.userFullName = '';
-      this.userInitials = '?';
     }
 
     if (u.roles && u.roles.length > 0) {
@@ -184,74 +177,7 @@ export class SidebarComponent implements OnInit, OnDestroy {
     return this.router.url.includes(`/${basePath}`);
   }
 
-  /**
-   * Check if current user is an Admin (Starlinger Admin)
-   * This takes highest priority - if user has ADMIN role, show admin UI
-   */
   get isAdmin(): boolean {
     return this.authService.hasRole(USER_ROLES.ADMIN);
-  }
-
-  /**
-   * Check if current user is a Customer Admin (Client Admin)
-   * Only true if user has CLIENT_ADMIN but NOT ADMIN
-   */
-  get isCustomerAdmin(): boolean {
-    return this.authService.hasRole(USER_ROLES.CLIENT_ADMIN) && 
-           !this.authService.hasRole(USER_ROLES.ADMIN);
-  }
-
-  /**
-   * Check if current user is a Customer (Client)
-   * Only true if user has CLIENT but NOT CLIENT_ADMIN or ADMIN
-   */
-  get isCustomer(): boolean {
-    return this.authService.hasRole(USER_ROLES.CLIENT) && 
-           !this.authService.hasRole(USER_ROLES.CLIENT_ADMIN) &&
-           !this.authService.hasRole(USER_ROLES.ADMIN);
-  }
-
-  navigateToCompany(): void {
-    this.router.navigate(['/customer-admin/company']);
-    this.isUserDropdownOpen.set(false);
-  }
-
-  navigateToSettings(): void {
-    this.router.navigate(['/customer-admin/settings']);
-    this.isUserDropdownOpen.set(false);
-  }
-
-  /**
-   * Switch user functionality (placeholder)
-   */
-  switchUser(): void {
-    // TODO: Implement user switching logic
-    console.log('Switch user clicked');
-    this.isUserDropdownOpen.set(false);
-  }
-
-  getSupportLink(): string {
-    if (this.isAdmin) {
-      return '/admin/support-tickets/list';
-    } else if (this.isCustomerAdmin) {
-      return '/customer-admin/support';
-    } else {
-      return '/customer/support';
-    }
-  }
-
-  getDocumentationLink(): string {
-    if (this.isAdmin) {
-      return '/admin/documentation/list';
-    } else if (this.isCustomerAdmin) {
-      return '/customer-admin/documentation';
-    } else {
-      return '/customer/documentation';
-    }
-  }
-
-  navigateToCustomerSettings(): void {
-    this.router.navigate(['/customer/settings']);
-    this.isUserDropdownOpen.set(false);
   }
 }

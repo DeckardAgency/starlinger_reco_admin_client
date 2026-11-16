@@ -1,10 +1,9 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, signal, computed, ViewChild, TemplateRef, ElementRef, AfterViewInit, ChangeDetectorRef, inject, WritableSignal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { Subject, Observable, from, of } from 'rxjs';
 import { takeUntil, filter, finalize, map, mergeMap, tap, catchError } from 'rxjs/operators';
-import { HttpClient, HttpEventType, HttpResponse } from '@angular/common/http';
+import { HttpEventType, HttpResponse } from '@angular/common/http';
 
 import { BreadcrumbsComponent, BreadcrumbItem } from '@app/ui-kit/molecules/breadcrumbs/breadcrumbs.component';
 import { BadgeComponent } from '@app/ui-kit/atoms/badge/badge.component';
@@ -28,6 +27,7 @@ import { MediaService } from '@core/services/http/media.service';
 import { environment } from '@env/environment';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 import { LoggerService } from '@core/services/logger.service';
+import { splitFilename } from '@shared/utils/file.utils';
 
 interface ProductDetail {
   id: number;
@@ -117,8 +117,6 @@ const EMPTY_PRODUCT: ProductDetail = {
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
-    RouterModule,
     BreadcrumbsComponent,
     BadgeComponent,
     ToggleComponent,
@@ -157,8 +155,6 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // Rich text editor
   editorContent = signal('');
-  textFormat = signal('Normal');
-  textSize = signal('Size');
 
   // Gallery
   galleryImages = signal<GalleryImage[]>([]);
@@ -227,9 +223,6 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   // Sorting
   sortColumn = signal<string | null>(null);
   sortDirection = signal<'asc' | 'desc' | null>(null);
-
-  // Dropdowns
-  openDropdownId = signal<number | null>(null);
   isHeaderDropdownOpen = signal(false);
   isRelatedHeaderDropdownOpen = signal(false);
   isDocHeaderDropdownOpen = signal(false);
@@ -322,9 +315,6 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // Document table columns
   documentColumns: TableColumn[] = [];
-
-  // Computed
-  totalPages = computed(() => Math.ceil(this.totalItems() / this.itemsPerPage));
   showingFrom = computed(() => (this.currentPage() - 1) * this.itemsPerPage + 1);
   showingTo = computed(() => Math.min(this.currentPage() * this.itemsPerPage, this.totalItems()));
 
@@ -332,7 +322,6 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     private router: Router,
     private route: ActivatedRoute,
     private cdr: ChangeDetectorRef,
-    private http: HttpClient,
     private productService: ProductService,
     private productCategoryService: ProductCategoryService,
     private productProductLinkService: ProductProductLinkService,
@@ -422,7 +411,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
         this.productTypeValue = productData.productType;
 
         // Track featured image
-        const featuredId = (apiProduct as any).featuredImage?.id || null;
+        const featuredId = apiProduct.featuredImage?.id || null;
         this.primaryImageId.set(featuredId);
 
         // Load gallery images from product response
@@ -559,7 +548,6 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     };
   }
 
-
   private resetForm(): void {
     this.product.set({ ...EMPTY_PRODUCT });
     this.editorContent.set('');
@@ -620,20 +608,6 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     this.activeTab.set(tabId);
   }
 
-  // Rich text editor
-  onFormatClick(format: string): void {
-    this.logger.debug('Format:', format);
-    // Implement rich text formatting
-  }
-
-  onTextFormatChange(format: string): void {
-    this.textFormat.set(format);
-  }
-
-  onTextSizeChange(size: string): void {
-    this.textSize.set(size);
-  }
-
   // Product selection
   toggleProductSelection(productId: number): void {
     const current = this.selectedProductIds();
@@ -658,21 +632,6 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
   isProductSelected(productId: number): boolean {
     return this.selectedProductIds().has(productId);
-  }
-
-  toggleAllProducts(): void {
-    const products = this.filteredAvailableProducts();
-    const selected = this.selectedProductIds();
-    if (selected.size === products.length) {
-      this.selectedProductIds.set(new Set());
-    } else {
-      this.selectedProductIds.set(new Set(products.map(p => p.id)));
-    }
-  }
-
-  isAllProductsSelected(): boolean {
-    const products = this.filteredAvailableProducts();
-    return products.length > 0 && this.selectedProductIds().size === products.length;
   }
 
   // Header dropdown methods
@@ -730,16 +689,6 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     this.isDocHeaderDropdownOpen.set(false);
   }
 
-  // Document row actions
-  toggleDocAction(event: Event, docId: number): void {
-    event.stopPropagation();
-    if (this.activeDocActionId() === docId) {
-      this.activeDocActionId.set(null);
-    } else {
-      this.activeDocActionId.set(docId);
-    }
-  }
-
   toggleDocActionById(docId: number): void {
     this.activeDocActionId.set(this.activeDocActionId() === docId ? null : docId);
   }
@@ -760,7 +709,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   renameDocument(docId: number): void {
     const doc = this.productDocuments().find(d => d.id === docId);
     if (doc) {
-      const { name, ext } = this.splitFilename(doc.name);
+      const { name, ext } = splitFilename(doc.name);
       this.renameItemId.set(docId);
       this.renameItemType.set('document');
       this.renameValue.set(name);
@@ -959,8 +908,6 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     };
 
     const isCreating = !this.isEditMode() || !product.id;
-    this.logger.debug('[ProductSave]', isCreating ? 'Creating' : `Updating id=${product.id}`, data);
-
     const operation = isCreating
       ? this.productService.createProduct(data)
       : this.productService.updateProduct(String(product.id), data);
@@ -1004,15 +951,6 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   clearProductType(): void {
     this.productTypeValue = '';
     this.product.update(p => ({ ...p, productType: '' }));
-  }
-
-  // Helpers
-  getStatusBadgeVariant(status: string): 'success' | 'danger' | 'warning' | 'info' | 'default' {
-    switch (status) {
-      case 'active': return 'success';
-      case 'inactive': return 'danger';
-      default: return 'default';
-    }
   }
 
   // Media persistence - link media items to product via IRI references
@@ -1075,7 +1013,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   renameImage(imageId: number): void {
     const image = this.galleryImages().find(img => img.id === imageId);
     if (image) {
-      const { name, ext } = this.splitFilename(image.name);
+      const { name, ext } = splitFilename(image.name);
       this.renameItemId.set(imageId);
       this.renameItemType.set('image');
       this.renameValue.set(name);
@@ -1311,21 +1249,6 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     return this.selectedDocumentIds().has(docId);
   }
 
-  toggleAllDocuments(): void {
-    const docs = this.productDocuments();
-    const selected = this.selectedDocumentIds();
-    if (selected.size === docs.length) {
-      this.selectedDocumentIds.set(new Set());
-    } else {
-      this.selectedDocumentIds.set(new Set(docs.map(d => d.id)));
-    }
-  }
-
-  isAllDocumentsSelected(): boolean {
-    const docs = this.productDocuments();
-    return docs.length > 0 && this.selectedDocumentIds().size === docs.length;
-  }
-
   addDocument(): void {
     this.documentFileInput?.nativeElement?.click();
   }
@@ -1403,19 +1326,13 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     }
 
     // Persist to API
-    this.mediaService.updateMediaItem(String(itemId), { filename: fullName } as any)
+    this.mediaService.updateMediaItem(String(itemId), { filename: fullName })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         error: (err) => this.logger.error('Error renaming media item:', err)
       });
 
     this.cancelRename();
-  }
-
-  private splitFilename(filename: string): { name: string; ext: string } {
-    const lastDot = filename.lastIndexOf('.');
-    if (lastDot <= 0) return { name: filename, ext: '' };
-    return { name: filename.substring(0, lastDot), ext: filename.substring(lastDot + 1) };
   }
 }
 

@@ -1,20 +1,10 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, throwError, of } from 'rxjs';
-import { catchError, map, switchMap, delay } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { User } from '@core/models';
 import { environment } from '@env/environment';
-import { AuthResponse } from '@models/api/auth-api.model';
 import { LoggerService, ScopedLogger } from '@services/logger.service';
-import { DUMMY_USER_CREDENTIALS, mockDevelopmentUser } from './dev-user';
-
-// Re-exported so callers can import the type from this module.
-export type { AuthResponse };
-
-// Local-only dev user (see dev-user.ts)
-const DUMMY_USER_EMAIL = DUMMY_USER_CREDENTIALS.email;
-const DUMMY_USER_PASSWORD = DUMMY_USER_CREDENTIALS.password;
-const DUMMY_USER: User = mockDevelopmentUser as User;
 
 /**
  * Cookie-based authentication.
@@ -54,40 +44,11 @@ export class AuthService {
     this.restoreSession();
   }
 
+  /**
+   * POSTs the credentials (the backend sets HttpOnly auth cookies and returns an empty
+   * body), then loads the current user from /api/me.
+   */
   login(username: string, password: string): Observable<boolean> {
-    if ((environment as any).useMocks) {
-      return this.apiLogin(username, password);
-    }
-    if ((environment as any).useDummyAuth) {
-      return this.dummyLogin(username, password);
-    }
-    return this.apiLogin(username, password);
-  }
-
-  /**
-   * Dummy login for development purposes. No cookie is issued; the user subject is set
-   * directly. Only works with the configured test credentials.
-   */
-  private dummyLogin(username: string, password: string): Observable<boolean> {
-    return of(null).pipe(
-      delay(500),
-      switchMap(() => {
-        if (username === DUMMY_USER_EMAIL && password === DUMMY_USER_PASSWORD) {
-          this.logger.debug('Dummy login successful');
-          this.setUser(DUMMY_USER);
-          return of(true);
-        }
-        this.logger.warn('Dummy login failed: Invalid credentials');
-        return throwError(() => new Error('Invalid email or password'));
-      })
-    );
-  }
-
-  /**
-   * Real API login: POST credentials (the backend sets HttpOnly auth cookies and returns
-   * an empty body), then hydrate the current user from /api/me.
-   */
-  private apiLogin(username: string, password: string): Observable<boolean> {
     return this.http
       .post(this.loginUrl, { username, password }, { withCredentials: true })
       .pipe(
@@ -128,9 +89,7 @@ export class AuthService {
   }
 
   logout(): void {
-    if (!(environment as any).useMocks && !(environment as any).useDummyAuth) {
-      this.doServerLogout();
-    }
+    this.doServerLogout();
     this.clearUser();
   }
 
@@ -144,40 +103,8 @@ export class AuthService {
     return this.isAuthenticatedSubject.value;
   }
 
-  /** Tokens live in HttpOnly cookies and are not readable from JavaScript, so this is always null. */
-  getToken(): string | null {
-    return null;
-  }
-
-  getRefreshToken(): string | null {
-    return null;
-  }
-
   getCurrentUser(): User | null {
     return this.currentUserSubject.value;
-  }
-
-  updateCurrentUser(updatedUser: Partial<User>): void {
-    const currentUser = this.getCurrentUser();
-    if (currentUser) {
-      const mergedUser = { ...currentUser, ...updatedUser };
-      this.cacheUser(mergedUser);
-      this.currentUserSubject.next(mergedUser);
-    }
-  }
-
-  getUserFullName(): string {
-    const user = this.getCurrentUser();
-    if (user) {
-      if (user.firstName && user.lastName) {
-        return `${user.firstName} ${user.lastName}`;
-      } else if (user.firstName) {
-        return user.firstName;
-      } else {
-        return user.email;
-      }
-    }
-    return '';
   }
 
   hasRole(role: string): boolean {
@@ -221,11 +148,6 @@ export class AuthService {
    * then validate against /api/me. If the cookie is gone/expired, clear the session.
    */
   private restoreSession(): void {
-    if ((environment as any).useMocks) {
-      this.setUser(DUMMY_USER);
-      return;
-    }
-
     const cached = this.readCachedUser();
     if (cached) {
       this.currentUserSubject.next(cached);
@@ -318,30 +240,7 @@ export class AuthService {
     }
   }
 
-  // ---- Client helpers -----------------------------------------------------------------
-
-  getClientInfo(): { name: string; code: string } | null {
-    const user = this.getCurrentUser();
-    if (user?.client) {
-      return { name: user.client.name, code: user.client.code };
-    }
-    return null;
-  }
-
-  hasClient(): boolean {
-    return !!this.getCurrentUser()?.client;
-  }
-
-  getClientName(): string {
-    const client = this.getClientInfo();
-    return client ? client.name : '';
-  }
-
   isClientArchived(): boolean {
     return !!this.getCurrentUser()?.client?.isArchived;
-  }
-
-  isClientActive(): boolean {
-    return !!this.getCurrentUser()?.client?.isActive;
   }
 }

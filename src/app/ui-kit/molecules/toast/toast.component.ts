@@ -49,16 +49,6 @@ export class ToastComponent implements OnInit, OnDestroy {
     ];
   }
 
-  get iconName(): string {
-    switch (this.type) {
-      case 'success': return 'success';
-      case 'error': return 'error';
-      case 'warning': return 'warning';
-      case 'info':
-      default: return 'info';
-    }
-  }
-
   ngOnInit(): void {
     if (this.duration > 0) {
       this.startAutoClose();

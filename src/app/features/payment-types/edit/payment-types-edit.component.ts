@@ -1,8 +1,6 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, signal, computed, ChangeDetectorRef, ViewChild, TemplateRef, AfterViewInit, ElementRef, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { HttpEventType } from '@angular/common/http';
-import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil, finalize } from 'rxjs/operators';
 
@@ -18,13 +16,13 @@ import { TabsComponent, TabItem } from '@app/ui-kit/molecules/tabs/tabs.componen
 import { TableCheckboxSelectionComponent } from '@app/ui-kit/molecules/table-checkbox-selection/table-checkbox-selection.component';
 import { TableActionsDropdownComponent, TableAction, ActionClickEvent } from '@app/ui-kit/molecules/table-actions-dropdown/table-actions-dropdown.component';
 import { TextEditorComponent } from '@shared/components/text-editor/text-editor.component';
-import { PaymentType, PaymentTypeDocument } from '@core/models/payment-type.model';
+import { PaymentTypeDocument } from '@core/models/payment-type.model';
 import { PaymentTypeService } from '@core/services/http/payment-type.service';
 import { MediaService } from '@core/services/http/media.service';
 import { LoggerService } from '@core/services/logger.service';
-import { MediaItem } from '@core/models/media.model';
 import { environment } from '@env/environment';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
+import { getFileType, formatFileSize, splitFilename } from '@shared/utils/file.utils';
 
 interface PaymentTypeDetail {
   id: number;
@@ -60,9 +58,6 @@ const EMPTY_PAYMENT_TYPE: PaymentTypeDetail = {
   selector: 'app-payment-types-edit',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
     FormFieldComponent,
     DataTableComponent,
     ModalComponent,
@@ -201,11 +196,11 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
           minCartTotal: paymentType.minCartTotal ? parseFloat(paymentType.minCartTotal) : 0,
           maxCartTotal: paymentType.maxCartTotal ? parseFloat(paymentType.maxCartTotal) : 0,
           sortOrder: paymentType.sortOrder || 0,
-          documents: ((paymentType as any).documents || []).map((m: any) => ({
+          documents: (paymentType.documents || []).map((m: any) => ({
             id: typeof m === 'string' ? m.split('/').pop() : m.id,
-            fileType: this.getFileType(typeof m === 'object' ? m.mimeType : '', typeof m === 'object' ? m.filename : ''),
+            fileType: getFileType(typeof m === 'object' ? m.mimeType : '', typeof m === 'object' ? m.filename : ''),
             name: typeof m === 'object' ? (m.filename || 'unknown') : 'unknown',
-            size: typeof m === 'object' && m.fileSize ? this.formatFileSize(m.fileSize) : '-'
+            size: typeof m === 'object' && m.fileSize ? formatFileSize(m.fileSize) : '-'
           }))
         });
         this.isLoading.set(false);
@@ -217,21 +212,6 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
         this.cdr.markForCheck();
       }
     });
-  }
-
-  private getFileType(mimeType: string, filename: string): string {
-    if (mimeType) {
-      if (mimeType.includes('pdf')) return 'PDF';
-      if (mimeType.includes('png')) return 'PNG';
-      if (mimeType.includes('jpeg') || mimeType.includes('jpg')) return 'JPG';
-      if (mimeType.includes('webp')) return 'WEBP';
-      if (mimeType.includes('spreadsheet') || mimeType.includes('excel')) return 'XLS';
-      if (mimeType.includes('word')) return 'DOC';
-      if (mimeType.includes('csv')) return 'CSV';
-      if (mimeType.includes('text')) return 'TXT';
-    }
-    const ext = filename?.split('.').pop()?.toUpperCase();
-    return ext || 'FILE';
   }
 
   onBack(): void {
@@ -331,7 +311,6 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
     this.markFieldTouched('name');
   }
 
-
   onRemoteCodeChange(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.paymentType.update(p => ({ ...p, remoteCode: input.value || null }));
@@ -359,10 +338,6 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
     this.paymentType.update(p => ({ ...p, shortDescription: content }));
   }
 
-  formatNumber(value: number): string {
-    return value.toFixed(2).replace('.', ',');
-  }
-
   // Document handlers
   onAddDocument(): void {
     this.documentFileInput?.nativeElement?.click();
@@ -386,9 +361,9 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
                 ...p,
                 documents: [...p.documents, {
                   id: media.id,
-                  fileType: this.getFileType(media.mimeType || '', media.filename || file.name),
+                  fileType: getFileType(media.mimeType || '', media.filename || file.name),
                   name: media.filename || file.name,
-                  size: this.formatFileSize(file.size)
+                  size: formatFileSize(file.size)
                 }]
               }));
               uploaded++;
@@ -403,11 +378,6 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
     });
 
     input.value = '';
-  }
-
-  toggleHeaderDropdown(event: Event): void {
-    event.stopPropagation();
-    this.isHeaderDropdownOpen.set(!this.isHeaderDropdownOpen());
   }
 
   onSelectAllDocuments(): void {
@@ -465,7 +435,7 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
   renameDocument(docId: number): void {
     const doc = this.paymentType().documents.find(d => d.id === docId);
     if (doc) {
-      const { name, ext } = this.splitFilename(doc.name);
+      const { name, ext } = splitFilename(doc.name);
       this.renameDocumentId.set(docId);
       this.renameValue.set(name);
       this.renameExtension.set(ext);
@@ -543,7 +513,7 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
     this.paymentType.update(p => ({ ...p, documents: updated }));
 
     // Persist rename to API
-    this.mediaService.updateMediaItem(String(docId), { filename: fullName } as any)
+    this.mediaService.updateMediaItem(String(docId), { filename: fullName })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         error: (err) => this.logger.error('Error renaming document:', err)
@@ -586,19 +556,6 @@ export class PaymentTypesEditComponent implements OnInit, OnDestroy, AfterViewIn
     }));
     this.updatePaymentTypeMedia();
     this.cdr.markForCheck();
-  }
-
-  private formatFileSize(bytes: number): string {
-    if (bytes === 0) return '0 B';
-    const units = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(1024));
-    return parseFloat((bytes / Math.pow(1024, i)).toFixed(1)) + ' ' + units[i];
-  }
-
-  private splitFilename(filename: string): { name: string; ext: string } {
-    const lastDot = filename.lastIndexOf('.');
-    if (lastDot <= 0) return { name: filename, ext: '' };
-    return { name: filename.substring(0, lastDot), ext: filename.substring(lastDot + 1) };
   }
 
   // Persist document links to the payment type via PATCH

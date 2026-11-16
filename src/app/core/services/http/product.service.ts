@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
 import { Product, ProductsCollection } from '@core/models';
 import { BaseHttpService } from './base-http.service';
 import { environment } from '@env/environment';
@@ -26,11 +25,6 @@ export class ProductService extends BaseHttpService {
   getProductsByIds(ids: Array<string | number>): Observable<ProductsCollection> {
     let params = new HttpParams().set('itemsPerPage', String(Math.max(ids.length, 1)));
     ids.forEach(id => { params = params.append('id[]', String(id)); });
-    return this.getWithJsonLd<ProductsCollection>(this.endpoint, params);
-  }
-
-  getProductBySlug(slug: string): Observable<ProductsCollection> {
-    const params = this.buildParams({ slug });
     return this.getWithJsonLd<ProductsCollection>(this.endpoint, params);
   }
 

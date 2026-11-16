@@ -1,7 +1,6 @@
-import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, inject, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule, Router, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs/operators';
 
@@ -32,8 +31,6 @@ const EMPTY_USER: AdminUser = {
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
-    RouterModule,
     BreadcrumbsComponent,
     DetailHeaderComponent,
     FormFieldComponent,
@@ -44,7 +41,7 @@ const EMPTY_USER: AdminUser = {
   styleUrls: ['./users-edit.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class UsersEditComponent implements OnInit {
+export class UsersEditComponent {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private cdr = inject(ChangeDetectorRef);
@@ -134,8 +131,6 @@ export class UsersEditComponent implements OnInit {
   private exitUrl(): string {
     return this.returnTo() ?? '/admin/users/list';
   }
-
-  ngOnInit(): void {}
 
   private loadUser(id: string): void {
     this.isLoading.set(true);
@@ -442,10 +437,6 @@ export class UsersEditComponent implements OnInit {
       },
       error: (error) => this.handleSaveError(error)
     });
-  }
-
-  onDiscard(): void {
-    this.router.navigateByUrl(this.exitUrl());
   }
 
   goBack(): void {

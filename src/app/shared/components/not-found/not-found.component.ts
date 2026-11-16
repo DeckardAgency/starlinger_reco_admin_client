@@ -1,5 +1,4 @@
 import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { IconComponent } from '@app/ui-kit/atoms/icon/icon.component';
 import { AuthService } from '@core/auth/auth.service';
@@ -8,7 +7,7 @@ import { USER_ROLES } from '@core/models';
 @Component({
   selector: 'app-not-found',
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [IconComponent],
   templateUrl: './not-found.component.html',
   styleUrls: ['./not-found.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -18,13 +17,9 @@ export class NotFoundComponent {
   private authService = inject(AuthService);
 
   goToDashboard(): void {
-    // Navigate to appropriate dashboard based on user role
+    // The admin area is the only one in this app; anyone else goes back to the login page
     if (this.authService.hasRole(USER_ROLES.ADMIN)) {
       this.router.navigate(['/admin/dashboard']);
-    } else if (this.authService.hasRole(USER_ROLES.CLIENT_ADMIN)) {
-      this.router.navigate(['/customer-admin/orders']);
-    } else if (this.authService.hasRole(USER_ROLES.CLIENT)) {
-      this.router.navigate(['/customer/dashboard']);
     } else {
       this.router.navigate(['/login']);
     }

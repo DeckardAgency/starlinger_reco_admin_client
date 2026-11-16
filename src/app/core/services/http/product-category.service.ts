@@ -1,6 +1,5 @@
 import { Injectable } from '@angular/core';
 import { Observable, catchError, shareReplay, tap, throwError } from 'rxjs';
-import { HttpParams } from '@angular/common/http';
 import { ProductCategory, ProductCategoriesCollection } from '@core/models';
 import { BaseHttpService } from './base-http.service';
 
@@ -43,43 +42,8 @@ export class ProductCategoryService extends BaseHttpService {
     this.allProductCategories$ = null;
   }
 
-  /**
-   * Get product categories that should be shown on homepage
-   */
-  getHomepageCategories(): Observable<ProductCategoriesCollection> {
-    const params = this.buildParams({
-      showOnHomepage: true,
-      isActive: true
-    });
-
-    return this.getWithJsonLd<ProductCategoriesCollection>(this.endpoint, params);
-  }
-
   getProductCategoryById(id: string): Observable<ProductCategory> {
     return this.getWithJsonLd<ProductCategory>(`${this.endpoint}/${id}`);
-  }
-
-  getProductCategoryBySlug(slug: string): Observable<ProductCategoriesCollection> {
-    const params = this.buildParams({ slug });
-    return this.getWithJsonLd<ProductCategoriesCollection>(this.endpoint, params);
-  }
-
-  getProductCategoryByCode(code: string): Observable<ProductCategoriesCollection> {
-    const params = this.buildParams({ productGroupCode: code });
-    return this.getWithJsonLd<ProductCategoriesCollection>(this.endpoint, params);
-  }
-
-  getChildCategories(parentId: string): Observable<ProductCategoriesCollection> {
-    const params = new HttpParams().set('parent', parentId);
-    return this.getWithJsonLd<ProductCategoriesCollection>(this.endpoint, params);
-  }
-
-  getRootCategories(): Observable<ProductCategoriesCollection> {
-    const params = this.buildParams({
-      level: 0,
-      isActive: true
-    });
-    return this.getWithJsonLd<ProductCategoriesCollection>(this.endpoint, params);
   }
 
   createProductCategory(data: Partial<ProductCategory>): Observable<ProductCategory> {

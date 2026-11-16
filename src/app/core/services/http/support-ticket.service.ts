@@ -93,28 +93,6 @@ export class SupportTicketService {
     );
   }
 
-  /**
-   * Create a new support ticket.
-   *
-   * POST /support_tickets only accepts multipart/form-data, so FormData is sent even
-   * without a file attachment. The browser must set the Content-Type header itself
-   * (it adds the boundary).
-   */
-  createSupportTicket(ticketData: Partial<SupportTicket>): Observable<SupportTicket> {
-    const formData = new FormData();
-    if (ticketData.subject !== undefined) formData.append('subject', String(ticketData.subject));
-    if (ticketData.message !== undefined) formData.append('message', String(ticketData.message));
-    if (ticketData.urgency !== undefined) formData.append('urgency', String(ticketData.urgency));
-    if (ticketData.orderId !== undefined && ticketData.orderId !== null) formData.append('orderId', String(ticketData.orderId));
-    if ((ticketData as any).machine !== undefined && (ticketData as any).machine !== null) {
-      formData.append('machine', String((ticketData as any).machine));
-    }
-
-    return this.http.post<SupportTicket>(this.apiUrl, formData, {
-      headers: new HttpHeaders({ 'Accept': 'application/ld+json' })
-    });
-  }
-
   private extractTotalPages(response: SupportTicketsResponse): number {
     if (!response.view?.last) {
       return 1;
