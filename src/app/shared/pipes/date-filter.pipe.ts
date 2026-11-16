@@ -18,12 +18,10 @@ export class DateFilterPipe implements PipeTransform {
                 date = new Date(dateValue);
             }
 
-            // Check if date is valid
             if (isNaN(date.getTime())) {
                 return 'N/A';
             }
 
-            // Format based on the format parameter
             switch (format) {
                 case 'dd/MM/yyyy':
                     return this.formatDDMMYYYY(date);

@@ -22,7 +22,7 @@
       </app-column-selector>
     </ui-list-header>
 
-    <!-- Customers only — agents never order for themselves -->
+    <!-- Customers only: agents never order for themselves -->
     @if (!isAgentList()) {
       <!-- Attention: customers whose users cannot order -->
       @if (missingAddressCount() > 0 && addressFilter !== 'missing-address') {

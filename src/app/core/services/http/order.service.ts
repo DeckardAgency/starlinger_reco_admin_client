@@ -20,9 +20,6 @@ export class OrderService {
 
     constructor(private http: HttpClient, private logger: LoggerService) {}
 
-    /**
-     * Get orders with pagination, sorting and filtering
-     */
     getOrders(
         params: Record<string, string | number | boolean> = {}
     ): Observable<TransformedOrdersResponse> {
@@ -71,16 +68,10 @@ export class OrderService {
         );
     }
 
-    /**
-     * Get a single order by ID
-     */
     getOrder(id: string): Observable<Order> {
         return this.http.get<Order>(`${this.apiUrl}/${id}`);
     }
 
-    /**
-     * Update an order
-     */
     updateOrder(id: string, updateData: Partial<Order>): Observable<Order> {
 
         const options = {
@@ -114,33 +105,27 @@ export class OrderService {
     ): Observable<Blob> {
         let params = new HttpParams();
 
-        // Add sorting parameters
         if (sortField && sortDirection) {
-            // Format as order[fieldName]=direction
             params = params.set(`order[${sortField}]`, sortDirection);
         }
 
-        // Add search parameters
         if (searchParams['query']) {
             // If general search query is provided, search in orderNumber
             params = params.set('orderNumber', searchParams['query']);
         }
 
-        // Add isDraft filter if provided
         if (filters.isDraft !== undefined) {
             params = params.set('isDraft', filters.isDraft.toString());
         }
 
-        // Add status filters if provided
         if (filters.status && filters.status.length > 0) {
             filters.status.forEach(status => {
                 params = params.append('status[]', status);
             });
         }
 
-        // Add any other search parameters
         Object.keys(searchParams).forEach(key => {
-            if (key !== 'query') { // Skip query as we've already handled it
+            if (key !== 'query') {
                 params = params.set(key, searchParams[key]);
             }
         });
@@ -163,9 +148,6 @@ export class OrderService {
         );
     }
 
-    /**
-     * Extract total pages from the response
-     */
     private extractTotalPages(response: OrdersResponse): number {
         // If view.last contains pagination info, try to extract page number
         if (response.view?.last) {
@@ -181,13 +163,9 @@ export class OrderService {
             const itemsPerPage = 30;
             return Math.ceil(response.totalItems / itemsPerPage);
         }
-        // Default to 1 if we can't determine
         return 1;
     }
 
-    /**
-     * Delete an order
-     */
     deleteOrder(id: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/${id}`);
     }
@@ -202,9 +180,6 @@ export class OrderService {
         );
     }
 
-    /**
-     * Export order to PDF
-     */
     exportOrderPdf(orderId: string): Observable<Blob> {
         return this.http.get(
             `${this.apiUrl}/${orderId}/export/pdf`,

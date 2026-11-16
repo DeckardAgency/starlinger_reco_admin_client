@@ -32,7 +32,7 @@ test.describe('Documentation CRUD', () => {
   });
 
   test('2. should navigate to create form via Add button', async ({ page }) => {
-    // Header has "Add documentation"; empty state also has an add button — use the header one
+    // Header has "Add documentation"; empty state also has an add button; use the header one
     const addButton = page.locator('.doc-list__actions .doc-list__add-button');
     await expect(addButton).toBeVisible();
     await addButton.click();

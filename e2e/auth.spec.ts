@@ -19,11 +19,9 @@ test.describe('Authentication', () => {
   test('should login with valid credentials', async ({ page }) => {
     await page.goto('/login');
 
-    // Fill credentials
     await page.fill('input[type="email"], input[formcontrolname="email"]', TEST_USERS.admin.email);
     await page.fill('input[type="password"]', TEST_USERS.admin.password);
 
-    // Submit
     await Promise.all([
       page.waitForResponse(resp => resp.url().includes('login_check')).catch(() => {}),
       page.click('button[type="submit"]'),
@@ -40,10 +38,8 @@ test.describe('Authentication', () => {
     await page.fill('input[type="email"], input[formcontrolname="email"]', 'wrong@email.com');
     await page.fill('input[type="password"]', 'wrongpassword');
 
-    // Click submit
     await page.click('button[type="submit"]');
 
-    // Wait for response
     await page.waitForTimeout(2000);
 
     // Should still be on login page
@@ -80,7 +76,6 @@ test.describe('Authentication', () => {
     await page.click('button[type="submit"]');
     await expect(page).toHaveURL(/\/(admin|dashboard)/, { timeout: 30000 });
 
-    // Reload the page
     await page.reload();
     await page.waitForLoadState('networkidle');
 
@@ -114,7 +109,6 @@ test.describe('Authentication', () => {
     await page.goto('/forgot-password');
     await page.waitForLoadState('networkidle');
 
-    // Click the "Back to login" link
     await page.getByText('Back to login').click();
 
     await expect(page).toHaveURL(/\/login/);

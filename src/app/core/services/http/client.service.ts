@@ -67,20 +67,13 @@ export class ClientService {
         );
     }
 
-    /**
-     * Get a single client by ID with full details
-     */
     getClient(id: string): Observable<ClientDetail> {
         return this.http.get<ClientDetail>(`${this.apiUrl}/${id}`).pipe(
             tap(client => this.logger.debug('Client details:', client))
         );
     }
 
-    /**
-     * Get client by code
-     * @param code The client's unique code
-     * @returns Observable with the client data or null
-     */
+    /** Looks a client up by its unique code; emits null when there is none. */
     getClientByCode(code: string): Observable<Client | null> {
         const params = new HttpParams().set('code', code);
 
@@ -94,9 +87,6 @@ export class ClientService {
         );
     }
 
-    /**
-     * Create a new client
-     */
     createClient(clientData: CreateClientDto): Observable<Client> {
         return this.http.post<Client>(this.apiUrl, clientData, this.httpOptions).pipe(
             tap(client => this.logger.debug('Created client:', client))
@@ -126,9 +116,6 @@ export class ClientService {
         );
     }
 
-    /**
-     * Delete a client
-     */
     deleteClient(id: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/${id}`);
     }
@@ -208,9 +195,6 @@ export class ClientService {
         return errors;
     }
 
-    /**
-     * Transform the API response to a more UI-friendly format
-     */
     private transformClientsResponse(response: ClientsResponse, currentPage: number): TransformedClientsResponse {
         return {
             clients: response.member || [],
@@ -226,9 +210,6 @@ export class ClientService {
         };
     }
 
-    /**
-     * Extract total pages from the response
-     */
     private extractTotalPages(response: ClientsResponse): number {
         if (response.view?.last) {
             const lastPageUrl = response.view.last;
@@ -247,9 +228,6 @@ export class ClientService {
         return 1;
     }
 
-    /**
-     * Export clients to Excel
-     */
     exportToExcel(
         sortField?: string,
         sortDirection?: 'asc' | 'desc',
@@ -281,7 +259,6 @@ export class ClientService {
      */
     handleError(error: any): string {
         if (error.error) {
-            // Check for validation errors (422)
             if (error.status === 422 && error.error.violations) {
                 const validationError = error.error as ValidationError;
                 return validationError.violations
@@ -289,14 +266,12 @@ export class ClientService {
                     .join(', ');
             }
 
-            // Check for general API errors
             if (error.error.detail) {
                 const apiError = error.error as ApiError;
                 return apiError.detail;
             }
         }
 
-        // Default error message
         return 'An unexpected error occurred. Please try again.';
     }
 }

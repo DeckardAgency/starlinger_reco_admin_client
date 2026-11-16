@@ -263,7 +263,7 @@ export class DeliveryTypesEditComponent implements OnInit, OnDestroy, AfterViewI
 
     const detail = this.deliveryType();
 
-    // Build payload with only writable fields — never send id
+    // Build payload with only writable fields; never send id
     const mediaIriPrefix = `${environment.apiPath}/media_items/`;
     const data: Record<string, unknown> = {
       name: detail.name,

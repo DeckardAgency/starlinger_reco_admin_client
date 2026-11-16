@@ -107,7 +107,6 @@ export class ProductFeaturedImageComponent implements OnInit, OnDestroy {
     }
 
     validateAndUploadFile(file: File): void {
-        // Reset upload status
         this.uploadError = null;
 
         // Validate file type
@@ -126,17 +125,14 @@ export class ProductFeaturedImageComponent implements OnInit, OnDestroy {
             return;
         }
 
-        // All validations passed, upload file
         this.uploadFile(file);
     }
 
     uploadFile(file: File): void {
-        // Start upload
         this.isUploading = true;
         this.uploadProgress = 0;
         this.cdr.markForCheck();
 
-        // Upload the file using the MediaService
         this.mediaService.uploadFile(file)
             .pipe(
                 takeUntil(this.destroy$),
@@ -158,7 +154,6 @@ export class ProductFeaturedImageComponent implements OnInit, OnDestroy {
                         this.featuredImage = mediaItem;
                         this.featuredImageChange.emit(mediaItem);
 
-                        // Update the image URL
                         this.updateImageUrl();
                     }
                     this.cdr.markForCheck();

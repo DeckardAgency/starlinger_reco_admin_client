@@ -55,13 +55,13 @@ test.describe('Products CRUD', () => {
     await modulePage.selectAllUiSelects();
 
     await modulePage.saveAndExpectList();
-    // POST response verified by saveAndExpectList — product created successfully
+    // POST response verified by saveAndExpectList: product created successfully
   });
 
   test('4. should navigate to edit page via actions dropdown', async ({ page }) => {
     await modulePage.gotoList();
 
-    // Find the E2E test record — never edit production data
+    // Find the E2E test record; never edit production data
     const rowIndex = await modulePage.findRowWithText('E2E');
     test.skip(rowIndex === -1, 'No test product found to edit');
 
@@ -75,13 +75,12 @@ test.describe('Products CRUD', () => {
   test('5. should edit an existing product', async ({ page }) => {
     await modulePage.gotoList();
 
-    // Find the E2E test record — never edit production data
+    // Find the E2E test record; never edit production data
     const rowIndex = await modulePage.findRowWithText('E2E');
     test.skip(rowIndex === -1, 'No test product found to edit');
 
     await modulePage.clickEdit(rowIndex);
 
-    // Modify the name field
     const nameInput = page.locator('input[placeholder="Enter product name"]');
     await expect(nameInput).toBeVisible();
     await nameInput.fill(`E2E_Edited_${Date.now()}`);

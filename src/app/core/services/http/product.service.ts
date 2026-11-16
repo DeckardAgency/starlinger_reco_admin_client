@@ -13,34 +13,22 @@ export class ProductService extends BaseHttpService {
 
   private readonly endpoint = `${this.apiUrl}/products`;
 
-  /**
-   * Get all products with optional pagination
-   */
   getProducts(params: Record<string, string | number | boolean> = {}): Observable<ProductsCollection> {
     const httpParams = this.buildParams({ page: 1, itemsPerPage: 30, ...params });
     return this.getWithJsonLd<ProductsCollection>(this.endpoint, httpParams);
   }
 
-  /**
-   * Get a single product by ID
-   */
   getProductById(id: string): Observable<Product> {
     return this.getWithJsonLd<Product>(`${this.endpoint}/${id}`);
   }
 
-  /**
-   * Fetch multiple products by id in a single request (id[]=… → SQL IN),
-   * instead of one HTTP request per id.
-   */
+  /** Fetches several products by id in one request (`id[]` filter) rather than one request per id. */
   getProductsByIds(ids: Array<string | number>): Observable<ProductsCollection> {
     let params = new HttpParams().set('itemsPerPage', String(Math.max(ids.length, 1)));
     ids.forEach(id => { params = params.append('id[]', String(id)); });
     return this.getWithJsonLd<ProductsCollection>(this.endpoint, params);
   }
 
-  /**
-   * Get product by slug
-   */
   getProductBySlug(slug: string): Observable<ProductsCollection> {
     const params = this.buildParams({ slug });
     return this.getWithJsonLd<ProductsCollection>(this.endpoint, params);
@@ -54,30 +42,18 @@ export class ProductService extends BaseHttpService {
     return this.getWithJsonLd<ProductsCollection>(this.endpoint, params);
   }
 
-  /**
-   * Create a new product
-   */
   createProduct(productData: Partial<Product>): Observable<Product> {
     return this.postWithJsonLd<Product>(this.endpoint, productData);
   }
 
-  /**
-   * Update an existing product
-   */
   updateProduct(id: string, productData: Partial<Product>): Observable<Product> {
     return this.patchWithJsonLd<Product>(`${this.endpoint}/${id}`, productData);
   }
 
-  /**
-   * Delete a product
-   */
   deleteProduct(id: string): Observable<void> {
     return this.deleteWithJsonLd<void>(`${this.endpoint}/${id}`);
   }
 
-  /**
-   * Export products to Excel
-   */
   exportToExcel(
     sortField?: string,
     sortDirection?: 'asc' | 'desc',

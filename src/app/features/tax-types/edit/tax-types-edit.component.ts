@@ -159,7 +159,7 @@ export class TaxTypesEditComponent implements OnInit, OnDestroy {
 
     const detail = this.taxType();
 
-    // Build payload with only writable fields — never send id
+    // Build payload with only writable fields; never send id
     const data: Record<string, unknown> = {
       name: detail.name,
       percent: String(parseFloat(detail.percent) || 0),

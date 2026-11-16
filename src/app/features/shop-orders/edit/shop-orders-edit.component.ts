@@ -323,7 +323,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
   }
 
   private setupClientSearch(): void {
-    // Server-side client typeahead (instead of fetching 500 clients up front).
+    // Server-side client typeahead, so the full client list is never fetched up front.
     // switchMap cancels in-flight lookups when the user keeps typing.
     this.clientSearch$.pipe(
       debounceTime(300),
@@ -556,8 +556,8 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
         })));
         // Contacts come from the ordering user's own company (that is where the
         // contact person lives); addresses and the Client dropdown come from the
-        // company the order is for — for agent orders the on-behalf-of client,
-        // not the agent's own company.
+        // company the order is for (for agent orders the on-behalf-of client,
+        // not the agent's own company).
         const clientCode = (order.user as { client?: { code?: string } })?.client?.code;
         const clientId = detail.accountId ? Number(detail.accountId) : undefined;
         // Register the order's client for code lookups and make sure it is
@@ -728,7 +728,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     ];
     this.selectedAccount.set(orderData.accountId);
     this.selectedContact.set(orderData.contactId);
-    // Don't set address signals here — they use string values but dropdowns use IDs.
+    // Don't set address signals here: they use string values but dropdowns use IDs.
     // loadClientAddresses() will match the strings to IDs after loading.
     this.selectedStatus.set(orderData.status);
     this.selectedPaymentType.set(orderData.paymentType);
@@ -813,7 +813,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
   onStatusChange(value: string | number): void {
     const status = String(value);
     this.selectedStatus.set(status);
-    // "Enable sale" is the inverse of draft — keep the toggle in sync
+    // "Enable sale" is the inverse of draft: keep the toggle in sync
     this.order.update(o => ({ ...o, status, enableSale: status !== 'draft' }));
     this.touched.update(t => ({ ...t, status: true }));
   }
@@ -961,7 +961,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
 
   // Event handlers
   onEnableSaleChange(value: boolean): void {
-    // The toggle and the Draft status are the same concept — keep them in sync
+    // The toggle and the Draft status are the same concept: keep them in sync
     this.order.update(o => {
       const status = value
         ? (o.status === 'draft' ? 'new' : o.status)
@@ -1057,7 +1057,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     if (this.isSaving()) return;
 
     // Save as order - build payload with all changed fields
-    // Note: isDraft is deliberately NOT sent — the backend derives it from status,
+    // Note: isDraft is deliberately not sent. The backend derives it from status,
     // and sending both lets setIsDraft() overwrite an explicit "draft" status.
     const updatePayload: Record<string, any> = {
       status: orderData.status,
@@ -1083,7 +1083,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       next: (updatedOrder) => {
         this.logger.debug('[ShopOrdersEdit] Order saved successfully:', updatedOrder);
         this.toastService.success('Order saved successfully');
-        // Log entries are written asynchronously by the worker — reload shortly
+        // Log entries are written asynchronously by the worker, so reload shortly
         // after saving so the Log messages section reflects this change.
         setTimeout(() => this.loadOrder(String(orderData.id)), 1200);
       },

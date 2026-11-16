@@ -42,7 +42,6 @@ export class DeliveryPriceService extends BaseHttpService {
   private transformForApi(deliveryPrice: Partial<DeliveryPrice>): Record<string, unknown> {
     const payload: Record<string, unknown> = { ...deliveryPrice };
 
-    // Never send id in the body
     delete payload['id'];
 
     // Convert deliveryType to IRI string for API Platform
@@ -59,7 +58,6 @@ export class DeliveryPriceService extends BaseHttpService {
       payload['deliveryType'] = null;
     }
 
-    // Convert decimal fields to strings
     const decimalFields = ['sizeFrom', 'sizeTo', 'priceBase', 'stepStartsAt', 'forEveryNextSize', 'priceBaseStep'];
     decimalFields.forEach(field => {
       if (typeof payload[field] === 'number') {

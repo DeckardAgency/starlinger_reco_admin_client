@@ -65,7 +65,7 @@ interface LinkedProduct extends RelatedProduct {
   sortOrder: number;
 }
 
-/** Tab id → relation type managed by that tab. */
+/** Maps a tab id to the relation type managed by that tab. */
 const LINK_TAB_TYPES: Record<string, ProductLinkRelationType> = {
   alternativeParts: 'alternative',
   replacementParts: 'replacement'
@@ -191,7 +191,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     alternative: signal(new Set<number>()),
     replacement: signal(new Set<number>())
   };
-  /** Relation type the active tab manages — null on the non-link tabs (hides the available-products area). */
+  /** Relation type the active tab manages; null on the non-link tabs (hides the available-products area). */
   activeRelationType = computed<ProductLinkRelationType | null>(() => LINK_TAB_TYPES[this.activeTab()] ?? null);
   activeRelationLabel = computed(() => {
     const type = this.activeRelationType();
@@ -207,7 +207,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   });
   addLinkLabel = computed(() => `Add as ${this.activeRelationLabel().toLowerCase()}`);
   addSelectedLinksLabel = computed(() => `Add selected as ${this.activeRelationLabel().toLowerCase()}`);
-  /** Products already linked with EITHER type — excluded from the available list (unique (parent, child) on the backend). */
+  /** Products already linked with either type. They are excluded from the available list (unique (parent, child) on the backend). */
   linkedChildProductIds = computed(() =>
     new Set([...this.alternativeLinks(), ...this.replacementLinks()].map(l => l.childProductId))
   );
@@ -595,7 +595,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     const parsed = parseFloat(input.value);
     const numValue = isNaN(parsed) ? 0 : Math.max(0, parsed);
     // The model is clamped to >= 0, but a bare [value] binding won't re-write the
-    // input once the model is already 0 — so a typed negative like "-11" stays
+    // input once the model is already 0, so a typed negative like "-11" stays
     // visible. Snap the display back when the user entered a negative. (Valid
     // positive/partial input such as "10." is left alone so decimals still type.)
     if (!isNaN(parsed) && parsed < 0 && input.value !== String(numValue)) {
@@ -816,7 +816,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     this.cdr.markForCheck();
   }
 
-  // Alternative / replacement parts — add actions always target the ACTIVE tab's relation type
+  // Alternative / replacement parts: add actions always target the active tab's relation type
   addSelectedProducts(): void {
     const selected = this.selectedProductIds();
     this.addLinks(this.filteredAvailableProducts().filter(p => selected.has(p.id)));
@@ -1129,7 +1129,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     this.activeImageDropdown.set(null);
   }
 
-  // Gallery upload — shared by the dropzone (filesSelected) and the drop-anywhere grid area.
+  // Gallery upload, shared by the dropzone (filesSelected) and the drop-anywhere grid area.
   uploadImages(files: File[]): void {
     if (!this.product().id) {
       this.toastService.warning('Save the product first to upload images');
@@ -1234,7 +1234,7 @@ export class ProductsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   onGalleryDragLeave(event: DragEvent): void {
-    // dragleave also fires when moving between child elements — only clear when really leaving the area
+    // dragleave also fires when moving between child elements, so only clear when really leaving the area
     const related = event.relatedTarget as Node | null;
     if (related && (event.currentTarget as HTMLElement).contains(related)) return;
     this.isDraggingOverGallery.set(false);

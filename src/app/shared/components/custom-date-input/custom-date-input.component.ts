@@ -76,7 +76,6 @@ export class CustomDateInputComponent implements ControlValueAccessor {
         // Auto-format as user types
         value = this.formatInput(value);
 
-        // Update the input value
         input.value = value;
         this.displayValue = value;
 
@@ -96,7 +95,6 @@ export class CustomDateInputComponent implements ControlValueAccessor {
                     // Valid date - emit ISO string
                     this.onChange(date.toISOString());
                 } else {
-                    // Invalid date
                     this.onChange(null);
                 }
             }

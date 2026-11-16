@@ -71,7 +71,6 @@ export class MobileMenuComponent implements OnInit {
     ) {}
 
     ngOnInit(): void {
-        // Subscribe to user changes
         this.authService.currentUser$
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(user => {
@@ -80,7 +79,6 @@ export class MobileMenuComponent implements OnInit {
                 this.cdr.markForCheck();
             });
 
-        // Initialize with current user
         this.currentUser = this.authService.getCurrentUser();
         this.updateUserDisplay();
 
@@ -142,7 +140,7 @@ export class MobileMenuComponent implements OnInit {
                 this.userFullName = this.currentUser.email;
                 this.userInitials = this.currentUser.email[0].toUpperCase();
             } else {
-                // Partial user (missing name AND email) — never index undefined.
+                // Partial user (missing name AND email): never index undefined.
                 this.userFullName = '';
                 this.userInitials = '?';
             }

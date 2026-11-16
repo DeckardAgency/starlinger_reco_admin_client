@@ -17,11 +17,11 @@ export interface ProductProductLink {
   updatedAt: string;
 }
 
-/** POST payload — the backend requires relationType and enforces unique (parent, child). */
+/** POST payload. The backend requires relationType and enforces unique (parent, child). */
 export type ProductProductLinkCreate =
   Pick<ProductProductLink, 'parentProductId' | 'childProductId' | 'relationType'> & { ord?: number | null };
 
-/** PATCH (merge-patch) payload — only relationType and ord are mutable. */
+/** PATCH (merge-patch) payload. Only relationType and ord are mutable. */
 export type ProductProductLinkUpdate = Partial<Pick<ProductProductLink, 'relationType' | 'ord'>>;
 
 export interface ProductProductLinksCollection {

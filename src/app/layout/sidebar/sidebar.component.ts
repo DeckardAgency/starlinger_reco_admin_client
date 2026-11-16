@@ -85,7 +85,6 @@ export class SidebarComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    // Subscribe to user changes
     this.authService.currentUser$
       .pipe(takeUntil(this.destroy$))
       .subscribe(user => {
@@ -94,7 +93,6 @@ export class SidebarComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       });
 
-    // Initialize with current user
     this.currentUser = this.authService.getCurrentUser();
     this.updateUserDisplay();
 
@@ -143,7 +141,7 @@ export class SidebarComponent implements OnInit, OnDestroy {
     }
 
     // Null-safe: a partial user (e.g. after a failed /api/me or token refresh)
-    // may be missing name AND email — never index into an undefined string, or
+    // may be missing name AND email; never index into an undefined string, or
     // the crash takes down the whole sidebar/layout on every page.
     if (u.firstName && u.lastName) {
       this.userFullName = `${u.firstName} ${u.lastName}`;
@@ -213,17 +211,11 @@ export class SidebarComponent implements OnInit, OnDestroy {
            !this.authService.hasRole(USER_ROLES.ADMIN);
   }
 
-  /**
-   * Navigate to company profile page
-   */
   navigateToCompany(): void {
     this.router.navigate(['/customer-admin/company']);
     this.isUserDropdownOpen.set(false);
   }
 
-  /**
-   * Navigate to settings page
-   */
   navigateToSettings(): void {
     this.router.navigate(['/customer-admin/settings']);
     this.isUserDropdownOpen.set(false);
@@ -238,9 +230,6 @@ export class SidebarComponent implements OnInit, OnDestroy {
     this.isUserDropdownOpen.set(false);
   }
 
-  /**
-   * Get the correct support link based on user role
-   */
   getSupportLink(): string {
     if (this.isAdmin) {
       return '/admin/support-tickets/list';
@@ -251,9 +240,6 @@ export class SidebarComponent implements OnInit, OnDestroy {
     }
   }
 
-  /**
-   * Get the correct documentation link based on user role
-   */
   getDocumentationLink(): string {
     if (this.isAdmin) {
       return '/admin/documentation/list';
@@ -264,9 +250,6 @@ export class SidebarComponent implements OnInit, OnDestroy {
     }
   }
 
-  /**
-   * Navigate to customer settings page
-   */
   navigateToCustomerSettings(): void {
     this.router.navigate(['/customer/settings']);
     this.isUserDropdownOpen.set(false);

@@ -1,7 +1,6 @@
 import { BasePage } from './base.page';
 
 export class LoginPage extends BasePage {
-  // Selectors
   private emailInput = 'input[type="email"], input[name="email"], input[formcontrolname="email"]';
   private passwordInput = 'input[type="password"], input[name="password"], input[formcontrolname="password"]';
   private submitButton = 'button[type="submit"]';
@@ -35,7 +34,6 @@ export class LoginPage extends BasePage {
     await this.page.waitForURL(/\/(admin|dashboard)/, { timeout: 20000 }).catch(async () => {
       // If timeout, check if we're already logged in
       if (this.page.url().includes('/login')) {
-        // Try login again
         await this.login(email, password);
         await this.page.waitForURL(/\/(admin|dashboard)/, { timeout: 15000 });
       }

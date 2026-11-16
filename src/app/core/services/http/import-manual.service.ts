@@ -25,9 +25,6 @@ export class ImportManualService extends BaseHttpService {
   private readonly statusEndpoint = `${this.apiUrl}/import_manual_statuses`;
   private readonly typeEndpoint = `${this.apiUrl}/import_manual_types`;
 
-  /**
-   * Get paginated list of import manuals
-   */
   getImportManuals(
     page: number = 1,
     itemsPerPage: number = 30,
@@ -56,60 +53,36 @@ export class ImportManualService extends BaseHttpService {
     return this.getWithJsonLd<ImportManualsCollection>(this.endpoint, params);
   }
 
-  /**
-   * Get a single import manual by ID
-   */
   getImportManual(id: string): Observable<ImportManual> {
     return this.getWithJsonLd<ImportManual>(`${this.endpoint}/${id}`);
   }
 
-  /**
-   * Create a new import manual
-   */
   createImportManual(data: Partial<ImportManual>): Observable<ImportManual> {
     return this.postWithJsonLd<ImportManual>(this.endpoint, data);
   }
 
-  /**
-   * Update an existing import manual
-   */
   updateImportManual(id: string, data: Partial<ImportManual>): Observable<ImportManual> {
     return this.patchWithJsonLd<ImportManual>(`${this.endpoint}/${id}`, data);
   }
 
-  /**
-   * Delete an import manual
-   */
   deleteImportManual(id: string): Observable<void> {
     return this.deleteWithJsonLd<void>(`${this.endpoint}/${id}`);
   }
 
-  /**
-   * Get all import manual statuses
-   */
   getStatuses(): Observable<ImportManualStatusesCollection> {
     const params = this.buildParams({ itemsPerPage: 100 });
     return this.getWithJsonLd<ImportManualStatusesCollection>(this.statusEndpoint, params);
   }
 
-  /**
-   * Get a single status by ID
-   */
   getStatus(id: string): Observable<ImportManualStatus> {
     return this.getWithJsonLd<ImportManualStatus>(`${this.statusEndpoint}/${id}`);
   }
 
-  /**
-   * Get all import manual types
-   */
   getTypes(): Observable<ImportManualTypesCollection> {
     const params = this.buildParams({ itemsPerPage: 100 });
     return this.getWithJsonLd<ImportManualTypesCollection>(this.typeEndpoint, params);
   }
 
-  /**
-   * Get a single type by ID
-   */
   getType(id: string): Observable<ImportManualType> {
     return this.getWithJsonLd<ImportManualType>(`${this.typeEndpoint}/${id}`);
   }

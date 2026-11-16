@@ -123,7 +123,7 @@ export class AdminModulePage extends BasePage {
       await expect(confirmBtn).toBeVisible({ timeout: 5000 });
       await confirmBtn.click();
     } catch {
-      // No custom dialog — native confirm() was handled by acceptNextDialog()
+      // No custom dialog: native confirm() was handled by acceptNextDialog()
     }
     // For native dialog: response arrives immediately after auto-accept
     // For custom dialog: response arrives after Confirm click
@@ -196,13 +196,13 @@ export class AdminModulePage extends BasePage {
 
   // ==================== Form View ====================
 
-  /** "Save" button (primary) — behaviour varies by module */
+  /** "Save" button (primary); behaviour varies by module */
   get saveButton(): Locator {
     // Products uses section-header instead of ui-detail-header
     return this.page.locator('ui-detail-header button.btn--primary, .section-header button.btn--primary').first();
   }
 
-  /** "Save and continue" button — behaviour varies by module */
+  /** "Save and continue" button; behaviour varies by module */
   get saveAndGoToListButton(): Locator {
     // Match button in header area only (not mobile footer which has the same text)
     return this.page.locator('ui-detail-header, .section-header').first()
@@ -263,7 +263,7 @@ export class AdminModulePage extends BasePage {
       const sel = selects.nth(i);
       const trigger = sel.locator('.ui-select__trigger');
       if (await trigger.isVisible().catch(() => false)) {
-        // Dispatch click directly on trigger via JS — guaranteed to fire Angular's handler
+        // Dispatch click directly on trigger via JS: guaranteed to fire Angular's handler
         // regardless of any overlapping elements from a previous dropdown animation
         await trigger.dispatchEvent('click');
         await this.page.waitForTimeout(200);
@@ -271,7 +271,7 @@ export class AdminModulePage extends BasePage {
         const dropdown = sel.locator('.ui-select__dropdown');
         const dropdownVisible = await dropdown.isVisible({ timeout: 3000 }).catch(() => false);
         if (!dropdownVisible) {
-          // Retry once — dropdown might not have opened due to timing
+          // Retry once: dropdown might not have opened due to timing
           await trigger.dispatchEvent('click');
           const retryVisible = await dropdown.isVisible({ timeout: 3000 }).catch(() => false);
           if (!retryVisible) continue;
@@ -288,7 +288,7 @@ export class AdminModulePage extends BasePage {
           });
           await this.page.waitForTimeout(200);
         } else {
-          // No options available — close dropdown and continue
+          // No options available: close dropdown and continue
           await this.page.keyboard.press('Escape');
           await dropdown.waitFor({ state: 'hidden', timeout: 1000 }).catch(() => {});
         }
@@ -352,7 +352,7 @@ export class AdminModulePage extends BasePage {
 
   /**
    * Click Save, wait for the API response to succeed, then verify navigation to list.
-   * NO error swallowing — if the API returns 4xx/5xx, the test fails.
+   * Errors are not swallowed: if the API returns 4xx/5xx, the test fails.
    */
   async saveAndExpectList() {
     // Set up the listener BEFORE clicking, filtered to write methods only
@@ -369,7 +369,7 @@ export class AdminModulePage extends BasePage {
       // "Save and continue" navigates to list automatically
       await this.saveAndGoToListButton.click();
     } else {
-      // Modules without "Save and continue" — click "Save" (stays on form)
+      // Modules without "Save and continue": click "Save" (stays on form)
       await this.saveButton.click();
     }
 
@@ -506,7 +506,7 @@ export const MODULE_CONFIGS: Record<string, ModuleConfig> = {
     primaryField: 'name',
     // "Save" goes to list; "Save and continue" stays on edit (reversed convention)
     hasSaveAndContinue: false,
-    // Table shows Date/Surcharge/Delivery Type — name not displayed
+    // Table shows Date/Surcharge/Delivery Type; name not displayed
     verifyInList: false,
     formFields: [
       { name: 'surcharge', placeholder: '0.0000', type: 'number', fieldIndex: 0 },

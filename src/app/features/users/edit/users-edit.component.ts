@@ -158,7 +158,7 @@ export class UsersEditComponent implements OnInit {
     });
   }
 
-  /** False when the loaded user holds no functional role (ROLE_USER only) — see the banner. */
+  /** False when the loaded user holds no functional role (ROLE_USER only); see the banner. */
   loadedUserHasRole = signal(true);
 
   private mapUserToAdminUser(user: User): AdminUser {
@@ -332,7 +332,7 @@ export class UsersEditComponent implements OnInit {
     const user = this.user();
 
     // New user without a password: send an invitation email instead of creating
-    // the account directly — the user picks their own password via the link.
+    // the account directly: the user picks their own password via the link.
     if (!this.isEditMode() && !this.password()) {
       this.isSaving.set(true);
       this.userService.inviteUser({

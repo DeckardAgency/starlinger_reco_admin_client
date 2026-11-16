@@ -5,20 +5,12 @@ import { map } from 'rxjs/operators';
 import { environment } from '@env/environment';
 import { normalizeHydraCollection, NormalizedCollection } from '@models/api/hydra-api.model';
 
-/**
- * Base HTTP Service
- *
- * Provides common HTTP functionality for all API services.
- * Eliminates duplicate header creation and URL building logic.
- */
+/** Common HTTP helpers (headers, params, URL building) shared by the API services. */
 @Injectable()
 export abstract class BaseHttpService {
   protected http = inject(HttpClient);
   protected apiUrl = `${environment.apiBaseUrl}${environment.apiPath}`;
 
-  /**
-   * Get standard JSON-LD headers for Hydra API
-   */
   protected getJsonLdHeaders(): HttpHeaders {
     return new HttpHeaders()
       .set('Content-Type', 'application/ld+json')
@@ -34,9 +26,6 @@ export abstract class BaseHttpService {
       .set('Accept', 'application/ld+json');
   }
 
-  /**
-   * GET request with JSON-LD headers
-   */
   protected getWithJsonLd<T>(url: string, params?: HttpParams): Observable<T> {
     return this.http.get<T>(url, {
       headers: this.getJsonLdHeaders(),
@@ -44,18 +33,12 @@ export abstract class BaseHttpService {
     });
   }
 
-  /**
-   * POST request with JSON-LD headers
-   */
   protected postWithJsonLd<T>(url: string, body: unknown): Observable<T> {
     return this.http.post<T>(url, body, {
       headers: this.getJsonLdHeaders()
     });
   }
 
-  /**
-   * PUT request with JSON-LD headers
-   */
   protected putWithJsonLd<T>(url: string, body: unknown): Observable<T> {
     return this.http.put<T>(url, body, {
       headers: this.getJsonLdHeaders()
@@ -71,25 +54,16 @@ export abstract class BaseHttpService {
     });
   }
 
-  /**
-   * DELETE request with JSON-LD headers
-   */
   protected deleteWithJsonLd<T>(url: string): Observable<T> {
     return this.http.delete<T>(url, {
       headers: this.getJsonLdHeaders()
     });
   }
 
-  /**
-   * Simple DELETE request
-   */
   protected delete<T>(url: string): Observable<T> {
     return this.http.delete<T>(url);
   }
 
-  /**
-   * GET request for PDF export
-   */
   protected getPdf(url: string): Observable<Blob> {
     return this.http.get(url, {
       headers: new HttpHeaders({
@@ -99,9 +73,6 @@ export abstract class BaseHttpService {
     });
   }
 
-  /**
-   * POST FormData for file uploads
-   */
   protected postFormData<T>(
     url: string,
     formData: FormData,
@@ -163,9 +134,6 @@ export abstract class BaseHttpService {
     return httpParams;
   }
 
-  /**
-   * Build params for user filtering
-   */
   protected buildUserFilterParams(
     email: string,
     filters?: {
@@ -187,16 +155,10 @@ export abstract class BaseHttpService {
     return params;
   }
 
-  /**
-   * Normalize Hydra collection response
-   */
   protected normalizeHydraCollection<T>(response: Record<string, unknown>): NormalizedCollection<T> {
     return normalizeHydraCollection<T>(response);
   }
 
-  /**
-   * Transform collection items
-   */
   protected transformCollection<T, R = T>(
     source: Observable<NormalizedCollection<T>>,
     transform: (item: T) => R
@@ -209,23 +171,14 @@ export abstract class BaseHttpService {
     );
   }
 
-  /**
-   * Build IRI for a resource
-   */
   protected buildIri(resource: string, id: string): string {
     return `${this.apiUrl}/${resource}/${id}`;
   }
 
-  /**
-   * Build client-specific URL
-   */
   protected buildClientUrl(clientId: string, ...segments: string[]): string {
     return this.buildUrl('client', clientId, ...segments);
   }
 
-  /**
-   * Build URL with path segments
-   */
   protected buildUrl(...segments: string[]): string {
     return `${this.apiUrl}/${segments.join('/')}`;
   }

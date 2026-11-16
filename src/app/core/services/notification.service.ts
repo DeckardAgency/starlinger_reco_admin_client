@@ -16,11 +16,6 @@ export class NotificationService {
 
     constructor() {}
 
-    /**
-     * Show a success notification
-     * @param message The message to display
-     * @param duration How long to show the notification (in ms), defaults to 3000ms
-     */
     success(message: string, duration: number = 3000): void {
         this.show({
             message,
@@ -29,11 +24,6 @@ export class NotificationService {
         });
     }
 
-    /**
-     * Show an error notification
-     * @param message The message to display
-     * @param duration How long to show the notification (in ms), defaults to 5000ms
-     */
     error(message: string, duration: number = 5000): void {
         this.show({
             message,
@@ -42,11 +32,6 @@ export class NotificationService {
         });
     }
 
-    /**
-     * Show an info notification
-     * @param message The message to display
-     * @param duration How long to show the notification (in ms), defaults to 3000ms
-     */
     info(message: string, duration: number = 3000): void {
         this.show({
             message,
@@ -55,11 +40,6 @@ export class NotificationService {
         });
     }
 
-    /**
-     * Show a warning notification
-     * @param message The message to display
-     * @param duration How long to show the notification (in ms), defaults to 4000ms
-     */
     warning(message: string, duration: number = 4000): void {
         this.show({
             message,
@@ -68,10 +48,6 @@ export class NotificationService {
         });
     }
 
-    /**
-     * Show a notification
-     * @param notification The notification object to emit
-     */
     private show(notification: Notification): void {
         this.notificationSubject.next(notification);
     }

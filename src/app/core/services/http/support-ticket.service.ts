@@ -19,9 +19,6 @@ export class SupportTicketService {
 
   constructor(private http: HttpClient) {}
 
-  /**
-   * Get support tickets with pagination, sorting and filtering
-   */
   getSupportTickets(
     page: number = 1,
     sortField?: string,
@@ -31,31 +28,26 @@ export class SupportTicketService {
   ): Observable<TransformedSupportTicketsResponse> {
     let params = new HttpParams().set('page', page.toString());
 
-    // Add sorting parameters
     if (sortField && sortDirection) {
       params = params.set(`order[${sortField}]`, sortDirection);
     }
 
-    // Add search parameters
     if (searchParams['query']) {
       params = params.set('subject', searchParams['query']);
     }
 
-    // Add status filters if provided
     if (filters.status && filters.status.length > 0) {
       filters.status.forEach(status => {
         params = params.append('status[]', status);
       });
     }
 
-    // Add urgency filters if provided
     if (filters.urgency && filters.urgency.length > 0) {
       filters.urgency.forEach(urgency => {
         params = params.append('urgency[]', urgency);
       });
     }
 
-    // Add any other search parameters
     Object.keys(searchParams).forEach(key => {
       if (key !== 'query') {
         params = params.set(key, searchParams[key]);
@@ -81,9 +73,6 @@ export class SupportTicketService {
     );
   }
 
-  /**
-   * Get a single support ticket by ID
-   */
   getSupportTicketById(id: string): Observable<SupportTicket> {
     return this.http.get<SupportTicket>(`${this.apiUrl}/${id}`, this.httpOptions);
   }
@@ -107,10 +96,9 @@ export class SupportTicketService {
   /**
    * Create a new support ticket.
    *
-   * The backend's POST /support_tickets only accepts multipart/form-data
-   * (see SupportTicket entity inputFormats config), so we send FormData here
-   * even when there's no file attachment. Letting the browser set the
-   * Content-Type header automatically (with the boundary) is required.
+   * POST /support_tickets only accepts multipart/form-data, so FormData is sent even
+   * without a file attachment. The browser must set the Content-Type header itself
+   * (it adds the boundary).
    */
   createSupportTicket(ticketData: Partial<SupportTicket>): Observable<SupportTicket> {
     const formData = new FormData();
@@ -127,9 +115,6 @@ export class SupportTicketService {
     });
   }
 
-  /**
-   * Extract total pages from pagination view
-   */
   private extractTotalPages(response: SupportTicketsResponse): number {
     if (!response.view?.last) {
       return 1;

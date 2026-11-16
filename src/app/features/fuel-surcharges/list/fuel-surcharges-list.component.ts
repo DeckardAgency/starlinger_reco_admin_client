@@ -135,7 +135,7 @@ export class FuelSurchargesListComponent implements OnInit, AfterViewInit {
     ).subscribe(response => {
       if (response) {
         const { surcharges, deliveryTypes } = response;
-        // Build a map of delivery type IRI → name
+        // Build a map of delivery type IRI to name
         const dtMap = new Map<string, string>();
         for (const dt of deliveryTypes.member || []) {
           dtMap.set(`/api/v1/delivery_types/${dt.id}`, dt.name || `Type ${dt.id}`);

@@ -1,7 +1,6 @@
 import { User } from '@models/auth.model';
 import { PaginationLinks } from '@models/pagination.model';
 
-// Address interface for client addresses
 export interface ClientAddress {
     '@context'?: string;
     '@id'?: string;
@@ -55,7 +54,6 @@ export interface UpdateAddressDto {
     email?: string;
 }
 
-// Base Client interface
 export interface Client {
     '@context'?: string;
     '@id': string;
@@ -93,7 +91,7 @@ export interface ClientDetail extends Client {
     users?: ClientUser[];
     productPrices?: ProductPrice[];
     addresses?: ClientAddress[];
-    // Clients managed by this agent — serialized as IRIs (client:read:details)
+    // Clients managed by this agent, serialized as IRIs (client:read:details)
     managedClients?: string[] | Client[];
     // Read-only id/name/code of the managed clients (client:read:details), so the
     // UI can label them without fetching the whole client list.
@@ -106,7 +104,6 @@ export interface ManagedClientSummary {
     code: string;
 }
 
-// User reference within Client
 export interface ClientUser {
     '@context'?: string;
     '@id': string;
@@ -128,7 +125,6 @@ export interface ProductPrice {
     discountPercentage: number;
 }
 
-// Client collection response
 export interface ClientsResponse {
     '@context'?: string;
     '@id'?: string;

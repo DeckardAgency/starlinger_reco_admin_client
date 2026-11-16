@@ -39,13 +39,13 @@ export class FileUploadComponent {
   @Input() accept = '*';
   @Input() multiple = false;
   @Input() maxSize = 10 * 1024 * 1024; // 10MB default
-  /** Cap on the files kept in the list (when shown) — otherwise on the files of a single selection. */
+  /** Cap on the files kept in the list when it is shown, otherwise on the files of a single selection. */
   @Input() maxFiles = 5;
   @Input() label = 'Upload files';
   @Input() hint = '';
   @Input() error = '';
   @Input() disabled = false;
-  /** Set to false when the parent renders the files itself (e.g. a gallery) — the dropzone then only emits. */
+  /** Set to false when the parent renders the files itself (e.g. a gallery); the dropzone then only emits. */
   @Input() showFileList = true;
 
   @Output() filesSelected = new EventEmitter<File[]>();

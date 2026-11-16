@@ -9,8 +9,7 @@ export class BasePage {
 
   /**
    * Wait for an API response matching the URL pattern and assert it succeeded.
-   * Unlike the old version, this does NOT swallow errors — if the API call
-   * fails or never happens, the test fails.
+   * Errors are not swallowed: if the API call fails or never happens, the test fails.
    */
   async waitForApiSuccess(urlPattern: string, method?: string): Promise<Response> {
     const response = await this.page.waitForResponse(

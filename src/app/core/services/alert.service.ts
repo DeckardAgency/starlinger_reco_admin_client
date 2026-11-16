@@ -54,9 +54,6 @@ export class AlertService {
         });
     }
 
-    /**
-     * Show a success alert
-     */
     success(message: string, title?: string): Promise<any> {
         return this.show({
             title: title || 'Success',
@@ -66,9 +63,6 @@ export class AlertService {
         });
     }
 
-    /**
-     * Show an error alert
-     */
     error(message: string, title?: string): Promise<any> {
         return this.show({
             title: title || 'Error',
@@ -78,9 +72,6 @@ export class AlertService {
         });
     }
 
-    /**
-     * Show a warning alert
-     */
     warning(message: string, title?: string): Promise<any> {
         return this.show({
             title: title || 'Warning',
@@ -90,9 +81,6 @@ export class AlertService {
         });
     }
 
-    /**
-     * Show an info alert
-     */
     info(message: string, title?: string): Promise<any> {
         return this.show({
             title: title || 'Information',
@@ -102,10 +90,6 @@ export class AlertService {
         });
     }
 
-    /**
-     * Show a confirmation dialog
-     * Returns true if confirmed, false if cancelled
-     */
     /**
      * Prompt-style dialog with a text input. Resolves with the entered string,
      * or null when cancelled/dismissed.
@@ -135,9 +119,6 @@ export class AlertService {
         });
     }
 
-    /**
-     * Close the current alert
-     */
     close(): void {
         this.alertSubject.next(null);
     }

@@ -50,7 +50,6 @@ test.describe('Users CRUD', () => {
   test('3. should create a new user', async ({ page }) => {
     await modulePage.gotoCreate();
 
-    // Fill user details
     await page.locator('input[placeholder="Enter first name"]').fill(testData.firstName);
     await page.locator('input[placeholder="Enter last name"]').fill(testData.lastName);
     await page.locator('input[placeholder="Enter email"]').fill(testData.email);
@@ -72,7 +71,7 @@ test.describe('Users CRUD', () => {
   test('4. should navigate to edit page via actions dropdown', async ({ page }) => {
     await modulePage.gotoList();
 
-    // Find the E2E test record — never edit production data
+    // Find the E2E test record; never edit production data
     const rowIndex = await modulePage.findRowWithText('E2E');
     test.skip(rowIndex === -1, 'No test user found to edit');
 
@@ -87,7 +86,7 @@ test.describe('Users CRUD', () => {
   test('5. should edit an existing user', async ({ page }) => {
     await modulePage.gotoList();
 
-    // Find the E2E test record — never edit production data
+    // Find the E2E test record; never edit production data
     const rowIndex = await modulePage.findRowWithText('E2E');
     test.skip(rowIndex === -1, 'No test user found to edit');
 
@@ -97,7 +96,6 @@ test.describe('Users CRUD', () => {
     const firstNameInput = page.locator('input[placeholder="Enter first name"]');
     await expect(firstNameInput).toBeVisible();
 
-    // Modify first name
     await firstNameInput.fill(`E2E_Edited_${Date.now()}`);
 
     // Click save (known issue: PATCH may not fire for some modules)
@@ -125,7 +123,7 @@ test.describe('Users CRUD', () => {
   test('7. should search/filter users', async ({ page }) => {
     await modulePage.gotoList();
 
-    // Search is client-side — no API wait needed
+    // Search is client-side: no API wait needed
     await modulePage.search('admin');
 
     await expect(page).toHaveURL(/\/users\/list/);

@@ -71,7 +71,7 @@ export class CalendarComponent implements OnInit, OnDestroy, AfterViewInit, OnCh
   @Input() selectedDate: Date | null = null;
   @Input() startDate: Date | null = null;
   @Input() endDate: Date | null = null;
-  @Input() monthsToShow: 1 | 2 = 2; // New input for number of months
+  @Input() monthsToShow: 1 | 2 = 2;
 
   // Date restriction inputs
   @Input() minDate: Date | null = null;
@@ -182,7 +182,7 @@ export class CalendarComponent implements OnInit, OnDestroy, AfterViewInit, OnCh
   }
 
   private initFocusTrap(): void {
-    // Focus trap is now handled in the global keydown listener
+    // Focus trapping is handled by the global keydown listener
     this.updateFocusableElements();
   }
 
@@ -342,9 +342,7 @@ export class CalendarComponent implements OnInit, OnDestroy, AfterViewInit, OnCh
         // We're in the middle of selecting a new range
         isRangeStart = this.isSameDay(date, this.startDate);
 
-        // Set isActiveRangeStart when this is the start date and no end date is selected yet
-        // This provides enhanced visual feedback to indicate that a range selection is in progress
-        // and helps users understand they need to select an end date to complete the range
+        // Marks the start date while no end date is selected yet, so the template can show a range in progress
         isActiveRangeStart = isRangeStart && this.selectionInProgress();
 
         if (hoverTime && isCurrentMonth && !isDisabled) {

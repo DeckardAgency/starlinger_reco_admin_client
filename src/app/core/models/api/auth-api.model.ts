@@ -1,7 +1,4 @@
-/**
- * API interfaces for Authentication
- * Moved from auth.service.ts to follow Angular best practices
- */
+/** API interfaces for authentication. */
 
 /** Response from login endpoint */
 export interface AuthResponse {

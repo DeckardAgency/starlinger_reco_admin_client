@@ -8,8 +8,8 @@ import { cleanupE2ERecords } from './fixtures/api-cleanup';
  * Tests: Countries, Warehouses, Delivery Types, Payment Types, Tax Types,
  *        Discounts, Product Groups, Delivery Prices, Packaging Prices, Fuel Surcharges
  *
- * Key principle: NO silent error swallowing. Every assertion is real.
- * If a form field doesn't exist, the API fails, or data doesn't persist — the test FAILS.
+ * Errors are never swallowed: if a form field doesn't exist, the API fails or
+ * data doesn't persist, the test fails.
  */
 
 const SIMPLE_CRUD_MODULES = [
@@ -30,10 +30,10 @@ for (const moduleKey of SIMPLE_CRUD_MODULES) {
   if (!config) continue;
 
   test.describe(`${config.name} CRUD`, () => {
-    // Tests are sequential: create → verify → edit → delete
+    // Tests are sequential: create, verify, edit, delete
     test.describe.configure({ mode: 'serial' });
 
-    // Unique identifier for this test run — used to find/verify test records
+    // Unique identifier for this test run, used to find/verify test records
     const testId = `E2E_${Date.now()}`;
     let modulePage: AdminModulePage;
 
@@ -74,22 +74,22 @@ for (const moduleKey of SIMPLE_CRUD_MODULES) {
     test(`3. should create a new ${config.name.toLowerCase().slice(0, -1)}`, async ({ page }) => {
       await modulePage.gotoCreate();
 
-      // Fill each form field — NO try/catch, NO if(isVisible) guards.
-      // If a field doesn't exist, the test fails. That's the point.
+      // Fill each form field without try/catch or isVisible guards:
+      // a missing field must fail the test.
       for (const field of config.formFields) {
         if (field.type === 'select' || field.type === 'toggle') continue;
 
         // Generate appropriate values based on field name/constraints
         let value: string;
         if (field.type === 'number') {
-          // Use small, valid numbers — large random values may fail API validation
+          // Use small, valid numbers: large random values may fail API validation
           value = '1';
         } else if (field.name === 'date') {
           value = '2026-01-15';
         } else if (field.name === 'name' || field.name === 'contactPerson') {
           value = testId;
         } else if (field.name === 'code') {
-          // Country codes are exactly 2 chars — use letter+digit for 260 possible values
+          // Country codes are exactly 2 chars: use letter+digit for 260 possible values
           const ts = Date.now();
           value = String.fromCharCode(65 + (ts % 26)) + String(ts % 10);
         } else if (field.name === 'iso3Code') {
@@ -123,7 +123,7 @@ for (const moduleKey of SIMPLE_CRUD_MODULES) {
     test(`4. should navigate to edit page via actions dropdown`, async ({ page }) => {
       await modulePage.gotoList();
 
-      // Find the E2E test record — never edit production data
+      // Find the E2E test record; never edit production data
       const rowIndex = await modulePage.findRowWithText('E2E');
       test.skip(rowIndex === -1, `No test ${config.name.toLowerCase()} found to edit`);
 
@@ -137,13 +137,13 @@ for (const moduleKey of SIMPLE_CRUD_MODULES) {
     test(`5. should edit an existing ${config.name.toLowerCase().slice(0, -1)}`, async ({ page }) => {
       await modulePage.gotoList();
 
-      // Find the E2E test record — never edit production data
+      // Find the E2E test record; never edit production data
       const rowIndex = await modulePage.findRowWithText('E2E');
       test.skip(rowIndex === -1, `No test ${config.name.toLowerCase()} found to edit`);
 
       await modulePage.clickEdit(rowIndex);
 
-      // Modify the first text field — use a fresh value to avoid accumulation from previous runs
+      // Modify the first text field: use a fresh value to avoid accumulation from previous runs
       const firstField = config.formFields.find(f => f.type !== 'number' && f.type !== 'select' && f.type !== 'toggle' && f.type !== 'textarea' && f.name !== 'date');
       if (firstField) {
         const editedValue = `E2E_Edited_${Date.now()}`;
@@ -162,7 +162,7 @@ for (const moduleKey of SIMPLE_CRUD_MODULES) {
 
       const rowText = await modulePage.tableRows.nth(rowIndex).textContent();
 
-      // Delete uses window.confirm() — handled by acceptNextDialog()
+      // Delete uses window.confirm(), handled by acceptNextDialog()
       await modulePage.clickDeleteAndConfirm(rowIndex);
 
       // VERIFY: The deleted row is gone

@@ -25,7 +25,6 @@ export class LoginModalService {
   }
 
   open(): void {
-    // Only open if not authenticated
     if (!this.authService.isAuthenticated()) {
       this.isOpenSubject.next(true);
     }
@@ -37,7 +36,6 @@ export class LoginModalService {
 
   toggle(): void {
     const newState = !this.isOpenSubject.value;
-    // Only allow opening if not authenticated
     if (newState && !this.authService.isAuthenticated() || !newState) {
       this.isOpenSubject.next(newState);
     }

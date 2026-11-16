@@ -1,9 +1,6 @@
 import { Injectable } from '@angular/core';
 import { environment } from '@env/environment';
 
-/**
- * Log levels for controlling output
- */
 export enum LogLevel {
   DEBUG = 0,
   INFO = 1,
@@ -34,7 +31,6 @@ export class LoggerService {
   private enableSourceLocation: boolean = !environment.production;
 
   constructor() {
-    // Set log level based on environment
     this.logLevel = environment.production ? LogLevel.WARN : LogLevel.DEBUG;
   }
 
@@ -46,23 +42,14 @@ export class LoggerService {
     this.log(LogLevel.DEBUG, message, args);
   }
 
-  /**
-   * Log an informational message
-   */
   info(message: string, ...args: unknown[]): void {
     this.log(LogLevel.INFO, message, args);
   }
 
-  /**
-   * Log a warning message
-   */
   warn(message: string, ...args: unknown[]): void {
     this.log(LogLevel.WARN, message, args);
   }
 
-  /**
-   * Log an error message
-   */
   error(message: string, error?: unknown, ...args: unknown[]): void {
     if (error) {
       this.log(LogLevel.ERROR, message, [error, ...args]);
@@ -71,34 +58,22 @@ export class LoggerService {
     }
   }
 
-  /**
-   * Set the minimum log level
-   */
   setLogLevel(level: LogLevel): void {
     this.logLevel = level;
   }
 
-  /**
-   * Enable or disable timestamps in log output
-   */
   setTimestamps(enabled: boolean): void {
     this.enableTimestamps = enabled;
   }
 
-  /**
-   * Core logging method
-   */
   private log(level: LogLevel, message: string, args: unknown[]): void {
-    // Don't log if below minimum level
     if (level < this.logLevel) {
       return;
     }
 
-    // Build the log message
     const prefix = this.buildPrefix(level);
     const fullMessage = `${prefix}${message}`;
 
-    // Output to console based on level
     switch (level) {
       case LogLevel.DEBUG:
         if (args.length > 0) {
@@ -134,19 +109,14 @@ export class LoggerService {
     }
   }
 
-  /**
-   * Build log prefix with timestamp and level
-   */
   private buildPrefix(level: LogLevel): string {
     const parts: string[] = [];
 
-    // Add timestamp if enabled
     if (this.enableTimestamps) {
       const timestamp = new Date().toISOString();
       parts.push(`[${timestamp}]`);
     }
 
-    // Add level
     const levelName = LogLevel[level];
     parts.push(`[${levelName}]`);
 

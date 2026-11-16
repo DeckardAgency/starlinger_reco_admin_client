@@ -4,7 +4,6 @@ import { Observable, map, catchError, of, shareReplay } from 'rxjs';
 import { environment } from '@env/environment';
 import { LoggerService } from '@core/services/logger.service';
 
-// Generic lookup item interface
 export interface LookupItem {
     id: number;
     name: string;
@@ -43,9 +42,6 @@ export class LookupService {
 
     constructor(private http: HttpClient, private logger: LoggerService) {}
 
-    /**
-     * Get all contact titles
-     */
     getContactTitles(): Observable<LookupItem[]> {
         if (!this.contactTitles$) {
             this.contactTitles$ = this.http.get<CollectionResponse<ContactTitleResponse>>(
@@ -68,9 +64,6 @@ export class LookupService {
         return this.contactTitles$;
     }
 
-    /**
-     * Get all departments
-     */
     getDepartments(): Observable<LookupItem[]> {
         if (!this.departments$) {
             this.departments$ = this.http.get<CollectionResponse<DepartmentResponse>>(
@@ -114,12 +107,9 @@ export class LookupService {
         this.departments$ = null;
     }
 
-    /**
-     * Transform API response to LookupItem array
-     */
     private transformToLookupItems(items: { id: number; name: string | null }[]): LookupItem[] {
         return items
-            .filter(item => item.name) // Filter out items without names
+            .filter(item => item.name)
             .map(item => ({
                 id: item.id,
                 name: item.name!

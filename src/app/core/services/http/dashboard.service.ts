@@ -42,9 +42,6 @@ export class DashboardService {
 
     constructor(private http: HttpClient, private logger: LoggerService) {}
 
-    /**
-     * Get recent orders for dashboard
-     */
     getRecentOrders(limit: number = 5): Observable<DashboardOrder[]> {
         const params = new HttpParams()
             .set('itemsPerPage', limit.toString())
@@ -60,9 +57,6 @@ export class DashboardService {
         );
     }
 
-    /**
-     * Get order status distribution for dashboard chart
-     */
     getOrderStatusDistribution(): Observable<OrderStatusDistributionResponse> {
         return this.http.get<OrderStatusDistributionResponse>(
             `${this.apiUrl}/api/v1/dashboard/order-status-distribution`
@@ -77,9 +71,6 @@ export class DashboardService {
         );
     }
 
-    /**
-     * Get status label for display
-     */
     getStatusLabel(status: string): string {
         const statusLabels: Record<string, string> = {
             'draft': 'Draft',
@@ -96,9 +87,6 @@ export class DashboardService {
         return statusLabels[status] || status;
     }
 
-    /**
-     * Get status color class
-     */
     getStatusClass(status: string): string {
         const statusClasses: Record<string, string> = {
             'draft': 'status--draft',

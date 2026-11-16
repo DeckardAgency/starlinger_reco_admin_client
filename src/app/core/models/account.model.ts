@@ -1,7 +1,7 @@
 /**
- * Which admin section a company belongs to. A company is EITHER a customer
- * (orders for itself) OR an agent (orders on behalf of the customers it manages,
- * never for itself) — i.e. the Client API's `isClientAgent` flag.
+ * Which admin section a company belongs to. A company is either a customer
+ * (orders for itself) or an agent (orders on behalf of the customers it manages,
+ * never for itself). This is the Client API's `isClientAgent` flag.
  */
 export type AccountKind = 'customer' | 'agent';
 
@@ -12,7 +12,7 @@ export interface Account {
   name: string;
   email: string;
   status: 'active' | 'inactive';
-  // Server-computed; false = no active delivery address → users cannot place orders
+  // Server-computed; false means no active delivery address, so users cannot place orders
   hasActiveDeliveryAddress?: boolean;
   purchaseLimit?: number;
   amountSpent?: number;

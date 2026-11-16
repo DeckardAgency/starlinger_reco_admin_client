@@ -5,11 +5,10 @@ import { routes } from './app.routes';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { AuthInterceptor } from '@core/auth/auth.interceptor';
 
-// Build providers array for HTTP interceptors
 function getHttpInterceptorProviders(): Provider[] {
   const providers: Provider[] = [];
 
-  // Add auth interceptor for JWT token handling
+  // Sends cookies with API requests and refreshes the session on a 401
   providers.push({
     provide: HTTP_INTERCEPTORS,
     useClass: AuthInterceptor,

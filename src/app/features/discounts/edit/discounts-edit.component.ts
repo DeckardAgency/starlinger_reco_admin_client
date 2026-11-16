@@ -181,8 +181,8 @@ export class DiscountsEditComponent implements OnInit, OnDestroy, AfterViewInit 
   ) {}
 
   ngOnInit(): void {
-    // Server-side client typeahead for the Clients select (instead of loading
-    // 500 clients up front). switchMap cancels in-flight lookups.
+    // Server-side client typeahead for the Clients select, so the full client
+    // list is never loaded up front. switchMap cancels in-flight lookups.
     this.clientSearch$.pipe(
       debounceTime(300),
       distinctUntilChanged(),
@@ -323,7 +323,7 @@ export class DiscountsEditComponent implements OnInit, OnDestroy, AfterViewInit 
           return;
         }
 
-        // Build a map of productId → productDiscountId
+        // Build a map of productId to productDiscountId
         const pdMap = new Map<number, number>();
         productDiscounts.forEach(pd => {
           if (pd.productId != null) pdMap.set(pd.productId, pd.id);

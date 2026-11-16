@@ -84,7 +84,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
   // Filter state
   hasClientFilter: HasClientFilter = 'all';
   roleFilter = 'all';
-  /** Users without any functional role (can sign in, cannot use the webshop) — shown above the table. */
+  /** Users without any functional role (can sign in, cannot use the webshop); shown above the table. */
   noRoleCount = signal(0);
 
   // Filter options
@@ -244,7 +244,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
     // not read as regular webshop clients in the list.
     if (roles.includes('ROLE_FINANCE')) return 'finance';
     if (roles.includes('ROLE_CLIENT')) return 'client';
-    // ROLE_USER only: can log in, can do nothing — the list flags it as "No role".
+    // ROLE_USER only: can log in but can do nothing. The list flags it as "No role".
     return null;
   }
 

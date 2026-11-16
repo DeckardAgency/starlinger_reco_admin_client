@@ -853,7 +853,7 @@
   border-bottom: 1px solid #e4e4e7;
 }
 
-// Amber attention banner ("no delivery address", "no role") — one look on list and
+// Amber attention banner ("no delivery address", "no role") with one look on list and
 // detail pages. Include on the `.notice` block; `__icon/__body/__action` are children.
 @mixin notice-warning {
   display: flex;

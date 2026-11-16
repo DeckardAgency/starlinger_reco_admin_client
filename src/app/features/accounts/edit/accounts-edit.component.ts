@@ -159,7 +159,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
    * editable in edit mode), so Back / Save return to the list of the saved kind.
    */
   kind = signal<AccountKind>('customer');
-  /** 'Customers' / 'Agents' — breadcrumb */
+  /** 'Customers' / 'Agents', used in the breadcrumb */
   kindLabel = computed(() => this.kind() === 'agent' ? 'Agents' : 'Customers');
   listUrl = computed(() => this.kind() === 'agent' ? '/admin/agents/list' : '/admin/customers/list');
   pageTitle = computed(() => {
@@ -202,7 +202,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   // Manual entries data - starts empty, loaded in edit mode
   manualEntries = signal<ShopOrder[]>([]);
 
-  // Tabs configuration — "Customers" only shows for agents
+  // Tabs configuration ("Customers" only shows for agents)
   tabs = computed<TabItem[]>(() => {
     const base: TabItem[] = [
       { id: 'users', label: 'Users' },
@@ -508,7 +508,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       error: (err) => {
         this.logger.error('Error loading addresses:', err);
         this.addresses.set([]);
-        // Unknown state — don't claim the client has no address
+        // Unknown state: don't claim the client has no address
         this.addressesLoaded.set(false);
       }
     });
@@ -611,7 +611,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     return first + last || '??';
   }
 
-  // Canonical order status labels/colors — keep in sync with shop-orders list.
+  // Canonical order status labels/colors; keep in sync with shop-orders list.
   private orderStatusLabel(status: string): string {
     const labels: Record<string, string> = {
       'draft': 'Draft',
@@ -701,7 +701,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   onClientAgentChange(value: boolean): void {
     this.isClientAgent.set(value);
     if (!value && this.activeTab() === 'managed-clients') {
-      // The tab disappears when the flag is off — fall back to a visible tab
+      // The tab disappears when the flag is off: fall back to a visible tab
       this.activeTab.set('users');
     }
   }
@@ -1076,9 +1076,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
     this.userService.updateUser(String(user.id), { client: `/api/v1/clients/${clientId}` } as any).subscribe({
       next: () => {
-        // Add to client users list
         this.clientUsers.update(users => [...users, { ...user, isActive: true }]);
-        // Remove from unassigned list
         this.unassignedUsers.update(users => users.filter(u => u.id !== user.id));
         this.filteredUnassignedUsers.update(users => users.filter(u => u.id !== user.id));
         this.toastService.success(`${user.fullName} assigned to client`);
@@ -1109,7 +1107,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   /** From the missing-address banner: Addresses tab + the form with "Delivery address" preselected. */
   onAddDeliveryAddress(): void {
     this.activeTab.set('addresses');
-    // No id → the modal stays in "Add" mode; only the delivery toggle is prefilled.
+    // Without an id the modal stays in "Add" mode; only the delivery toggle is prefilled.
     this.selectedAddress.set({ street: '', city: '', postalCode: '', countryId: '', isBilling: false, isDelivery: true });
     this.isAddressModalOpen.set(true);
     this.cdr.markForCheck();
@@ -1134,7 +1132,6 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     const countryIri = formData.countryId ? `/api/v1/countries/${formData.countryId}` : undefined;
 
     if (formData.id !== undefined) {
-      // Update existing address
       this.addressService.updateAddress(String(formData.id), {
         street: formData.street,
         city: formData.city,
@@ -1154,7 +1151,6 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
         }
       });
     } else {
-      // Create new address
       this.addressService.createAddressForClient(clientId, {
         street: formData.street,
         city: formData.city,

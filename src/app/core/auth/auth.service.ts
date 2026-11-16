@@ -8,7 +8,7 @@ import { AuthResponse } from '@models/api/auth-api.model';
 import { LoggerService, ScopedLogger } from '@services/logger.service';
 import { DUMMY_USER_CREDENTIALS, mockDevelopmentUser } from './dev-user';
 
-// Re-export for backward compatibility
+// Re-exported so callers can import the type from this module.
 export type { AuthResponse };
 
 // Local-only dev user (see dev-user.ts) - nothing from core/mocks is imported here
@@ -19,15 +19,14 @@ const DUMMY_USER: User = mockDevelopmentUser as User;
 /**
  * Cookie-based authentication.
  *
- * The access + refresh JWTs are issued by the backend as HttpOnly cookies and are NOT
- * accessible to JavaScript (defends against XSS token theft). This service therefore
- * never stores tokens: it authenticates by calling /api/login_check (which sets the
- * cookies) and hydrates the current user via /api/me. Every HTTP request is sent with
- * credentials (see AuthInterceptor) so the cookies travel automatically.
+ * The access and refresh JWTs are issued by the backend as HttpOnly cookies and are not
+ * readable from JavaScript. This service never stores tokens: it authenticates by calling
+ * /api/login_check (which sets the cookies) and loads the current user from /api/me.
+ * Every HTTP request is sent with credentials (see AuthInterceptor).
  *
- * A non-sensitive copy of the user profile is cached in localStorage purely so guards can
- * render synchronously on reload; it is re-validated against /api/me on startup. The cache
- * is NOT an authentication credential — the server enforces authorization from the cookie.
+ * A non-sensitive copy of the user profile is cached in localStorage so guards can decide
+ * synchronously on reload; it is re-validated against /api/me on startup. The cache is not
+ * a credential: the server enforces authorization from the cookie.
  */
 @Injectable({
   providedIn: 'root'
@@ -145,10 +144,7 @@ export class AuthService {
     return this.isAuthenticatedSubject.value;
   }
 
-  /**
-   * Tokens live in HttpOnly cookies and are intentionally not readable by JS. Kept
-   * returning null for backward compatibility with any legacy callers.
-   */
+  /** Tokens live in HttpOnly cookies and are not readable from JavaScript, so this is always null. */
   getToken(): string | null {
     return null;
   }

@@ -131,7 +131,7 @@ export class FuelSurchargesEditComponent implements OnInit {
           }
         }
 
-        // date comes as ISO string "2024-06-01T00:00:00+00:00" — extract date part
+        // date comes as ISO string "2024-06-01T00:00:00+00:00"; keep the date part
         const dateStr = fuelSurcharge.date ? fuelSurcharge.date.split('T')[0] : '';
 
         this.fuelSurcharge.set({

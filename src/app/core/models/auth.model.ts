@@ -112,8 +112,8 @@ export const USER_ROLES = {
   CLIENT_ADMIN: 'ROLE_CLIENT_ADMIN',
   ADMIN: 'ROLE_ADMIN',
   FINANCE: 'ROLE_FINANCE',
-  // Same role string as the inquiry tool: a user who places orders on behalf
-  // of the client companies managed by their own (agent-flagged) company.
+  // A user who places orders on behalf of the client companies managed by
+  // their own (agent-flagged) company.
   USER_CLIENT_AGENT: 'ROLE_USER_CLIENT_AGENT'
 } as const;
 

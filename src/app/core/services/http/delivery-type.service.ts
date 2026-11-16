@@ -72,7 +72,6 @@ export class DeliveryTypeService extends BaseHttpService {
   private transformForApi(deliveryType: Partial<DeliveryType>): Record<string, unknown> {
     const payload: Record<string, unknown> = { ...deliveryType };
 
-    // Convert decimal fields to strings
     const decimalFields = ['grossFactor', 'maxWeight'];
     decimalFields.forEach(field => {
       if (typeof payload[field] === 'number') {

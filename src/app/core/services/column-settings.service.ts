@@ -61,9 +61,6 @@ export class ColumnSettingsService {
         return savedSettings[columnKey] !== undefined ? savedSettings[columnKey] : defaultVisible;
     }
 
-    /**
-     * Get saved settings from localStorage
-     */
     private getSavedSettings(storageKey: string): Record<string, boolean> | null {
         const saved = localStorage.getItem(this.getFullKey(storageKey));
         if (!saved) {
@@ -76,9 +73,6 @@ export class ColumnSettingsService {
         }
     }
 
-    /**
-     * Get full storage key with prefix
-     */
     private getFullKey(storageKey: string): string {
         return `${this.STORAGE_PREFIX}${storageKey}`;
     }

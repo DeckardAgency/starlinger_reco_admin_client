@@ -88,14 +88,14 @@ export interface Order {
     updatedAt: string;
     isDraft?: boolean;
     lastSavedAt: string;
-    /** Full line items — present on detail (GET by id) and write responses only, NOT on list responses. */
+    /** Full line items. Present on detail (GET by id) and write responses only, not on list responses. */
     items?: OrderItem[];
-    /** Number of line items — present on list responses. */
+    /** Number of line items (list responses). */
     itemsCount?: number;
-    /** Sum of item quantities — present on list responses. */
+    /** Sum of item quantities (list responses). */
     totalQuantity?: number;
     user: User;
-    /** Managed client the agent ordered for — embedded object, or a bare IRI depending on the serialization group. */
+    /** Managed client the agent ordered for: an embedded object or a bare IRI, depending on the serialization group. */
     onBehalfOfClient?: OrderClientRef | string | null;
     /** Read-only; agent orders created in one checkout share the same reference. */
     checkoutReference?: string | null;

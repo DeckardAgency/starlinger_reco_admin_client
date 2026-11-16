@@ -39,11 +39,9 @@ async function globalSetup(config: FullConfig) {
 
   console.log('Setting up authentication...');
 
-  // Navigate to login page
   await page.goto(`${baseURL}/login`);
   await page.waitForLoadState('networkidle');
 
-  // Fill login form
   const emailInput = page.locator('input[type="email"], input[formcontrolname="email"]').first();
   const passwordInput = page.locator('input[type="password"]').first();
   const submitButton = page.locator('button[type="submit"]').first();
@@ -51,13 +49,11 @@ async function globalSetup(config: FullConfig) {
   await emailInput.fill(TEST_USERS.admin.email);
   await passwordInput.fill(TEST_USERS.admin.password);
 
-  // Submit and wait for login
   await Promise.all([
     page.waitForResponse(resp => resp.url().includes('login_check')).catch(() => {}),
     submitButton.click(),
   ]);
 
-  // Wait for redirect to admin area
   await page.waitForURL(/\/(admin|dashboard)/, { timeout: 30000 });
 
   console.log('Logged in successfully');

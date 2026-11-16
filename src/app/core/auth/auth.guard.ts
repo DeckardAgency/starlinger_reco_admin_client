@@ -22,9 +22,7 @@ export class AuthGuard {
     route: ActivatedRouteSnapshot,
     state: RouterStateSnapshot
   ): Observable<boolean | UrlTree> | Promise<boolean | UrlTree> | boolean | UrlTree {
-    // First check if user is already authenticated
     if (this.authService.isAuthenticated()) {
-      // Check if user's client is archived
       if (this.authService.isClientArchived()) {
         this.logger.warn('User\'s client is archived. Logging out...');
         this.authService.logout();

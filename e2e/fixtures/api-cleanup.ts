@@ -69,7 +69,7 @@ export async function cleanupE2ERecords(
       }
     }
   } catch {
-    // Cleanup is best-effort — don't fail tests
+    // Cleanup is best-effort: don't fail tests
   }
 
   return deleted;

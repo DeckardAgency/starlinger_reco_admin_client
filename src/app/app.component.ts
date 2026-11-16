@@ -58,12 +58,10 @@ export class AppComponent implements OnInit {
       this.cdr.markForCheck();
     });
 
-    // Initialize current route
     this.currentRoute = this.router.url;
     this.isAuthPage = this.authRoutes.some(route => this.router.url.startsWith(route));
     this.is404Page = this.router.url === '/404' || this.router.url.startsWith('/404?');
 
-    // Subscribe to authentication state changes
     this.authService.isAuthenticated$.pipe(
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(isAuth => {

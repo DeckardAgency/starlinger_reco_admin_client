@@ -72,7 +72,6 @@ export class PaymentTypeService extends BaseHttpService {
   private transformForApi(paymentType: Partial<PaymentType>): Record<string, unknown> {
     const payload: Record<string, unknown> = { ...paymentType };
 
-    // Convert decimal/numeric fields to strings
     const numericFields = ['paymentFee', 'minCartTotal', 'maxCartTotal'];
     for (const field of numericFields) {
       if (typeof payload[field] === 'number') {

@@ -290,7 +290,7 @@ export class ProductImageGalleryComponent implements OnInit, OnChanges {
         const image = this.galleryImages.find(img => img.id === imageId);
         if (!image) return;
 
-        // Use a more robust download approach
+        // Fetch as a blob so the file is saved under its own name
         fetch(`${environment.apiBaseUrl}${image.url}`)
             .then(response => response.blob())
             .then(blob => {

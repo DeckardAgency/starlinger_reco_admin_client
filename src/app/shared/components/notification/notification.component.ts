@@ -49,7 +49,6 @@ export class NotificationComponent implements OnInit, OnDestroy {
     private showNotification(notification: Notification): void {
         const id = ++this.lastId;
 
-        // Add the notification to the active list
         this.activeNotifications.push({ id, notification });
         this.cdr.markForCheck();
 

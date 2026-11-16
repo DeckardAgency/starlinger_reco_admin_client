@@ -73,9 +73,9 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
   basePath = computed(() => this.isAgentList() ? '/admin/agents' : '/admin/customers');
 
   searchQuery = signal('');
-  /** 'missing-address' → server-side hasActiveDeliveryAddress=false (customers whose users cannot order). */
+  /** 'missing-address' maps to the server-side hasActiveDeliveryAddress=false filter (customers whose users cannot order). */
   addressFilter = 'all';
-  /** Customers without an active delivery address (their users cannot order) — shown above the table. */
+  /** Customers without an active delivery address (their users cannot order); shown above the table. */
   missingAddressCount = signal(0);
   addressFilterOptions = [
     { value: 'all', label: 'All customers' },
@@ -86,7 +86,7 @@ export class AccountsListComponent implements OnInit, AfterViewInit {
   sortDirection = signal<'asc' | 'desc' | null>(null);
   openDropdownId: string | null = null;
 
-  // Column selector ('clients' keeps the settings customers were saved under before the split)
+  // Column selector ('clients' is the storage key the customer column settings are saved under)
   columnStorageKey = computed(() => this.isAgentList() ? 'agents' : 'clients');
   columnDefs: ColumnDefinition[] = [];
   private allColumns: TableColumn[] = [];

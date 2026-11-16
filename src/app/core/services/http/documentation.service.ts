@@ -60,9 +60,6 @@ export class DocumentationService {
 
   constructor(private http: HttpClient, private logger: LoggerService) {}
 
-  /**
-   * Get documentations with pagination, sorting and filtering
-   */
   getDocumentations(
     page: number = 1,
     searchTerm?: string,
@@ -119,9 +116,6 @@ export class DocumentationService {
     );
   }
 
-  /**
-   * Extract total pages from the response
-   */
   private extractTotalPages(response: HydraResponse<Documentation>): number {
     if (response.view?.last) {
       const lastPageUrl = response.view.last;
@@ -144,9 +138,6 @@ export class DocumentationService {
     return this.http.get<Documentation>(`${this.apiUrl}/${id}`);
   }
 
-  /**
-   * Get documentation by slug
-   */
   getDocumentationBySlug(slug: string): Observable<Documentation> {
     return this.http.get<HydraResponse<Documentation>>(`${this.apiUrl}`, {
       params: new HttpParams().set('slug', slug)
@@ -160,16 +151,10 @@ export class DocumentationService {
     );
   }
 
-  /**
-   * Create a new documentation
-   */
   createDocumentation(documentation: Partial<Documentation>): Observable<Documentation> {
     return this.http.post<Documentation>(this.apiUrl, documentation, this.httpOptions);
   }
 
-  /**
-   * Update an existing documentation
-   */
   updateDocumentation(id: string, documentation: Partial<Documentation>): Observable<Documentation> {
     return this.http.patch<Documentation>(`${this.apiUrl}/${id}`, documentation, {
       headers: new HttpHeaders({
@@ -179,9 +164,6 @@ export class DocumentationService {
     });
   }
 
-  /**
-   * Delete a documentation
-   */
   deleteDocumentation(id: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
@@ -221,9 +203,6 @@ export class DocumentationService {
     );
   }
 
-  /**
-   * Get revisions for a specific documentation
-   */
   getRevisions(documentationId: string): Observable<DocumentationRevisionsResponse> {
     return this.http.get<HydraResponse<DocumentationRevision>>(`${this.apiUrl}/${documentationId}/revisions`).pipe(
       map(response => ({
@@ -237,16 +216,10 @@ export class DocumentationService {
     );
   }
 
-  /**
-   * Get a single revision by ID
-   */
   getRevision(id: string): Observable<DocumentationRevision> {
     return this.http.get<DocumentationRevision>(`${this.revisionsUrl}/${id}`);
   }
 
-  /**
-   * Restore documentation from a specific revision
-   */
   restoreFromRevision(documentationId: string, revisionId: string): Observable<RestoreResponse> {
     return this.http.post<RestoreResponse>(
       `${this.apiUrl}/${documentationId}/restore/${revisionId}`,
@@ -255,16 +228,10 @@ export class DocumentationService {
     );
   }
 
-  /**
-   * Get all unique categories
-   */
   getCategories(): Observable<CategoriesResponse> {
     return this.http.get<CategoriesResponse>(`${this.apiUrl}/categories`);
   }
 
-  /**
-   * Upload an image for a documentation
-   */
   uploadMedia(documentationId: string, file: File): Observable<DocumentationMedia> {
     const formData = new FormData();
     formData.append('file', file);
@@ -275,9 +242,6 @@ export class DocumentationService {
     );
   }
 
-  /**
-   * Get all media for a documentation
-   */
   getMedia(documentationId: string): Observable<DocumentationMedia[]> {
     return this.http.get<DocumentationMedia[]>(`${this.apiUrl}/${documentationId}/media`).pipe(
       catchError(error => {
@@ -287,16 +251,10 @@ export class DocumentationService {
     );
   }
 
-  /**
-   * Delete a media item from documentation
-   */
   deleteMedia(documentationId: string, mediaId: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${documentationId}/media/${mediaId}`);
   }
 
-  /**
-   * Get full URL for a media file
-   */
   getMediaUrl(filePath: string): string {
     return `${environment.apiBaseUrl}${filePath}`;
   }

@@ -27,9 +27,6 @@ export class AddressService {
 
     constructor(private http: HttpClient, private logger: LoggerService) {}
 
-    /**
-     * Get all addresses for a specific client
-     */
     getAddressesByClient(clientId: string): Observable<ClientAddress[]> {
         const url = `${environment.apiBaseUrl}/api/v1/clients/${clientId}/addresses`;
         return this.http.get<AddressesResponse>(url).pipe(
@@ -42,27 +39,18 @@ export class AddressService {
         );
     }
 
-    /**
-     * Get a single address by ID
-     */
     getAddress(id: string): Observable<ClientAddress> {
         return this.http.get<ClientAddress>(`${this.apiUrl}/${id}`).pipe(
             tap(address => this.logger.debug('Address details:', address))
         );
     }
 
-    /**
-     * Create a new address
-     */
     createAddress(addressData: CreateAddressDto): Observable<ClientAddress> {
         return this.http.post<ClientAddress>(this.apiUrl, addressData, this.httpOptions).pipe(
             tap(address => this.logger.debug('Created address:', address))
         );
     }
 
-    /**
-     * Create a new address for a specific client
-     */
     createAddressForClient(clientId: string, addressData: Omit<CreateAddressDto, 'client'>): Observable<ClientAddress> {
         const data: CreateAddressDto = {
             ...addressData,
@@ -71,9 +59,6 @@ export class AddressService {
         return this.createAddress(data);
     }
 
-    /**
-     * Update an existing address (partial update)
-     */
     updateAddress(id: string, addressData: UpdateAddressDto): Observable<ClientAddress> {
         return this.http.patch<ClientAddress>(`${this.apiUrl}/${id}`, addressData, {
             headers: new HttpHeaders({
@@ -85,9 +70,6 @@ export class AddressService {
         );
     }
 
-    /**
-     * Delete an address
-     */
     deleteAddress(id: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/${id}`).pipe(
             tap(() => this.logger.debug('Deleted address:', id))

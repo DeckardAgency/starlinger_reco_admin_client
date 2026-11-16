@@ -80,12 +80,10 @@ export class ProductDocumentComponent implements OnInit, OnChanges {
     constructor(private readonly mediaService: MediaService) {}
 
     ngOnInit(): void {
-        // Initialize internal documents with input documents
         this.initializeDocuments();
     }
 
     ngOnChanges(changes: SimpleChanges): void {
-        // Update internal documents when input changes
         if (changes['documents'] && changes['documents'].currentValue) {
             this.initializeDocuments();
         }
@@ -208,7 +206,6 @@ export class ProductDocumentComponent implements OnInit, OnChanges {
     }
 
     private uploadFile(file: File): void {
-        // Validate file first
         const error = this.validateFile(file);
         if (error) {
             this.uploadError = error;
@@ -253,10 +250,8 @@ export class ProductDocumentComponent implements OnInit, OnChanges {
         // Convert the uploaded media item to document file format
         const documentFile = this.convertMediaItemToDocumentFile(mediaItem);
 
-        // Add to internal documents
         this.internalDocuments.push(documentFile);
 
-        // Emit the updated documents list
         this.emitDocumentsChange();
     }
 

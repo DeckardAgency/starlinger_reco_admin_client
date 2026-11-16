@@ -7,8 +7,8 @@ const API_BASE = 'http://localhost:8000/api/v1';
 const LOGIN_URL = 'http://localhost:8000/api/login_check';
 
 /**
- * Global Teardown — cleans up E2E test data after all tests complete.
- * Acquires a fresh JWT token via API login, then deletes any records matching "E2E" prefix.
+ * Global teardown: cleans up E2E test data after all tests complete.
+ * Acquires a fresh JWT via API login, then deletes any records matching the "E2E" prefix.
  */
 
 async function acquireFreshToken(): Promise<string | null> {

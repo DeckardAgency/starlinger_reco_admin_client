@@ -24,7 +24,6 @@ test.describe('Dashboard', () => {
     const quickActions = page.locator('.dashboard__quick-action');
     await expect(quickActions).toHaveCount(4);
 
-    // Verify labels
     await expect(page.locator('.dashboard__quick-action-label', { hasText: 'Clients' })).toBeVisible();
     await expect(page.locator('.dashboard__quick-action-label', { hasText: 'Products' })).toBeVisible();
     await expect(page.locator('.dashboard__quick-action-label', { hasText: 'Orders' })).toBeVisible();
@@ -32,7 +31,6 @@ test.describe('Dashboard', () => {
   });
 
   test('should navigate via quick action', async ({ page }) => {
-    // Click the "Clients" quick action
     await page.locator('.dashboard__quick-action', { hasText: 'Clients' }).click();
 
     await expect(page).toHaveURL(/\/admin\/clients\/list/);

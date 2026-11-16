@@ -1,8 +1,3 @@
-/**
- * Product Category Model
- * Represents a product category in the shop
- */
-
 export interface ProductCategory {
   '@id': string;
   '@type': string;

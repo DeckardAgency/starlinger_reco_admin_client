@@ -1,4 +1,3 @@
-// text-editor.component.ts
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, ElementRef, EventEmitter, Input, NgZone, OnDestroy, OnInit, OnChanges, SecurityContext, SimpleChanges, Output, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
