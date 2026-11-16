@@ -83,7 +83,8 @@ export class DeliveryPriceService extends BaseHttpService {
         payload['deliveryDays'] = !isNaN(parsed) ? parsed : null;
       }
     }
-    if (payload['deliveryDays'] === '' || payload['deliveryDays'] === undefined) {
+    // Left out when the caller does not supply it: null in a merge patch erases the stored value
+    if ('deliveryDays' in payload && (payload['deliveryDays'] === '' || payload['deliveryDays'] === undefined)) {
       payload['deliveryDays'] = null;
     }
 
