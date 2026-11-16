@@ -3,8 +3,7 @@
      role="dialog"
      aria-label="Date picker"
      [attr.aria-modal]="true"
-     (mouseup)="$event.stopPropagation()"
-     (keydown)="handleKeyDown($event)">
+     (mouseup)="$event.stopPropagation()">
 
     <div class="calendar-grid" [class.calendar-grid--single-month]="monthsToShow === 1">
         <!-- First month -->

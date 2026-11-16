@@ -74,10 +74,6 @@ export class TextEditorComponent implements OnInit, OnChanges, OnDestroy {
         if (this.initialContent) {
             this.editorElement.nativeElement.innerHTML = this.sanitizeHtml(this.initialContent);
         }
-        this.editorElement.nativeElement.addEventListener('input', () => {
-            this.emitContentChange();
-        });
-
         // Add selection change listener to update format states
         this.editorElement.nativeElement.addEventListener('mouseup', this.updateFormatState.bind(this));
         this.editorElement.nativeElement.addEventListener('keyup', this.updateFormatState.bind(this));

@@ -147,8 +147,8 @@ export class PerformanceOverviewComponent implements OnInit, AfterViewInit, OnDe
         const defaultPreset = this.datePresets.find(p => p.label === 'Last 30 days');
         if (defaultPreset) {
             const range = defaultPreset.getValue();
-            this.startDate = range.start.toISOString().split('T')[0];
-            this.endDate = range.end.toISOString().split('T')[0];
+            this.startDate = this.toDateParam(range.start);
+            this.endDate = this.toDateParam(range.end);
             this.dateRangeForm.get('dateRange')?.setValue(range, { emitEvent: false });
         }
 
@@ -167,8 +167,8 @@ export class PerformanceOverviewComponent implements OnInit, AfterViewInit, OnDe
 
     onDateRangeChanged(range: { start: Date, end: Date }) {
         if (range && range.start && range.end) {
-            this.startDate = range.start.toISOString().split('T')[0];
-            this.endDate = range.end.toISOString().split('T')[0];
+            this.startDate = this.toDateParam(range.start);
+            this.endDate = this.toDateParam(range.end);
             this.activePreset = null;
             this.loadPerformanceData();
         }
@@ -186,12 +186,19 @@ export class PerformanceOverviewComponent implements OnInit, AfterViewInit, OnDe
         return index;
     }
 
+    /** Local calendar date as YYYY-MM-DD. toISOString would shift local midnight to the previous day east of UTC. */
+    private toDateParam(date: Date): string {
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${date.getFullYear()}-${month}-${day}`;
+    }
+
     applyPreset(preset: DateRangePreset): void {
         const range = preset.getValue();
         this.activePreset = preset.label;
         this.dateRangeForm.get('dateRange')?.setValue(range, { emitEvent: false });
-        this.startDate = range.start.toISOString().split('T')[0];
-        this.endDate = range.end.toISOString().split('T')[0];
+        this.startDate = this.toDateParam(range.start);
+        this.endDate = this.toDateParam(range.end);
         this.loadPerformanceData();
     }
 
