@@ -156,4 +156,84 @@ describe('IdleTimeoutService', () => {
     sub.unsubscribe();
     discardPeriodicTasks();
   }));
+
+  it('writes activity to storage at most once every five seconds', fakeAsync(() => {
+    create().start();
+    const started = stored();
+
+    tick(4_000);
+    document.dispatchEvent(new Event('mousemove'));
+    expect(stored()).toBe(started);
+
+    tick(1_000);
+    document.dispatchEvent(new Event('mousemove'));
+    expect(stored()).toBe(started! + 5_000);
+    discardPeriodicTasks();
+  }));
+
+  for (const name of ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel', 'scroll']) {
+    it(`treats ${name} as activity`, fakeAsync(() => {
+      create().start();
+      const started = stored();
+
+      tick(MINUTE);
+      document.dispatchEvent(new Event(name));
+
+      expect(stored()).toBe(started! + MINUTE);
+      discardPeriodicTasks();
+    }));
+  }
+
+  it('does not treat navigation as activity before it is started', fakeAsync(() => {
+    create().notifyNavigation();
+    expect(stored()).toBeNull();
+  }));
+
+  it('checks at once when the tab becomes visible again', fakeAsync(() => {
+    create().start();
+    tick(7_000);
+    document.dispatchEvent(new Event('keydown'));
+
+    // The limit is reached between two runs of the periodic check.
+    tick(TIMEOUT_MS + 1_000);
+    expect(authService.logout).not.toHaveBeenCalled();
+
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expectLoggedOut();
+  }));
+
+  it('ignores a stored timestamp that is not a number', fakeAsync(() => {
+    localStorage.setItem(IDLE_LAST_ACTIVITY_KEY, 'garbage');
+
+    create().start();
+
+    expect(authService.logout).not.toHaveBeenCalled();
+    expect(stored()).toBe(Date.now());
+    discardPeriodicTasks();
+  }));
+
+  it('starting twice keeps a single timer and logs out once', fakeAsync(() => {
+    create().start();
+    service.start();
+
+    tick(TIMEOUT_MS);
+
+    expectLoggedOut();
+  }));
+
+  it('can be started again after a logout', fakeAsync(() => {
+    create().start();
+    tick(TIMEOUT_MS);
+    expectLoggedOut();
+    authService.logout.calls.reset();
+    router.navigate.calls.reset();
+
+    service.start();
+    tick(TIMEOUT_MS - MINUTE);
+    expect(authService.logout).not.toHaveBeenCalled();
+    tick(MINUTE);
+
+    expectLoggedOut();
+  }));
 });

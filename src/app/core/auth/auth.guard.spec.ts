@@ -42,10 +42,6 @@ describe('AuthGuard', () => {
     loggerService = TestBed.inject(LoggerService) as jasmine.SpyObj<LoggerService>;
   });
 
-  it('should be created', () => {
-    expect(guard).toBeTruthy();
-  });
-
   describe('canActivate', () => {
     it('should allow activation when user is authenticated and client not archived', () => {
       authService.isAuthenticated.and.returnValue(true);
@@ -54,7 +50,8 @@ describe('AuthGuard', () => {
       const result = guard.canActivate();
 
       expect(result).toBe(true);
-      expect(router.navigate).not.toHaveBeenCalled();
+      expect(router.createUrlTree).not.toHaveBeenCalled();
+      expect(authService.logout).not.toHaveBeenCalled();
     });
 
     it('should redirect to /login when user is not authenticated', () => {
@@ -66,6 +63,7 @@ describe('AuthGuard', () => {
 
       expect(result).toBe(loginTree);
       expect(router.createUrlTree).toHaveBeenCalledOnceWith(['/login']);
+      expect(authService.logout).not.toHaveBeenCalled();
     });
 
     it('should log out an archived client and redirect to /login with the reason', () => {

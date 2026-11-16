@@ -48,4 +48,38 @@ describe('RoleGuard', () => {
     expect(authService.logout).toHaveBeenCalledTimes(1);
     expect(router.createUrlTree).toHaveBeenCalledOnceWith(['/login'], { queryParams: { reason: 'no-access' } });
   });
+
+  it('redirects to /login without logging out when the cached user has no roles', () => {
+    authService.isAuthenticated.and.returnValue(true);
+    authService.getCurrentUser.and.returnValue({ email: 'a@b.c' } as any);
+
+    expect(guard.canActivate(route)).toBe(loginTree);
+    expect(router.createUrlTree).toHaveBeenCalledOnceWith(['/login']);
+    expect(authService.logout).not.toHaveBeenCalled();
+  });
+
+  it('accepts any of several required roles', () => {
+    const multi = { data: { roles: ['ROLE_ADMIN', 'ROLE_FINANCE'] } } as unknown as ActivatedRouteSnapshot;
+    authService.isAuthenticated.and.returnValue(true);
+    authService.getCurrentUser.and.returnValue({ roles: ['ROLE_USER', 'ROLE_FINANCE'] } as any);
+
+    expect(guard.canActivate(multi)).toBe(true);
+  });
+
+  it('requires only an authenticated user when the route names no roles', () => {
+    const open = { data: {} } as unknown as ActivatedRouteSnapshot;
+    authService.isAuthenticated.and.returnValue(true);
+    authService.getCurrentUser.and.returnValue({ roles: ['ROLE_USER'] } as any);
+
+    expect(guard.canActivate(open)).toBe(true);
+  });
+
+  it('logs out a user whose role list is empty', () => {
+    authService.isAuthenticated.and.returnValue(true);
+    authService.getCurrentUser.and.returnValue({ roles: [] } as any);
+
+    expect(guard.canActivate(route)).toBe(loginTree);
+    expect(authService.logout).toHaveBeenCalledTimes(1);
+    expect(router.createUrlTree).toHaveBeenCalledOnceWith(['/login'], { queryParams: { reason: 'no-access' } });
+  });
 });
