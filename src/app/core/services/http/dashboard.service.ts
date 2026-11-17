@@ -48,14 +48,14 @@ export class DashboardService {
             .set('order[createdAt]', 'desc')
             .set('isDraft', 'false');
 
-        return this.http.get<any>(`${this.apiUrl}/api/v1/orders`, { params }).pipe(
+        return this.http.get<any>(`${this.apiUrl}${environment.apiPath}/orders`, { params }).pipe(
             map(response => response.member || [])
         );
     }
 
     getOrderStatusDistribution(): Observable<OrderStatusDistributionResponse> {
         return this.http.get<OrderStatusDistributionResponse>(
-            `${this.apiUrl}/api/v1/dashboard/order-status-distribution`
+            `${this.apiUrl}${environment.apiPath}/dashboard/order-status-distribution`
         );
     }
 

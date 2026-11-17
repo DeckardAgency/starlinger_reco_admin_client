@@ -146,10 +146,34 @@ describe('TextEditorComponent', () => {
     });
 
     it('keeps the text alignment the toolbar applies', () => {
-      pending('The sanitizer strips the style attribute, so alignment set with the toolbar is lost when the content is loaded again');
       create('<div style="text-align: center;">centered</div>');
 
       expect((editor().querySelector('div') as HTMLElement).style.textAlign).toBe('center');
+    });
+
+    it('restores the alignment stored as a class', () => {
+      create('<p class="text-align-right">right</p><p class="text-align-justify">full</p>');
+
+      const paragraphs = Array.from(editor().querySelectorAll<HTMLElement>('p'));
+      expect(paragraphs.map(p => p.style.textAlign)).toEqual(['right', 'justify']);
+    });
+
+    it('still removes every other inline style and unknown class', () => {
+      create('<p style="text-align: center; position: fixed; color: red" class="admin-only">x</p>');
+
+      const paragraph = editor().querySelector<HTMLElement>('p')!;
+      expect(paragraph.getAttribute('style')).toBe('text-align: center;');
+      expect(paragraph.hasAttribute('class')).toBeFalse();
+    });
+
+    it('emits alignment as a class, the form that survives sanitizing', () => {
+      create('<p class="text-align-center">centered</p>');
+      const emitted: string[] = [];
+      fixture.componentInstance.contentChange.subscribe((html: string) => emitted.push(html));
+
+      fixture.componentInstance.emitContentChange();
+
+      expect(emitted).toEqual(['<p class="text-align-center">centered</p>']);
     });
   });
 

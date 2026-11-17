@@ -16,7 +16,7 @@ export interface AddressesResponse {
     providedIn: 'root'
 })
 export class AddressService {
-    private apiUrl = `${environment.apiBaseUrl}/api/v1/addresses`;
+    private apiUrl = `${environment.apiBaseUrl}${environment.apiPath}/addresses`;
     private httpOptions = {
         headers: new HttpHeaders({
             'Content-Type': 'application/ld+json',
@@ -27,7 +27,7 @@ export class AddressService {
     constructor(private http: HttpClient) {}
 
     getAddressesByClient(clientId: string): Observable<ClientAddress[]> {
-        const url = `${environment.apiBaseUrl}/api/v1/clients/${clientId}/addresses`;
+        const url = `${environment.apiBaseUrl}${environment.apiPath}/clients/${clientId}/addresses`;
         // Errors reach the caller: an empty list would read as "this client has no addresses".
         return this.http.get<AddressesResponse>(url).pipe(
             map(response => response.member || [])

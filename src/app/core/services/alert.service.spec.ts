@@ -121,6 +121,32 @@ describe('AlertService', () => {
       expect(dialog()).not.toBeNull();
     }));
 
+    it('settles a dialog that a second dialog replaces as not confirmed', fakeAsync(() => {
+      const first = track(service.confirm('Delete this product?'));
+      const second = track(service.confirm('Delete this category?'));
+      settle();
+
+      expect(first).toEqual({ settled: true, value: false });
+      expect(second.settled).toBeFalse();
+      expect(dialog()!.textContent).toContain('Delete this category?');
+
+      clickButton('Confirm');
+
+      expect(second).toEqual({ settled: true, value: true });
+      expect(dialog()).toBeNull();
+    }));
+
+    it('settles a replaced message dialog as dismissed', fakeAsync(() => {
+      const first = track(service.info('Saved'));
+      const second = track(service.error('Failed'));
+      settle();
+
+      expect(first).toEqual({ settled: true, value: null });
+      expect(second.settled).toBeFalse();
+      clickButton('OK');
+      expect(second).toEqual({ settled: true, value: true });
+    }));
+
     it('resolves as not confirmed when dismissed with the close button', fakeAsync(() => {
       const outcome = track(service.confirm('Delete this product?'));
 
@@ -128,7 +154,7 @@ describe('AlertService', () => {
       settle();
 
       expect(outcome.settled).toBeTrue();
-      expect(outcome.value).toBeFalsy();
+      expect(outcome.value).toBeFalse();
       expect(dialog()).toBeNull();
     }));
 
@@ -138,7 +164,7 @@ describe('AlertService', () => {
       pressEscape();
 
       expect(outcome.settled).toBeTrue();
-      expect(outcome.value).toBeFalsy();
+      expect(outcome.value).toBeFalse();
       expect(dialog()).toBeNull();
     }));
 
@@ -149,7 +175,7 @@ describe('AlertService', () => {
       settle();
 
       expect(outcome.settled).toBeTrue();
-      expect(outcome.value).toBeFalsy();
+      expect(outcome.value).toBeFalse();
       expect(dialog()).toBeNull();
     }));
 

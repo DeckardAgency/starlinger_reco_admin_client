@@ -322,7 +322,6 @@ describe('DatePickerComponent', () => {
       });
 
       it('clears the value when Clear is followed by Apply', () => {
-        pending('Clear resets only the calendar; the picker keeps the old range and the form is never told');
         create();
         write({ start: new Date(2025, 5, 1), end: new Date(2025, 5, 5) });
         open(fixture);
@@ -516,7 +515,6 @@ describe('DatePickerComponent', () => {
     });
 
     it('restores the range stored under its storage key and reports it to the control', () => {
-      pending('The stored selection is read in the constructor, before storageKey and the form binding exist, so it is never restored');
       localStorage.setItem('orders-filter', JSON.stringify({ startDate: '2025-03-10', endDate: '2025-03-20' }));
 
       create();

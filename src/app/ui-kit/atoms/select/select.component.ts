@@ -85,7 +85,10 @@ export class SelectComponent implements ControlValueAccessor {
   // Internal state
   protected _value = signal<string | number>('');
   protected _multiValues = signal<(string | number)[]>([]);
-  protected _disabled = signal(false);
+  /** Set once a form control is attached; the control then owns the value instead of the `value` input. */
+  private formBound = signal(false);
+  private formDisabled = signal(false);
+  protected _disabled = computed(() => this.disabled() || this.formDisabled());
   protected isOpen = signal(false);
   protected searchText = signal('');
   /**
@@ -98,13 +101,13 @@ export class SelectComponent implements ControlValueAccessor {
   constructor() {
     effect(() => {
       const externalValue = this.value();
+      // With a form control the unset `value` input would overwrite what the control wrote.
+      if (this.formBound()) {
+        return;
+      }
       if (externalValue !== this._value()) {
         this._value.set(externalValue || '');
       }
-    });
-
-    effect(() => {
-      this._disabled.set(this.disabled());
     });
 
     // Attach the outside-click listener only while the dropdown is open,
@@ -186,6 +189,7 @@ export class SelectComponent implements ControlValueAccessor {
 
   registerOnChange(fn: any): void {
     this.onChange = fn;
+    this.formBound.set(true);
   }
 
   registerOnTouched(fn: () => void): void {
@@ -193,7 +197,7 @@ export class SelectComponent implements ControlValueAccessor {
   }
 
   setDisabledState(isDisabled: boolean): void {
-    this._disabled.set(isDisabled);
+    this.formDisabled.set(isDisabled);
   }
 
   toggleDropdown(): void {

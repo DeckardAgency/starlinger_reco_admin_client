@@ -6,7 +6,9 @@ import {
   EventEmitter,
   forwardRef,
   booleanAttribute,
-  signal
+  signal,
+  ChangeDetectorRef,
+  inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NG_VALUE_ACCESSOR, ControlValueAccessor } from '@angular/forms';
@@ -30,6 +32,8 @@ export type InputSize = 'sm' | 'md' | 'lg';
   ]
 })
 export class InputComponent implements ControlValueAccessor {
+  private readonly cdr = inject(ChangeDetectorRef);
+
   @Input() type: InputType = 'text';
   @Input() size: InputSize = 'md';
   @Input() placeholder = '';
@@ -109,6 +113,8 @@ export class InputComponent implements ControlValueAccessor {
 
   setDisabledState(isDisabled: boolean): void {
     this.disabled = isDisabled;
+    // The form control changes a plain field, which OnPush does not notice on its own.
+    this.cdr.markForCheck();
   }
 
   onInput(event: Event): void {

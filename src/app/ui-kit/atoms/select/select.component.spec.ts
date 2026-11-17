@@ -460,7 +460,6 @@ describe('SelectComponent', () => {
     }
 
     it('shows the label of the control value', fakeAsync(() => {
-      pending('The value input effect resets a value written through the form control to an empty string');
       create(false, 'GBP');
 
       expect(displayedValue()).toBe('British Pound');
@@ -477,7 +476,6 @@ describe('SelectComponent', () => {
     }));
 
     it('keeps showing the selected option after a selection', fakeAsync(() => {
-      pending('The value input effect resets a value written through the form control to an empty string');
       create();
       open();
 
@@ -488,7 +486,6 @@ describe('SelectComponent', () => {
     }));
 
     it('follows later control values', fakeAsync(() => {
-      pending('The value input effect resets a value written through the form control to an empty string');
       create(false, 'EUR');
 
       fixture.componentInstance.control.setValue('USD');
@@ -518,7 +515,6 @@ describe('SelectComponent', () => {
     }));
 
     it('cannot be opened when the control is already disabled at creation', fakeAsync(() => {
-      pending('The disabled input effect overrides the disabled state set by the form control');
       fixture = TestBed.createComponent(FormHostComponent);
       host = fixture.nativeElement;
       fixture.componentInstance.control.disable();

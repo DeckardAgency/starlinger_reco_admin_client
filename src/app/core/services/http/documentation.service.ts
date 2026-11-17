@@ -47,7 +47,7 @@ export interface RestoreResponse {
   providedIn: 'root'
 })
 export class DocumentationService {
-  private apiUrl = `${environment.apiBaseUrl}/api/v1/documentations`;
+  private apiUrl = `${environment.apiBaseUrl}${environment.apiPath}/documentations`;
   private httpOptions = {
     headers: new HttpHeaders({
       'Content-Type': 'application/ld+json',

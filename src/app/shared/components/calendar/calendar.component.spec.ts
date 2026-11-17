@@ -120,7 +120,6 @@ describe('CalendarComponent', () => {
     });
 
     it('offers a way to move forward when a single month is shown', () => {
-      pending('The next-month button is rendered only inside the second month panel, so a single-month calendar cannot move forward');
       create({ isRange: false, selectedDate: new Date(2025, 2, 15), monthsToShow: 1 });
 
       button('Next month').click();

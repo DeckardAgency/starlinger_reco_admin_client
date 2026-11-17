@@ -162,7 +162,6 @@ describe('SearchComponent', () => {
     }));
 
     it('searches again when the same query is typed after clearing the field', fakeAsync(() => {
-      pending('Clearing the field does not reset the duplicate filter, so the repeated query is swallowed');
       create();
       type('bea');
       tick(DEBOUNCE);

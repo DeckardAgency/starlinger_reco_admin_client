@@ -83,6 +83,10 @@ export class CalendarComponent implements OnInit, OnDestroy, AfterViewInit, OnCh
   @Output() dateSelected = new EventEmitter<Date>();
   @Output() rangeSelected = new EventEmitter<{ start: Date, end: Date }>();
   @Output() closeCalendar = new EventEmitter<void>();
+  /** Emitted when Apply confirms a selection that was emptied with Clear. */
+  @Output() selectionCleared = new EventEmitter<void>();
+
+  private clearRequested = false;
 
   // State signals
   readonly daysOfWeek = signal<string[]>(['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']);
@@ -536,6 +540,7 @@ export class CalendarComponent implements OnInit, OnDestroy, AfterViewInit, OnCh
 
   selectDate(date: Date): void {
     if (this.isDateDisabled(date)) return;
+    this.clearRequested = false;
 
     if (!this.isRange) {
       this.selectedDate = new Date(date);
@@ -598,11 +603,14 @@ export class CalendarComponent implements OnInit, OnDestroy, AfterViewInit, OnCh
     this.endDate = null;
     this.selectionInProgress.set(false);
     this.hoverDate.set(null);
+    this.clearRequested = true;
     this.generateCalendarDays();
   }
 
   applySelection(): void {
-    if (this.isRange) {
+    if (this.clearRequested) {
+      this.selectionCleared.emit();
+    } else if (this.isRange) {
       this.applyRangeSelection();
     } else if (this.selectedDate) {
       this.dateSelected.emit(new Date(this.selectedDate));

@@ -118,6 +118,8 @@ export class DatePickerComponent implements OnInit, ControlValueAccessor {
   // Control Value Accessor callbacks
   private onChange: (value: DateValue) => void = () => {};
   private onTouched: () => void = () => {};
+  /** Selection read from storage that the form control has not been told about yet. */
+  private restoredValue: DateValue = null;
 
   // Storage management
   private readonly storageManager = {
@@ -164,22 +166,25 @@ export class DatePickerComponent implements OnInit, ControlValueAccessor {
       }
     }, { injector: this.injector });
 
-    // Load saved selection on init
+  }
+
+  ngOnInit(): void {
+    // The storage key is an input, so the stored selection can only be read from here on.
     if (typeof window !== 'undefined') {
       this.loadSavedSelection();
     }
   }
 
-  ngOnInit(): void {
-    // Component is fully initialized via constructor and effects
-  }
-
   // ControlValueAccessor implementation
   writeValue(value: DateValue): void {
     if (!value) {
-      this.resetValues();
+      // A control that starts empty must not wipe the selection restored from storage.
+      if (!this.restoredValue) {
+        this.resetValues();
+      }
       return;
     }
+    this.restoredValue = null;
 
     if (this.isRange && this.isRangeValue(value)) {
       // Ensure dates are normalized to avoid timezone issues
@@ -192,6 +197,12 @@ export class DatePickerComponent implements OnInit, ControlValueAccessor {
 
   registerOnChange(fn: (value: DateValue) => void): void {
     this.onChange = fn;
+    // The control attaches after ngOnInit: report the restored selection to it now.
+    if (this.restoredValue) {
+      const restored = this.restoredValue;
+      this.restoredValue = null;
+      fn(restored);
+    }
   }
 
   registerOnTouched(fn: () => void): void {
@@ -263,6 +274,14 @@ export class DatePickerComponent implements OnInit, ControlValueAccessor {
       this.onChange(normalizedDate);
       this.markAsTouched();
     }
+  }
+
+  /** Clear followed by Apply in the calendar: the value is really removed. */
+  onSelectionCleared(): void {
+    this.resetValues();
+    this.storageManager.clear();
+    this.onChange(null);
+    this.markAsTouched();
   }
 
   onCloseCalendar(): void {
@@ -379,15 +398,15 @@ export class DatePickerComponent implements OnInit, ControlValueAccessor {
         if (saved.endDate) this.endDate.set(this.parseDate(saved.endDate));
 
         if (saved.startDate && saved.endDate) {
-          this.onChange({
+          this.restoredValue = {
             start: this.parseDate(saved.startDate),
             end: this.parseDate(saved.endDate)
-          });
+          };
         }
       } else if (saved.selectedDate) {
         const date = this.parseDate(saved.selectedDate);
         this.selectedDate.set(date);
-        this.onChange(date);
+        this.restoredValue = date;
       }
     } catch (error) {
       this.logger.warn('Error loading saved date selection:', error);

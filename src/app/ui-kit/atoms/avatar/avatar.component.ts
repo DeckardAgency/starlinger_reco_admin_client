@@ -32,7 +32,16 @@ export type AvatarShape = 'circle' | 'square';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AvatarComponent {
-  @Input() src?: string;
+  @Input()
+  set src(value: string | undefined) {
+    this._src = value;
+    // A new source gets its own chance to load after an earlier one failed.
+    this.imageError = false;
+  }
+  get src(): string | undefined {
+    return this._src;
+  }
+  private _src?: string;
   @Input() alt = '';
   @Input() name = '';
   @Input() size: AvatarSize = 'md';

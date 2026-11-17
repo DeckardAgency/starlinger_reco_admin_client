@@ -10,7 +10,7 @@ import { LoggerService } from '@core/services/logger.service';
     providedIn: 'root'
 })
 export class OrderService {
-    private apiUrl = `${environment.apiBaseUrl}/api/v1/orders`;
+    private apiUrl = `${environment.apiBaseUrl}${environment.apiPath}/orders`;
 
     constructor(private http: HttpClient, private logger: LoggerService) {}
 

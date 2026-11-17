@@ -204,6 +204,8 @@ export class SearchComponent implements OnInit, OnDestroy {
   clearQuery(): void {
     this.query = '';
     this.queryChange.emit('');
+    // Resets the duplicate filter, so the same query typed again is searched again.
+    this.searchSubject.next('');
     this.closeDropdown();
     this.focusInput();
     this.cdr.markForCheck();

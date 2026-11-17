@@ -47,6 +47,7 @@
                     [monthsToShow]="monthsToShow"
                     (dateSelected)="onDateSelected($event)"
                     (rangeSelected)="onRangeSelected($event)"
+                    (selectionCleared)="onSelectionCleared()"
                     (closeCalendar)="onCloseCalendar()">
             </app-calendar>
         </div>

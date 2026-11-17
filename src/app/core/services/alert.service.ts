@@ -34,12 +34,29 @@ export class AlertService {
     private alertSubject = new Subject<AlertEvent | null>();
     alert$: Observable<AlertEvent | null> = this.alertSubject.asObservable();
 
+    /** Settles the dialog on screen as dismissed; set while a dialog is open. */
+    private dismissOpenDialog: (() => void) | null = null;
+
     /**
-     * Show an alert with custom configuration
-     * Returns a promise that resolves with the button value clicked
+     * Show an alert with custom configuration.
+     * Resolves with the value of the clicked button, or null when the dialog is dismissed
+     * (close button, Escape, overlay) or replaced by a newer dialog.
      */
     show(config: AlertConfig): Promise<any> {
+        // Only one dialog is shown at a time: the one being replaced counts as dismissed,
+        // otherwise its caller would wait forever.
+        this.dismissOpenDialog?.();
+
         return new Promise((resolve) => {
+            const settle = (value: any): void => {
+                if (this.dismissOpenDialog === dismiss) {
+                    this.dismissOpenDialog = null;
+                }
+                resolve(value);
+            };
+            const dismiss = (): void => settle(null);
+            this.dismissOpenDialog = dismiss;
+
             this.alertSubject.next({
                 config: {
                     type: 'info',
@@ -47,7 +64,7 @@ export class AlertService {
                     buttons: [{ text: 'OK', type: 'primary', value: true }],
                     ...config
                 },
-                resolve
+                resolve: settle
             });
         });
     }
@@ -105,6 +122,7 @@ export class AlertService {
         });
     }
 
+    /** Resolves true only for the Confirm button; Cancel and every kind of dismissal resolve false. */
     confirm(message: string, title?: string): Promise<boolean> {
         return this.show({
             title: title || 'Confirm',
@@ -114,6 +132,6 @@ export class AlertService {
                 { text: 'Cancel', type: 'secondary', value: false },
                 { text: 'Confirm', type: 'primary', value: true }
             ]
-        });
+        }).then(value => value === true);
     }
 }

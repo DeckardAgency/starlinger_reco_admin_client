@@ -75,7 +75,6 @@ describe('AvatarComponent', () => {
     });
 
     it('shows a new image after an earlier one failed', () => {
-      pending('The image error flag is never reset when the source changes');
       create({ name: 'Ana Kovac', src: PIXEL });
       host.querySelector('.ui-avatar__image')!.dispatchEvent(new Event('error'));
       fixture.detectChanges();

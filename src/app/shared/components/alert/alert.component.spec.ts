@@ -116,32 +116,32 @@ describe('AlertComponent', () => {
       expect(dialog()).toBeNull();
     }));
 
-    it('resolves null on the close button', fakeAsync(() => {
+    it('resolves false on the close button', fakeAsync(() => {
       const result = track(alerts.confirm('Continue?'));
 
       el().querySelector<HTMLButtonElement>('.alert__close')!.click();
       settle();
 
-      expect(result).toEqual({ settled: true, value: null });
+      expect(result).toEqual({ settled: true, value: false });
       expect(dialog()).toBeNull();
     }));
 
-    it('resolves null on Escape', fakeAsync(() => {
+    it('resolves false on Escape', fakeAsync(() => {
       const result = track(alerts.confirm('Continue?'));
 
       pressEscape();
 
-      expect(result).toEqual({ settled: true, value: null });
+      expect(result).toEqual({ settled: true, value: false });
       expect(dialog()).toBeNull();
     }));
 
-    it('resolves null on a click on the overlay', fakeAsync(() => {
+    it('resolves false on a click on the overlay', fakeAsync(() => {
       const result = track(alerts.confirm('Continue?'));
 
       el().querySelector<HTMLElement>('.alert-overlay')!.click();
       settle();
 
-      expect(result).toEqual({ settled: true, value: null });
+      expect(result).toEqual({ settled: true, value: false });
       expect(dialog()).toBeNull();
     }));
 

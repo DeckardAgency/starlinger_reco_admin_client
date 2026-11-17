@@ -149,7 +149,6 @@ describe('CheckboxComponent', () => {
     });
 
     it('is disabled when the control is disabled later', () => {
-      pending('setDisabledState changes a plain field of an OnPush component without marking it for check');
       fixture.detectChanges();
 
       control.disable();

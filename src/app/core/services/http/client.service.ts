@@ -15,7 +15,7 @@ import { environment } from '@env/environment';
     providedIn: 'root'
 })
 export class ClientService {
-    private apiUrl = `${environment.apiBaseUrl}/api/v1/clients`;
+    private apiUrl = `${environment.apiBaseUrl}${environment.apiPath}/clients`;
     private httpOptions = {
         headers: new HttpHeaders({
             'Content-Type': 'application/ld+json',

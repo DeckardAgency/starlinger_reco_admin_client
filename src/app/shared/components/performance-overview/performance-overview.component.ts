@@ -59,7 +59,7 @@ export class PerformanceOverviewComponent implements OnInit, AfterViewInit, OnDe
     @ViewChild(DatePickerComponent) rangePicker!: DatePickerComponent;
 
     private destroy$ = new Subject<void>();
-    private apiUrl = `${environment.apiBaseUrl}/api/v1/dashboard/performance`;
+    private apiUrl = `${environment.apiBaseUrl}${environment.apiPath}/dashboard/performance`;
     private currentRequestId = 0;
 
     dateRangeForm: FormGroup;

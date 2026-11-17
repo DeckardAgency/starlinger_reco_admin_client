@@ -2,6 +2,7 @@ import { Component, ChangeDetectionStrategy, ChangeDetectorRef, ElementRef, Even
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer } from '@angular/platform-browser';
+import { alignmentToClasses, applyAlignmentClasses } from './text-alignment.utils';
 
 @Component({
     selector: 'app-text-editor',
@@ -59,12 +60,22 @@ export class TextEditorComponent implements OnInit, OnChanges, OnDestroy {
         return this.sanitizer.sanitize(SecurityContext.HTML, html ?? '') ?? '';
     }
 
+    /**
+     * Writes stored rich text into the editor. Alignment travels as a class from a fixed
+     * allow-list, because the sanitizer removes inline styles; it is applied after sanitizing.
+     */
+    private renderContent(html: string): void {
+        const editor: HTMLElement = this.editorElement.nativeElement;
+        editor.innerHTML = this.sanitizeHtml(alignmentToClasses(html));
+        applyAlignmentClasses(editor);
+    }
+
     ngOnChanges(changes: SimpleChanges): void {
         if (changes['initialContent'] && this.initialized && !changes['initialContent'].firstChange) {
             const newContent = changes['initialContent'].currentValue || '';
             const currentContent = this.editorElement.nativeElement.innerHTML;
             if (newContent && !currentContent) {
-                this.editorElement.nativeElement.innerHTML = this.sanitizeHtml(newContent);
+                this.renderContent(newContent);
             }
         }
     }
@@ -72,7 +83,7 @@ export class TextEditorComponent implements OnInit, OnChanges, OnDestroy {
     ngOnInit(): void {
         this.initialized = true;
         if (this.initialContent) {
-            this.editorElement.nativeElement.innerHTML = this.sanitizeHtml(this.initialContent);
+            this.renderContent(this.initialContent);
         }
         // Add selection change listener to update format states
         this.editorElement.nativeElement.addEventListener('mouseup', this.updateFormatState.bind(this));
@@ -238,6 +249,6 @@ export class TextEditorComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     emitContentChange(): void {
-        this.contentChange.emit(this.editorElement.nativeElement.innerHTML);
+        this.contentChange.emit(alignmentToClasses(this.editorElement.nativeElement.innerHTML));
     }
 }

@@ -9,7 +9,7 @@ import { SupportTicket, SupportTicketsResponse, TransformedSupportTicketsRespons
   providedIn: 'root'
 })
 export class SupportTicketService {
-  private apiUrl = `${environment.apiBaseUrl}/api/v1/support_tickets`;
+  private apiUrl = `${environment.apiBaseUrl}${environment.apiPath}/support_tickets`;
   private httpOptions = {
     headers: new HttpHeaders({
       'Content-Type': 'application/ld+json',
