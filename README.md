@@ -98,9 +98,9 @@ src/
     core/        Authentication, route guards, data models and services
       auth/        AuthService, HTTP interceptor, auth and role guards, idle timeout, password policy
       models/      TypeScript interfaces for the API resources
-      services/    Application services (logger, alerts, column settings); services/http holds one API service per resource
+      services/    Application services (logger, alerts, API failure feedback, column settings); services/http holds one API service per resource
     features/    One folder per screen or resource, loaded lazily from app.routes.ts
-    layout/      Application shell: sidebar, top bar, mobile menu
+    layout/      Application shell: sidebar, top bar, mobile menu; navigation.ts defines the menu entries both menus render
     shared/      Components and helpers used by several features (alert dialog, address modal, date picker, text editor, column selector)
     ui-kit/      Generic UI components grouped as atoms, molecules and organisms, plus shared SCSS mixins
     app.routes.ts, app.config.ts, app.component.*
@@ -134,6 +134,18 @@ Import aliases are defined in `tsconfig.json`: `@core/*`, `@shared/*`, `@feature
 - **Signals and OnPush.** Components are standalone and use
   `ChangeDetectionStrategy.OnPush`; most component state is held in signals. Code that
   changes a plain field from an asynchronous callback has to call `markForCheck()`.
+- **Failed requests.** The API services pass errors on to their callers; none turns a
+  failed request into an empty result. A list or edit screen whose data could not be
+  loaded shows an error state with Retry (`ui-load-error`, or the `loadError` input of
+  `ui-data-table`), and an edit screen keeps Save disabled until its record is loaded.
+  A failed delete, export or update is reported through `ApiFeedbackService`, which logs
+  the error and shows the reason the API gave in a toast.
+- **Exports.** The Excel exports of companies, users and products ignore the list
+  filters, so their buttons are labelled "Export all". The order export follows the
+  search and the status tab and is not offered on the Drafts tab.
+- **Rich text.** The text editor stores alignment as a `text-align-left`, `-center`,
+  `-right` or `-justify` class, because the HTML sanitizer removes inline styles. A page
+  that displays this content needs CSS rules for these four classes.
 - **Logging.** Application code logs through `LoggerService` (`core/services/logger.service.ts`),
   not `console`. Production builds log warnings and errors only, and an HTTP error is
   reduced to its status and URL so that response bodies never reach the console.

@@ -504,8 +504,6 @@ export const MODULE_CONFIGS: Record<string, ModuleConfig> = {
     listPath: 'fuel-surcharges',
     apiEndpoint: '/fuel_surcharges',
     primaryField: 'name',
-    // "Save" goes to list; "Save and continue" stays on edit (reversed convention)
-    hasSaveAndContinue: false,
     // Table shows Date/Surcharge/Delivery Type; name not displayed
     verifyInList: false,
     formFields: [
