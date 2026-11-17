@@ -7,7 +7,9 @@ import { trigger, transition, style, animate, state } from '@angular/animations'
 import { filter, takeUntil } from 'rxjs/operators';
 import { Subject } from 'rxjs';
 
-type SectionKey = 'customer' | 'actions' | 'product' | 'ecommerce' | 'user';
+import { NAV_DASHBOARD, NAV_SECTIONS, NAV_SUPPORT, NavItem, NavSectionKey, isNavItemActive } from '../navigation';
+
+type SectionKey = NavSectionKey;
 
 @Component({
     selector: 'app-sidebar',
@@ -49,6 +51,10 @@ export class SidebarComponent implements OnInit, OnDestroy {
     return this.sidebarService.isCollapsed();
   }
 
+  readonly dashboard = NAV_DASHBOARD;
+  readonly sections = NAV_SECTIONS;
+  readonly supportItems = NAV_SUPPORT;
+
   isUserDropdownOpen = signal<boolean>(false);
   currentUser: User | null = null;
   userFullName: string = '';
@@ -56,7 +62,7 @@ export class SidebarComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   // Section expansion states - all expanded by default
-  private expandedSections = signal<Set<SectionKey>>(new Set(['customer', 'actions', 'product', 'ecommerce', 'user']));
+  private expandedSections = signal<Set<SectionKey>>(new Set(NAV_SECTIONS.map(section => section.key)));
 
   constructor(
     private sidebarService: SidebarService,
@@ -173,8 +179,8 @@ export class SidebarComponent implements OnInit, OnDestroy {
     this.router.navigate(['/login']);
   }
 
-  isRouteActive(basePath: string): boolean {
-    return this.router.url.includes(`/${basePath}`);
+  isRouteActive(item: NavItem): boolean {
+    return isNavItemActive(this.router.url, item);
   }
 
   get isAdmin(): boolean {

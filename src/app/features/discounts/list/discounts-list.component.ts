@@ -196,12 +196,12 @@ export class DiscountsListComponent implements OnInit, AfterViewInit {
     return params;
   }
 
-  /** "−20 %" for a discount, "+20 %" for a markup (trailing decimal zeros dropped). */
+  /** "-20 %" for a discount, "+20 %" for a markup (trailing decimal zeros dropped). */
   formatAdjustment(value: number): string {
     if (!value) return '-';
     const magnitude = Math.abs(value);
     const digits = Number.isInteger(magnitude) ? String(magnitude) : magnitude.toFixed(2).replace(/\.?0+$/, '');
-    return value < 0 ? `\u2212${digits} %` : `+${digits} %`;
+    return value < 0 ? `-${digits} %` : `+${digits} %`;
   }
 
   private initColumns(): void {

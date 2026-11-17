@@ -6,6 +6,7 @@ import { MobileMenuService } from '@services/mobile-menu.service';
 import { User, USER_ROLES } from '@core/models';
 import { trigger, transition, style, animate, state } from '@angular/animations';
 import { filter } from 'rxjs/operators';
+import { NAV_DASHBOARD, NAV_SECTIONS, NAV_SUPPORT, NavItem, isNavItemActive } from '../navigation';
 
 @Component({
     selector: 'app-mobile-menu',
@@ -51,6 +52,10 @@ import { filter } from 'rxjs/operators';
     ]
 })
 export class MobileMenuComponent implements OnInit {
+    readonly dashboard = NAV_DASHBOARD;
+    readonly sections = NAV_SECTIONS;
+    readonly supportItems = NAV_SUPPORT;
+
     isUserDropdownOpen = signal<boolean>(false);
     currentUser: User | null = null;
     userFullName: string = '';
@@ -149,8 +154,8 @@ export class MobileMenuComponent implements OnInit {
         this.closeMenu();
     }
 
-    isRouteActive(basePath: string): boolean {
-        return this.router.url.includes(`/${basePath}/`);
+    isRouteActive(item: NavItem): boolean {
+        return isNavItemActive(this.router.url, item);
     }
 
     get isAdmin(): boolean {

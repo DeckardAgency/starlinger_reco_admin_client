@@ -54,29 +54,8 @@ describe('TopBarComponent', () => {
     });
   });
 
-  describe('mobile search', () => {
-    it('is hidden at first', () => {
-      expect(el().querySelector('.top-bar__mobile-search')).toBeNull();
-      expect(el().querySelector('.top-bar')!.classList).not.toContain('top-bar--search-open');
-      expect(el().querySelectorAll('ui-search').length).toBe(1);
-    });
-
-    it('opens a second search field below the bar and closes it again', () => {
-      click('.top-bar__action-btn--mobile-search');
-
-      expect(el().querySelector('.top-bar__mobile-search ui-search')).not.toBeNull();
-      expect(el().querySelector('.top-bar')!.classList).toContain('top-bar--search-open');
-
-      click('.top-bar__action-btn--mobile-search');
-
-      expect(el().querySelector('.top-bar__mobile-search')).toBeNull();
-      expect(el().querySelector('.top-bar')!.classList).not.toContain('top-bar--search-open');
-    });
-
-    it('does not touch the mobile menu', () => {
-      click('.top-bar__action-btn--mobile-search');
-
-      expect(menuService.isOpen()).toBeFalse();
-    });
+  it('offers no search field and no button without a function', () => {
+    expect(el().querySelector('ui-search')).toBeNull();
+    expect(Array.from(el().querySelectorAll('button')).map(button => button.className)).toEqual(['top-bar__hamburger']);
   });
 });

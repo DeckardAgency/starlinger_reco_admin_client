@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '@core/auth/auth.service';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { LoggerService, ScopedLogger } from '@services/logger.service';
-import { InputComponent, ButtonComponent, CheckboxComponent, LinkComponent } from '@app/ui-kit';
+import { InputComponent, ButtonComponent, LinkComponent } from '@app/ui-kit';
 import { USER_ROLES } from '@core/models/auth.model';
 
 const NO_ACCESS_MESSAGE = 'This account does not have access to the admin area.';
@@ -26,7 +26,6 @@ const REASON_MESSAGES: Record<string, string> = {
     RouterModule,
     InputComponent,
     ButtonComponent,
-    CheckboxComponent,
     LinkComponent
   ],
   templateUrl: './login.component.html',
@@ -46,7 +45,6 @@ export class LoginComponent {
   passwordValue = '';
   errorMessage = signal('');
   isLoading = signal(false);
-  rememberMe = signal(false);
   private logger!: ScopedLogger;
 
   constructor(
@@ -77,10 +75,6 @@ export class LoginComponent {
   onPasswordChange(value: string): void {
     this.passwordValue = value;
     if (this.errorMessage()) this.errorMessage.set('');
-  }
-
-  onRememberMeChange(value: boolean): void {
-    this.rememberMe.set(value);
   }
 
   onSubmit(): void {

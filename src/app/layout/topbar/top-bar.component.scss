@@ -37,71 +37,10 @@
     width: auto;
   }
 
-  &__search {
-    flex: 1;
-    max-width: 640px;
-    margin-left: 180px;
-  }
-
   &__actions {
     display: flex;
     align-items: center;
     gap: 8px;
-  }
-
-  &__action-btn {
-    box-sizing: border-box;
-    width: 48px;
-    height: 48px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #232323;
-    border: 1px solid #4f4f4f;
-    border-radius: 12px;
-    color: #E4E4E7;
-    cursor: pointer;
-    transition: all 0.2s;
-    position: relative;
-    outline: none;
-
-    @media (max-width: 576px) {
-      background: transparent;
-      border: none;
-      border-radius: 0;
-    }
-
-    &:hover {
-      background: #27272A;
-    }
-
-    &:focus {
-      outline: none;
-    }
-
-    &:focus-visible {
-      outline: 2px solid #DC2626;
-      outline-offset: 2px;
-    }
-
-    svg {
-      width: 16px;
-      height: 16px;
-    }
-
-    &--mobile-search {
-      display: none;
-
-      @media (max-width: 576px) {
-        display: flex;
-      }
-    }
-
-    &--desktop-only {
-      @media (max-width: 576px) {
-        display: none;
-      }
-    }
   }
 
   &__hamburger {
@@ -147,26 +86,6 @@
       height: 20px;
     }
   }
-
-  // Mobile Search Panel
-  &__mobile-search {
-    display: none;
-    padding: 16px 24px;
-    background: #232323;
-
-    @media (max-width: 576px) {
-      display: block;
-    }
-  }
-}
-
-// Media query for smaller screens
-@media (max-width: 992px) {
-  .top-bar {
-    &__search {
-      margin-left: 24px;
-    }
-  }
 }
 
 @media (max-width: 768px) {
@@ -174,10 +93,6 @@
     &__content {
       padding: 0 16px;
       gap: 16px;
-    }
-
-    &__search {
-      margin-left: 16px;
     }
   }
 }
@@ -210,30 +125,8 @@
       width: auto;
     }
 
-    &__search {
-      display: none;
-    }
-
     &__actions {
       gap: 0;
-    }
-
-    &__action-btn {
-      width: 48px;
-      height: 48px;
-      padding: 4px 12px;
-      background: transparent;
-      border: none;
-      border-radius: 0;
-
-      svg {
-        width: 24px;
-        height: 24px;
-      }
-
-      &:hover {
-        background: transparent;
-      }
     }
 
     &__hamburger {
@@ -254,10 +147,4 @@
       }
     }
   }
-}
-
-@media (max-width: 576px) {
-}
-
-@media (max-width: 400px) {
 }

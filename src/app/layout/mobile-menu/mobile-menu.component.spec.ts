@@ -201,7 +201,6 @@ describe('MobileMenuComponent', () => {
     });
 
     it('offers every destination the sidebar offers', () => {
-      pending('Product categories, Delivery prices, Tax types, Fuel surcharge, Packaging price, Support and Documentation are missing from the mobile menu');
 
       const reached = menu().map(entry => ({ label: entry.label, page: resolveAdminPage(entry.href) }));
       const expected = ADMIN_MENU.map(entry => ({ label: entry.label, page: resolveAdminPage(entry.href) }));
@@ -209,7 +208,6 @@ describe('MobileMenuComponent', () => {
     });
 
     it('reaches the dashboard and every list page of the route table', () => {
-      pending('Seven list pages of the route table cannot be reached from the mobile menu');
 
       const reached = menu().map(entry => resolveAdminPage(entry.href));
       expect(adminLandingPages().filter(page => !reached.includes(page))).toEqual([]);

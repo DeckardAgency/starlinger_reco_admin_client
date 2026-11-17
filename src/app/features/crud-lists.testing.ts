@@ -514,7 +514,7 @@ export const CRUD_LISTS: CrudListConfig[] = [
       },
       { id: 8, name: 'Retail', isActive: false, adjustmentPercent: '12.50', clients: [] }
     ],
-    rendered: ['7', 'Partner', 'Active', '−20 %', '2'],
+    rendered: ['7', 'Partner', 'Active', '-20 %', '2'],
     sort: NAME_SORT,
     unsortableLabel: 'Clients',
     searchParam: 'name',
