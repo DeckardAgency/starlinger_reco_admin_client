@@ -88,6 +88,8 @@ interface ShopOrderDetail {
   dispatchedAt: string;
   /** ISO datetime, '' until the order was paid (read-only, server-set). */
   paidAt: string;
+  /** Net delivery charge fixed when the order was placed; null when not known (yet). */
+  deliveryCost: number | null;
   priceWithoutTax: number;
   totalPrice: number;
   priceTax: number;
@@ -130,6 +132,7 @@ const EMPTY_ORDER: ShopOrderDetail = {
   cancellationReason: '',
   dispatchedAt: '',
   paidAt: '',
+  deliveryCost: null,
   priceWithoutTax: 0,
   totalPrice: 0,
   priceTax: 0,
@@ -701,8 +704,10 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       cancellationReason: o.cancellationReason ?? '',
       dispatchedAt: o.dispatchedAt ?? '',
       paidAt: o.paidAt ?? '',
-      priceWithoutTax: o.totalAmount ?? 0,
-      totalPrice: (o.totalAmount ?? 0) + (o.totalTax ?? 0),
+      // Items + delivery, net: the old shop's "price without tax" of an order.
+      deliveryCost: o.deliveryCost ?? null,
+      priceWithoutTax: (o.totalAmount ?? 0) + (o.deliveryCost ?? 0),
+      totalPrice: (o.totalAmount ?? 0) + (o.deliveryCost ?? 0) + (o.totalTax ?? 0),
       priceTax: o.totalTax ?? 0,
       productGroups,
       subtotalBeforeDiscount: (o.subtotalBeforeDiscount && o.subtotalBeforeDiscount > 0) ? o.subtotalBeforeDiscount : (o.totalAmount ?? 0),
