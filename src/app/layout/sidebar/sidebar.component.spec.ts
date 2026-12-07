@@ -107,7 +107,17 @@ describe('SidebarComponent', () => {
         { title: 'Product hub', entries: ['Products', 'Product categories', 'Discounts'] },
         {
           title: 'Ecommerce hub',
-          entries: ['Payment types', 'Warehouse', 'Delivery types', 'Delivery prices', 'Tax types', 'Country', 'Fuel surcharge', 'Packaging price']
+          entries: [
+            'Payment types',
+            'Warehouse',
+            'DHL shipments',
+            'Delivery types',
+            'Delivery prices',
+            'Tax types',
+            'Country',
+            'Fuel surcharge',
+            'Packaging price'
+          ]
         },
         { title: 'User hub', entries: ['Users'] }
       ]);

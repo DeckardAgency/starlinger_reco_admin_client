@@ -73,6 +73,8 @@ function unchangedBody(): Json {
     quoteItemLimit: 5,
     fixedQty: 0,
     weight: '1.2',
+    hsCode: null,
+    countryOfOrigin: null,
     productGroupId: 3,
     productType: 'VT',
     catalogCode: 'CAT-9',

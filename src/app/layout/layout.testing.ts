@@ -20,6 +20,7 @@ export const ADMIN_MENU: MenuEntry[] = [
   { label: 'Discounts', href: '/admin/discounts/list' },
   { label: 'Payment types', href: '/admin/payment-types/list' },
   { label: 'Warehouse', href: '/admin/warehouses/list' },
+  { label: 'DHL shipments', href: '/admin/dhl-shipments/list' },
   { label: 'Delivery types', href: '/admin/delivery-types/list' },
   { label: 'Delivery prices', href: '/admin/delivery-prices/list' },
   { label: 'Tax types', href: '/admin/tax-types/list' },

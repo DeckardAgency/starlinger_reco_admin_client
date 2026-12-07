@@ -248,6 +248,7 @@ describe('MobileMenuComponent', () => {
       ['/admin/discounts/list', 'Discounts'],
       ['/admin/payment-types/list', 'Payment types'],
       ['/admin/warehouses/list', 'Warehouse'],
+      ['/admin/dhl-shipments/list', 'DHL shipments'],
       ['/admin/delivery-types/list', 'Delivery types'],
       ['/admin/countries/list', 'Country'],
       ['/admin/users/list', 'Users']

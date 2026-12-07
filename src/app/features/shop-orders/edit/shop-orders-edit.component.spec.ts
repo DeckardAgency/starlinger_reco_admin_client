@@ -9,6 +9,9 @@ import { of, throwError } from 'rxjs';
 
 import { environment } from '@env/environment';
 import { Order } from '@core/models/order.model';
+import { OrderErpState } from '@core/models/order-erp.model';
+import { DhlShipmentService } from '@core/services/http/dhl-shipment.service';
+import { OrderErpService } from '@core/services/http/order-erp.service';
 import { DeliveryTypeService } from '@core/services/http/delivery-type.service';
 import { PaymentTypeService } from '@core/services/http/payment-type.service';
 import { UserService } from '@core/services/http/user.service';
@@ -37,6 +40,29 @@ describe('ShopOrdersEditComponent', () => {
   let userService: jasmine.SpyObj<UserService>;
   let clientService: jasmine.SpyObj<ClientService>;
   let addressService: jasmine.SpyObj<AddressService>;
+  let dhlService: jasmine.SpyObj<DhlShipmentService>;
+  let erpService: jasmine.SpyObj<OrderErpService>;
+
+  // abas state of an order that was never handed over and cannot be sent from the page.
+  function makeErpState(overrides: Partial<OrderErpState> = {}): OrderErpState {
+    return {
+      mode: 'log',
+      status: null,
+      attempts: 0,
+      error: null,
+      erpReference: null,
+      abasReference: null,
+      sentAt: null,
+      resultAt: null,
+      confirmedAt: null,
+      deliveryCost: null,
+      problems: [],
+      payload: null,
+      canSend: false,
+      logs: [],
+      ...overrides
+    };
+  }
 
   function makeOrder(overrides: Record<string, unknown> = {}): Order {
     return {
@@ -226,6 +252,15 @@ describe('ShopOrdersEditComponent', () => {
       { id: 12, street: 'Dock Rd 5', city: 'Linz', isBilling: false, isDelivery: true, isActive: true }
     ]));
 
+    dhlService = jasmine.createSpyObj<DhlShipmentService>(
+      'DhlShipmentService',
+      ['getLatestForOrder', 'prefill', 'book', 'bookPickup', 'cancelPickup', 'cancel', 'downloadDocument']
+    );
+    dhlService.getLatestForOrder.and.returnValue(of(null));
+
+    erpService = jasmine.createSpyObj<OrderErpService>('OrderErpService', ['get', 'send', 'downloadDocument']);
+    erpService.get.and.returnValue(of(makeErpState()));
+
     TestBed.configureTestingModule({
       imports: [ShopOrdersEditComponent],
       providers: [
@@ -239,6 +274,8 @@ describe('ShopOrdersEditComponent', () => {
         { provide: UserService, useValue: userService },
         { provide: ClientService, useValue: clientService },
         { provide: AddressService, useValue: addressService },
+        { provide: DhlShipmentService, useValue: dhlService },
+        { provide: OrderErpService, useValue: erpService },
         { provide: ToastService, useValue: toast },
         { provide: AlertService, useValue: alert },
         { provide: LoggerService, useValue: jasmine.createSpyObj<LoggerService>('LoggerService', ['error', 'warn', 'info', 'debug']) }

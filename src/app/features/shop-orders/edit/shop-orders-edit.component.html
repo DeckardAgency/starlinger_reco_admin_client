@@ -46,6 +46,12 @@
           <ui-icon name="printer" size="sm"></ui-icon>
           <span>Print</span>
         </button>
+        @if (canBookDhl()) {
+          <button class="btn btn--primary" [disabled]="dhlPrefillLoading()" (click)="openDhlModal()">
+            <ui-icon name="truck" size="sm"></ui-icon>
+            <span>{{ dhlPrefillLoading() ? 'Preparing…' : 'Request DHL' }}</span>
+          </button>
+        }
         <button class="btn btn--primary" [disabled]="isSaving()" (click)="onSave()">
           <span>Save</span>
           <ui-icon name="save" size="sm"></ui-icon>
@@ -234,7 +240,7 @@
           <ng-container *ngIf="showTrackingFields()">
             <ui-form-field label="Tracking number" layout="horizontal">
               <div class="input-with-warning">
-                <input type="text" [value]="order().trackingNumber" (input)="onTrackingNumberChange($event)" placeholder="e.g. 00340434292135100068">
+                <input type="text" [value]="order().trackingNumber" (input)="onTrackingNumberChange($event)" placeholder="e.g. 8501813320 (DHL Express waybill)">
                 @if (!order().trackingNumber && (order().status === 'shipped' || order().status === 'delivered')) {
                   <span class="input-warning-icon" tabindex="0" role="img" aria-label="Warning" aria-describedby="tracking-number-warning">
                     <ui-icon name="warning" size="sm"></ui-icon>
@@ -289,6 +295,256 @@
         </div>
       </div>
     </div>
+
+    <!-- abas (ERP): the order's handoff through the middleware -->
+    @if (erp(); as erpState) {
+      <div class="erp-card" [class.erp-card--failed]="erpState.status === 'failed' || erpState.status === 'rejected'">
+        <div class="erp-card__header">
+          <div class="erp-card__title-group">
+            <ui-icon name="layers" size="md" color="#71717A"></ui-icon>
+            <h2 class="erp-card__title">abas (ERP)</h2>
+            <ui-badge [variant]="erpStatusVariant(erpState.status)">{{ erpStatusLabel(erpState.status) }}</ui-badge>
+          </div>
+          <div class="erp-card__actions">
+            <button class="btn btn--outline" [disabled]="erpSending()" (click)="refreshErp()">
+              <ui-icon name="refresh" size="sm"></ui-icon>
+              <span>Refresh</span>
+            </button>
+            @if (erpState.canSend) {
+              <button class="btn btn--primary" [disabled]="erpSending()" (click)="onSendToErp()">
+                <ui-icon name="send" size="sm"></ui-icon>
+                <span>{{ erpSending() ? 'Sending…' : 'Send to abas' }}</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <dl class="erp-card__grid">
+          <div><dt>Sending mode</dt><dd>{{ erpModeLabels[erpState.mode] }}</dd></div>
+          <div><dt>ERP reference</dt><dd>{{ erpState.erpReference || '—' }}</dd></div>
+          <div><dt>abas reference</dt><dd>{{ erpState.abasReference || '—' }}</dd></div>
+          <div><dt>Attempts</dt><dd>{{ erpState.attempts }}</dd></div>
+          <div><dt>Sent</dt><dd>{{ erpState.sentAt ? formatDateTime(erpState.sentAt) : '—' }}</dd></div>
+          <div><dt>abas result</dt><dd>{{ erpState.resultAt ? formatDateTime(erpState.resultAt) : '—' }}</dd></div>
+          <div><dt>Order confirmation</dt><dd>{{ erpState.confirmedAt ? formatDateTime(erpState.confirmedAt) : '—' }}</dd></div>
+          <div>
+            <dt>Delivery cost (net)</dt>
+            <dd>
+              @if (erpState.deliveryCost !== null) {
+                {{ formatCurrency(erpState.deliveryCost) }}{{ deliveryCostFixed() ? '' : ' (preview)' }}
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+          @if (erpState.error) {
+            <div class="erp-card__wide">
+              <dt>{{ erpState.status === 'rejected' ? 'abas rejected the order' : 'Last error' }}</dt>
+              <dd class="erp-card__error">{{ erpState.error }}</dd>
+            </div>
+          }
+          @if (erpState.problems.length) {
+            <div class="erp-card__wide">
+              <dt>Problems — the order is not sent until these are fixed</dt>
+              <dd>
+                <ul class="erp-card__problems">
+                  @for (problem of erpState.problems; track $index) {
+                    <li>{{ problem }}</li>
+                  }
+                </ul>
+              </dd>
+            </div>
+          }
+          <div class="erp-card__wide">
+            <dt>Documents from abas</dt>
+            <dd>
+              @for (doc of orderDocuments(); track doc.id) {
+                <div class="erp-card__doc">
+                  <span>{{ orderDocumentLabel(doc) }}{{ doc.createdAt ? ' · ' + formatDateTime(doc.createdAt) : '' }}</span>
+                  <button class="btn btn--outline" (click)="onOpenOrderDocument(doc)">
+                    <ui-icon name="file-text" size="sm"></ui-icon>
+                    <span>Open PDF</span>
+                  </button>
+                </div>
+              } @empty {
+                No order confirmation received yet
+              }
+            </dd>
+          </div>
+        </dl>
+
+        <div class="erp-card__section">
+          <button type="button" class="erp-card__toggle" [attr.aria-expanded]="erpMessageOpen()" (click)="erpMessageOpen.set(!erpMessageOpen())">
+            <ui-icon [name]="erpMessageOpen() ? 'chevron-up' : 'chevron-down'" size="sm"></ui-icon>
+            <span>Message</span>
+          </button>
+          @if (erpMessageOpen()) {
+            @if (erpPayloadJson()) {
+              <pre class="erp-card__pre">{{ erpPayloadJson() }}</pre>
+            } @else {
+              <p class="erp-card__empty">No message — drafts are not sent to abas.</p>
+            }
+          }
+        </div>
+
+        <div class="erp-card__section">
+          <button type="button" class="erp-card__toggle" [attr.aria-expanded]="erpLogOpen()" (click)="erpLogOpen.set(!erpLogOpen())">
+            <ui-icon [name]="erpLogOpen() ? 'chevron-up' : 'chevron-down'" size="sm"></ui-icon>
+            <span>Log ({{ erpState.logs.length }})</span>
+          </button>
+          @if (erpLogOpen()) {
+            @if (erpState.logs.length) {
+              <div class="erp-log">
+                <table class="erp-log__table">
+                  <thead>
+                    <tr><th>Time</th><th>Direction</th><th>Kind</th><th>HTTP</th><th>Error</th><th></th></tr>
+                  </thead>
+                  <tbody>
+                    @for (log of erpState.logs; track log.id) {
+                      <tr [class.erp-log__row--error]="!!log.error">
+                        <td class="erp-log__nowrap">{{ formatDateTime(log.createdAt) }}</td>
+                        <td class="erp-log__nowrap">{{ log.direction === 'out' ? 'Out →' : '← In' }}</td>
+                        <td class="erp-log__nowrap">{{ erpKindLabel(log.kind) }}</td>
+                        <td>{{ log.httpStatus ?? '—' }}</td>
+                        <td class="erp-card__error">{{ log.error }}</td>
+                        <td class="erp-log__expand">
+                          <button type="button" class="erp-card__toggle" [attr.aria-expanded]="erpExpandedLogs().has(log.id)" (click)="toggleErpLog(log.id)">
+                            <span>{{ erpExpandedLogs().has(log.id) ? 'Hide' : 'Details' }}</span>
+                            <ui-icon [name]="erpExpandedLogs().has(log.id) ? 'chevron-up' : 'chevron-down'" size="sm"></ui-icon>
+                          </button>
+                        </td>
+                      </tr>
+                      @if (erpExpandedLogs().has(log.id)) {
+                        <tr class="erp-log__detail">
+                          <td colspan="6">
+                            @if (log.payload) {
+                              <div class="erp-log__label">Payload</div>
+                              <pre class="erp-card__pre">{{ formatErpBody(log.payload) }}</pre>
+                            }
+                            @if (log.response) {
+                              <div class="erp-log__label">Response</div>
+                              <pre class="erp-card__pre">{{ formatErpBody(log.response) }}</pre>
+                            }
+                            @if (!log.payload && !log.response) {
+                              <p class="erp-card__empty">No message body recorded.</p>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="erp-card__empty">Nothing exchanged with the middleware yet.</p>
+            }
+          }
+        </div>
+      </div>
+    } @else if (erpLoadFailed()) {
+      <div class="erp-card erp-card--failed">
+        <div class="erp-card__header">
+          <div class="erp-card__title-group">
+            <ui-icon name="layers" size="md" color="#71717A"></ui-icon>
+            <h2 class="erp-card__title">abas (ERP)</h2>
+            <span class="erp-card__error">Could not load the abas status.</span>
+          </div>
+          <div class="erp-card__actions">
+            <button class="btn btn--outline" (click)="refreshErp()">
+              <ui-icon name="refresh" size="sm"></ui-icon>
+              <span>Retry</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- DHL Express shipment (booked via MyDHL from this page) -->
+    @if (dhlShipment(); as shipment) {
+      <div class="dhl-card" [class.dhl-card--cancelled]="shipment.status === 'cancelled'" [class.dhl-card--failed]="shipment.status === 'failed'">
+        <div class="dhl-card__header">
+          <div class="dhl-card__title-group">
+            <ui-icon name="truck" size="md" color="#71717A"></ui-icon>
+            <h2 class="dhl-card__title">DHL Express shipment</h2>
+            <ui-badge [variant]="shipment.status === 'booked' ? 'success' : shipment.status === 'failed' ? 'danger' : 'secondary'">
+              {{ shipment.status === 'booked' ? 'Booked' : shipment.status === 'failed' ? 'Request failed' : 'Cancelled' }}
+            </ui-badge>
+            @if (shipment.isCustomsDeclarable) {
+              <ui-badge variant="info">Customs</ui-badge>
+            }
+          </div>
+          <div class="dhl-card__actions">
+            @for (type of shipment.documentTypes; track type) {
+              <button class="btn btn--outline" (click)="onDhlDocument(type)">
+                <ui-icon name="printer" size="sm"></ui-icon>
+                <span>{{ type === 'label' ? 'Print label' : type === 'invoice' ? 'Commercial invoice' : type }}</span>
+              </button>
+            }
+            @if (shipment.status === 'booked') {
+              @if (shipment.pickupConfirmationNumber && !shipment.pickupCancelledAt) {
+                <button class="btn btn--outline" [disabled]="dhlBusy()" (click)="onCancelPickup()">Cancel pickup</button>
+              } @else {
+                <button class="btn btn--outline" [disabled]="dhlBusy()" (click)="openPickupModal()">
+                  <ui-icon name="calendar" size="sm"></ui-icon>
+                  <span>Book pickup</span>
+                </button>
+              }
+              <button class="btn btn--outline btn--danger" [disabled]="dhlBusy()" (click)="onCancelDhlShipment()">Cancel shipment</button>
+            }
+          </div>
+        </div>
+
+        <dl class="dhl-card__grid">
+          <div>
+            <dt>Waybill (AWB)</dt>
+            <dd>
+              @if (shipment.status === 'booked' && order().trackingUrl) {
+                <a [href]="order().trackingUrl" target="_blank" rel="noopener noreferrer">{{ shipment.awb }} ↗</a>
+              } @else {
+                {{ shipment.awb || '—' }}
+              }
+            </dd>
+          </div>
+          <div><dt>Reference</dt><dd>{{ shipment.reference || '—' }}</dd></div>
+          <div><dt>Product</dt><dd>{{ shipment.productName || 'DHL Express' }} ({{ shipment.productCode }})</dd></div>
+          <div><dt>Shipping date</dt><dd>{{ formatDateTime(shipment.plannedShippingAt) }}</dd></div>
+          <div><dt>Estimated delivery</dt><dd>{{ shipment.estimatedDeliveryAt ? formatDate(shipment.estimatedDeliveryAt) : '—' }}</dd></div>
+          <div><dt>Packages</dt><dd>{{ shipment.packages.length }} · {{ shipment.totalWeight }} kg</dd></div>
+          <div><dt>DHL price</dt><dd>{{ shipment.price ? shipment.price + ' ' + (shipment.currency || '') : '—' }}</dd></div>
+          <div><dt>Receiver</dt><dd>{{ shipment.receiver.companyName }}, {{ shipment.receiver.postalCode }} {{ shipment.receiver.cityName }} ({{ shipment.receiver.countryCode }})</dd></div>
+          <div><dt>Label</dt><dd>{{ shipment.labelFormat === 'thermal' ? '4×6" thermal' : 'A4' }}</dd></div>
+          @if (shipment.status === 'failed') {
+            <div class="dhl-card__wide">
+              <dt>DHL refused the request</dt>
+              <dd><span class="dhl-card__error">{{ shipment.errorMessage || 'No reason returned.' }}</span> Correct the data and use "Request DHL" again.</dd>
+            </div>
+          }
+          <div class="dhl-card__wide">
+            <dt>Courier pickup</dt>
+            <dd>
+              @if (shipment.pickupConfirmationNumber && !shipment.pickupCancelledAt) {
+                Booked — confirmation <strong>{{ shipment.pickupConfirmationNumber }}</strong>
+                @if (shipment.pickupReadyAt) {
+                  · {{ formatDateTime(shipment.pickupReadyAt) }}{{ shipment.pickupCloseTime ? ' – ' + shipment.pickupCloseTime : '' }}
+                }
+              } @else if (shipment.pickupCancelledAt) {
+                Cancelled {{ formatDateTime(shipment.pickupCancelledAt) }}
+              } @else if (shipment.pickupError) {
+                <span class="dhl-card__error">Not booked — {{ shipment.pickupError }}</span>
+              } @else {
+                Not requested
+              }
+            </dd>
+          </div>
+          @if (shipment.warnings.length) {
+            <div class="dhl-card__wide"><dt>DHL notes</dt><dd>{{ shipment.warnings.join(' · ') }}</dd></div>
+          }
+          @if (shipment.cancelledAt) {
+            <div class="dhl-card__wide"><dt>Cancelled</dt><dd>{{ formatDateTime(shipment.cancelledAt) }}</dd></div>
+          }
+        </dl>
+      </div>
+    }
 
     <!-- Tracking timeline (full-width section, shown when tracking is active) -->
     <div class="tracking-section" *ngIf="showTrackingFields()">
@@ -429,6 +685,42 @@
   </div>
   }
 </div>
+
+<!-- DHL booking modal -->
+<app-dhl-shipment-modal
+  [isOpen]="dhlModalOpen()"
+  [prefill]="dhlPrefill()"
+  [orderNumber]="order().internalRef"
+  [saving]="dhlBooking()"
+  [errors]="dhlErrors()"
+  (closeModal)="dhlModalOpen.set(false)"
+  (book)="onDhlBook($event)">
+</app-dhl-shipment-modal>
+
+<!-- Courier pickup for an already booked DHL shipment -->
+<ui-modal [isOpen]="pickupModalOpen()" (isOpenChange)="pickupModalOpen.set($event)" title="Book courier pickup" size="sm">
+  <div class="pickup-form">
+    <ui-form-field label="Pickup date" layout="horizontal">
+      <input type="date" [value]="pickupForm().date" (input)="updatePickupForm('date', $event)">
+    </ui-form-field>
+    <ui-form-field label="Ready from" layout="horizontal">
+      <input type="time" [value]="pickupForm().readyTime" (input)="updatePickupForm('readyTime', $event)">
+    </ui-form-field>
+    <ui-form-field label="Closes at" layout="horizontal">
+      <input type="time" [value]="pickupForm().closeTime" (input)="updatePickupForm('closeTime', $event)">
+    </ui-form-field>
+    <ui-form-field label="Location" layout="horizontal">
+      <input type="text" maxlength="80" [value]="pickupForm().location" (input)="updatePickupForm('location', $event)" placeholder="e.g. Reception, Gate 2">
+    </ui-form-field>
+    <p class="pickup-form__hint">DHL needs a window of at least 90 minutes, and a same-day pickup must be booked before the local courier cut-off (13:00 at Weissenbach).</p>
+  </div>
+  <div modalFooter class="pickup-form__footer">
+    <button class="btn btn--ghost" (click)="pickupModalOpen.set(false)" [disabled]="dhlBusy()">Cancel</button>
+    <button class="btn btn--primary" (click)="onBookPickup()" [disabled]="dhlBusy()">
+      <span>{{ dhlBusy() ? 'Booking…' : 'Book pickup' }}</span>
+    </button>
+  </div>
+</ui-modal>
 
 <!-- Templates for custom cell rendering -->
 <ng-template #unitPriceTemplate let-row>

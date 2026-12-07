@@ -125,6 +125,15 @@ export const NAV_SECTIONS: NavSection[] = [
         ]
       },
       {
+        label: 'DHL shipments',
+        route: '/admin/dhl-shipments/list',
+        segment: 'dhl-shipments',
+        iconPaths: [
+          'M14 10.6667V5.33333L8 2L2 5.33333V10.6667L8 14L14 10.6667Z',
+          'M2 5.33333L8 8.66667L14 5.33333M8 8.66667V14'
+        ]
+      },
+      {
         label: 'Delivery types',
         route: '/admin/delivery-types/list',
         segment: 'delivery-types',
