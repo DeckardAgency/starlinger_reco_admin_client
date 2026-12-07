@@ -1,7 +1,7 @@
 /**
  * DHL Express booking (backend: DhlShipmentService / OrderDhlShipmentController).
- * The prefill structure is also the booking input — the admin edits it in the modal
- * and sends it back as-is.
+ * The prefill structure is also the booking input: the admin edits it in the modal
+ * and sends it back as it is.
  */
 
 export interface DhlParty {
@@ -61,7 +61,7 @@ export interface DhlPrefill {
   isCustomsDeclarable: boolean;
   productCode: string;
   plannedShippingDate: string;
-  /** HH:MM, origin local time — when the parcel is ready at the warehouse */
+  /** HH:MM in the local time of the origin: when the parcel is ready at the warehouse */
   plannedShippingTime: string;
   /** Free text printed on the label next to the order number (ERP delivery/shipment numbers) */
   reference: string;
@@ -76,7 +76,7 @@ export interface DhlPrefill {
   rates: DhlRateQuote[];
   rateError: string | null;
   isTestEnvironment: boolean;
-  /** What the backend would still reject (missing phone, HS codes, …) */
+  /** What the backend would still reject, for example a missing phone number or HS code */
   issues: string[];
 }
 
@@ -155,7 +155,7 @@ export interface DhlApiError {
 
 export const DHL_LABEL_FORMATS: Array<{ value: DhlLabelFormat; label: string }> = [
   { value: 'a4', label: 'A4 (laser printer)' },
-  { value: 'thermal', label: '4×6" thermal label' },
+  { value: 'thermal', label: '4 x 6" thermal label' },
 ];
 
 export const DHL_INCOTERMS = ['DAP', 'DDP', 'EXW', 'FCA', 'CPT', 'CIP', 'DPU'];

@@ -18,7 +18,7 @@ export type ErpStatus =
 
 export type ErpLogKind = 'send_order' | 'log_only' | 'result' | 'confirmation' | 'document' | 'ping';
 
-/** One message exchanged with the middleware (out = RECO → middleware, in = callback). */
+/** One message exchanged with the middleware (out = RECO to middleware, in = callback). */
 export interface ErpLogEntry {
   id: number;
   direction: 'out' | 'in';
@@ -47,7 +47,7 @@ export interface OrderErpState {
   confirmedAt: string | null;
   /** Net delivery charge sent as the delivery line (a preview until the order is first handed over) */
   deliveryCost: number | null;
-  /** What would stop the order from being sent (missing article codes, …) */
+  /** What would stop the order from being sent, for example missing article codes */
   problems: string[];
   /** The message that is (or would be) sent; null for drafts */
   payload: Record<string, unknown> | null;
@@ -59,11 +59,6 @@ export interface OrderErpState {
 /** POST /api/v1/orders/{id}/erp/send */
 export interface OrderErpSendResponse extends OrderErpState {
   result: 'sent' | 'logged' | 'failed' | 'invalid';
-}
-
-/** Error body of the send endpoint (409: switched off, draft, or already with abas). */
-export interface OrderErpApiError {
-  error: string;
 }
 
 export const ERP_STATUS_LABELS: Record<ErpStatus, string> = {
@@ -79,8 +74,8 @@ export const ERP_STATUS_LABELS: Record<ErpStatus, string> = {
 
 export const ERP_MODE_LABELS: Record<ErpSendMode, string> = {
   off: 'Sending switched off',
-  log: 'Log only — nothing is sent',
-  on: 'Live — sends real orders',
+  log: 'Log only, nothing is sent',
+  on: 'Live, sends real orders',
 };
 
 export const ERP_LOG_KIND_LABELS: Record<ErpLogKind, string> = {

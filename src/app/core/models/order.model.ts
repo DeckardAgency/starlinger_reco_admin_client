@@ -72,7 +72,7 @@ export interface OrderDocument {
     id: number;
     type: 'order_confirmation' | string;
     createdAt: string | null;
-    /** Relative API path, e.g. "/api/v1/orders/12/documents/3" — returns application/pdf */
+    /** Relative API path, e.g. "/api/v1/orders/12/documents/3"; answers with application/pdf */
     url: string;
 }
 

@@ -23,9 +23,9 @@ import {
   DHL_PRODUCTS,
   DhlLabelFormat,
   DhlLineItem,
-  DhlPackage,
   DhlParty,
-  DhlPrefill
+  DhlPrefill,
+  DhlRateQuote
 } from '@core/models/dhl-shipment.model';
 
 type PartyKey = 'shipper' | 'receiver';
@@ -87,7 +87,7 @@ export class DhlShipmentModalComponent implements OnChanges {
       return rates.map(r => ({
         value: r.productCode,
         label: r.price !== null
-          ? `${r.productName} — ${this.money(r.price, r.currency)}${r.requiresAgreement ? ' (agreement)' : ''}`
+          ? `${r.productName}, ${this.money(r.price, r.currency)}${r.requiresAgreement ? ' (agreement)' : ''}`
           : `${r.productName} (no price)`
       }));
     }
@@ -109,12 +109,10 @@ export class DhlShipmentModalComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['prefill'] && this.prefill) {
-      // Work on a copy — the parent's prefill stays pristine for a retry
+      // Work on a copy, so the prefill of the parent stays unchanged for another attempt.
       this.form.set(JSON.parse(JSON.stringify(this.prefill)));
     }
   }
-
-  // --- field handlers -----------------------------------------------------
 
   updateParty(which: PartyKey, field: PartyField, event: Event): void {
     const value = (event.target as HTMLInputElement).value;
@@ -188,8 +186,6 @@ export class DhlShipmentModalComponent implements OnChanges {
     this.form.update(f => f && ({ ...f, pickup: { ...f.pickup, [field]: value } }));
   }
 
-  // --- actions ------------------------------------------------------------
-
   onClose(): void {
     if (!this.saving) this.closeModal.emit();
   }
@@ -205,35 +201,33 @@ export class DhlShipmentModalComponent implements OnChanges {
     if (ok) this.book.emit(f);
   }
 
-  // --- display helpers ----------------------------------------------------
-
-  money(value: number | null | undefined, currency: string | null | undefined): string {
-    if (value === null || value === undefined) return '—';
+  private money(value: number | null | undefined, currency: string | null | undefined): string {
+    if (value === null || value === undefined) return '-';
     return `${value.toFixed(2)} ${currency ?? ''}`.trim();
   }
 
-  shortDate(value: string | null | undefined): string {
-    if (!value) return '';
+  /** Price, estimated delivery and pickup cut-off of a quote, shown below the product select. */
+  rateSummary(rate: DhlRateQuote): string {
+    return [
+      this.money(rate.price, rate.currency),
+      rate.estimatedDeliveryAt ? `delivery ${this.shortDate(rate.estimatedDeliveryAt)}` : '',
+      rate.pickupCutoffAt ? `pickup cut-off ${this.shortTime(rate.pickupCutoffAt)}` : ''
+    ].filter(Boolean).join(', ');
+  }
+
+  private shortDate(value: string): string {
     const d = new Date(value);
     return isNaN(d.getTime()) ? value : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
-  shortTime(value: string | null | undefined): string {
-    if (!value) return '';
+  private shortTime(value: string): string {
     const d = new Date(value);
     return isNaN(d.getTime()) ? value : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   }
 
-  packageLabel(p: DhlPackage): string {
-    return [p.length, p.width, p.height].every(v => v) ? `${p.length}×${p.width}×${p.height} cm` : '';
-  }
-
+  /** Tooltip of a customs line: part number and description. */
   lineLabel(l: DhlLineItem): string {
-    return l.partNo ? `${l.partNo} — ${l.description}` : l.description;
-  }
-
-  trackByIndex(index: number): number {
-    return index;
+    return l.partNo ? `${l.partNo}: ${l.description}` : l.description;
   }
 
   private num(raw: string): number | null {

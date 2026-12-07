@@ -9,7 +9,7 @@
             <span class="dhl__order">Order {{ orderNumber }}</span>
           }
           @if (f.isTestEnvironment) {
-            <ui-badge variant="warning">DHL test system — nothing real is booked</ui-badge>
+            <ui-badge variant="warning">DHL test system, nothing real is booked</ui-badge>
           }
           @if (f.isCustomsDeclarable) {
             <ui-badge variant="info">Customs shipment (outside EU)</ui-badge>
@@ -72,11 +72,7 @@
               @if (f.rateError) {
                 <span class="dhl__hint dhl__hint--warn">Prices unavailable: {{ f.rateError }}</span>
               } @else if (selectedRate(); as rate) {
-                <span class="dhl__hint">
-                  {{ money(rate.price, rate.currency) }}
-                  @if (rate.estimatedDeliveryAt) { · delivery {{ shortDate(rate.estimatedDeliveryAt) }} }
-                  @if (rate.pickupCutoffAt) { · pickup cut-off {{ shortTime(rate.pickupCutoffAt) }} }
-                </span>
+                <span class="dhl__hint">{{ rateSummary(rate) }}</span>
               }
             </label>
             <label class="dhl__field">
@@ -199,7 +195,7 @@
             </div>
             <p class="dhl__hint">Booked on the shipping date. DHL needs a window of at least 90 minutes; if DHL rejects it, the shipment stays booked and the pickup can be retried.</p>
           } @else {
-            <p class="dhl__hint">No pickup is requested — the parcel goes with the regular daily collection or is dropped off.</p>
+            <p class="dhl__hint">No pickup is requested. The parcel goes with the regular daily collection or is dropped off.</p>
           }
         </section>
       </div>
@@ -207,7 +203,7 @@
       <div class="dhl__footer">
         <button type="button" class="btn btn--ghost" (click)="onClose()" [disabled]="saving">Cancel</button>
         <button type="button" class="btn btn--primary" (click)="onSubmit()" [disabled]="saving">
-          @if (saving) { <span>Requesting…</span> } @else { <span>Request DHL</span><ui-icon name="truck" size="sm" color="white"></ui-icon> }
+          @if (saving) { <span>Requesting...</span> } @else { <span>Request DHL</span><ui-icon name="truck" size="sm" color="white"></ui-icon> }
         </button>
       </div>
     </div>

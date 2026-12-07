@@ -16,10 +16,10 @@ import { DhlShipment } from '@core/models/dhl-shipment.model';
 import { DhlShipmentService } from '@core/services/http/dhl-shipment.service';
 
 /**
- * Every DHL Express request made from the order pages — booked, refused by DHL
- * (failed) and cancelled — newest first. The warehouse's "delivery requests"
- * overview: see at a glance what is going out, print labels again, and spot
- * requests DHL refused so they can be corrected on the order.
+ * Every DHL Express request made from the order pages (booked, refused by DHL
+ * and cancelled), newest first. The warehouse uses it to see what is going out,
+ * to print a label again and to find requests DHL refused, so they can be
+ * corrected on the order.
  */
 @Component({
   selector: 'app-dhl-shipments-list',
@@ -64,6 +64,8 @@ export class DhlShipmentsListComponent implements OnInit, AfterViewInit {
   itemsPerPage = signal(30);
   totalItems = signal(0);
   isLoading = signal(true);
+  /** True when the last load failed; the table then shows an error with Retry instead of "no shipments". */
+  loadFailed = signal(false);
 
   // The API only sorts this collection by createdAt
   sortColumn = signal<string | null>('createdAt');
@@ -94,10 +96,12 @@ export class DhlShipmentsListComponent implements OnInit, AfterViewInit {
       this.load();
     });
 
+    // Single request pipeline: switchMap cancels a request that is still running
+    // when a new load starts, so a late answer cannot overwrite a newer one.
     this.loadRequest$.pipe(
       switchMap(() => this.dhlService.list(this.buildParams()).pipe(
         catchError(error => {
-          this.logger.error('[DHL] Failed to load shipments', error);
+          this.logger.error('Failed to load DHL shipments:', error);
           return of(null);
         })
       )),
@@ -105,6 +109,7 @@ export class DhlShipmentsListComponent implements OnInit, AfterViewInit {
     ).subscribe(response => {
       this.shipments.set(response?.member ?? []);
       this.totalItems.set(response?.totalItems ?? 0);
+      this.loadFailed.set(!response);
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
@@ -126,6 +131,11 @@ export class DhlShipmentsListComponent implements OnInit, AfterViewInit {
       { key: 'actions', label: '', sortable: false, width: '220px', template: this.actionsTemplate }
     ];
     this.cdr.detectChanges();
+  }
+
+  /** Requests the list again after a failed load. */
+  retryLoad(): void {
+    this.load();
   }
 
   private load(): void {
@@ -171,8 +181,7 @@ export class DhlShipmentsListComponent implements OnInit, AfterViewInit {
     this.load();
   }
 
-  // --- rows -----------------------------------------------------------------
-
+  /** Id of the order the shipment belongs to, read from its IRI. */
   orderId(row: DhlShipment): number | null {
     const id = Number(String(row.order ?? '').split('/').pop());
     return Number.isFinite(id) && id > 0 ? id : null;
@@ -191,7 +200,7 @@ export class DhlShipmentsListComponent implements OnInit, AfterViewInit {
         setTimeout(() => window.URL.revokeObjectURL(url), 60000);
       },
       error: (err) => {
-        this.logger.error('[DHL] Label download failed', err);
+        this.logger.error('Failed to download the DHL label:', err);
         this.toastService.error('Could not download the label.');
       },
     });
@@ -218,14 +227,14 @@ export class DhlShipmentsListComponent implements OnInit, AfterViewInit {
   }
 
   pickupText(row: DhlShipment): string {
-    if (row.pickupConfirmationNumber && !row.pickupCancelledAt) return `Booked · ${row.pickupConfirmationNumber}`;
+    if (row.pickupConfirmationNumber && !row.pickupCancelledAt) return `Booked, ${row.pickupConfirmationNumber}`;
     if (row.pickupCancelledAt) return 'Cancelled';
     if (row.pickupError) return 'Not booked';
-    return '—';
+    return '-';
   }
 
   formatDateTime(value: string | null | undefined): string {
-    if (!value) return '—';
+    if (!value) return '-';
     const d = new Date(value);
     if (isNaN(d.getTime())) return value;
     return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });

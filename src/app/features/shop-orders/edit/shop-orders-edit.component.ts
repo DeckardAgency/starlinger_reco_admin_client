@@ -22,11 +22,11 @@ import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-contai
 import { AlertService } from '@services/alert.service';
 import { LoggerService } from '@core/services/logger.service';
 import { formatMoneySymbolFirst } from '@shared/utils/money.utils';
-import { loadFailureMessage } from '@shared/utils/api-error.utils';
+import { apiErrorMessage, loadFailureMessage } from '@shared/utils/api-error.utils';
 import { DhlShipmentService } from '@core/services/http/dhl-shipment.service';
 import { DhlApiError, DhlBookingResponse, DhlPrefill, DhlShipment } from '@core/models/dhl-shipment.model';
 import { OrderErpService } from '@core/services/http/order-erp.service';
-import { ERP_LOG_KIND_LABELS, ERP_MODE_LABELS, ERP_STATUS_LABELS, OrderErpApiError, OrderErpState } from '@core/models/order-erp.model';
+import { ERP_LOG_KIND_LABELS, ERP_MODE_LABELS, ERP_STATUS_LABELS, OrderErpState } from '@core/models/order-erp.model';
 import { DhlShipmentModalComponent } from './dhl-shipment-modal/dhl-shipment-modal.component';
 import { ModalComponent } from '@app/ui-kit/organisms/modal/modal.component';
 
@@ -963,17 +963,15 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // DHL Express shipment: booking, label, courier pickup (admin only)
-  // ---------------------------------------------------------------------------
-  /** Latest shipment of the order — booked or cancelled — for the DHL card. */
+  // DHL Express shipment: booking, label and courier pickup (admin only).
+  /** Latest shipment of the order (booked, failed or cancelled), shown on the DHL card. */
   dhlShipment = signal<DhlShipment | null>(null);
   dhlModalOpen = signal(false);
   dhlPrefill = signal<DhlPrefill | null>(null);
   dhlPrefillLoading = signal(false);
   dhlBooking = signal(false);
   dhlErrors = signal<string[]>([]);
-  /** Pickup / cancel request in flight */
+  /** True while a pickup or cancel request is running. */
   dhlBusy = signal(false);
   pickupModalOpen = signal(false);
   pickupForm = signal({ date: '', readyTime: '13:00', closeTime: '16:00', location: 'Reception' });
@@ -985,7 +983,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
 
   canBookDhl = computed(() => {
     const carrier = this.effectiveCarrier().toLowerCase();
-    // Booked once the ERP has scheduled the order (in process), before picking; prepayment waits for "paid".
+    // Booked once the ERP has scheduled the order (in process), before picking. Prepayment waits for "paid".
     return ['in_process', 'paid', 'ready_for_shipment'].includes(this.order().status)
       && !this.activeDhlShipment()
       && (carrier === '' || carrier === 'dhl');
@@ -995,7 +993,10 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     if (!orderId) return;
     this.dhlService.getLatestForOrder(orderId).subscribe({
       next: (shipment) => { this.dhlShipment.set(shipment); this.cdr.markForCheck(); },
-      error: (err) => this.logger.error('[DHL] Failed to load shipment', err),
+      error: (err) => {
+        this.logger.error('[ShopOrdersEdit] Error loading the DHL shipment:', err);
+        this.toastService.error('The DHL shipment of this order could not be loaded');
+      },
     });
   }
 
@@ -1008,7 +1009,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       .pipe(finalize(() => { this.dhlPrefillLoading.set(false); this.cdr.markForCheck(); }))
       .subscribe({
         next: (prefill) => { this.dhlPrefill.set(prefill); this.dhlModalOpen.set(true); },
-        error: (err) => this.toastService.error(this.dhlErrorMessage(err, 'Could not prepare the DHL shipment.')),
+        error: (err) => this.toastService.error(apiErrorMessage(err, 'Could not prepare the DHL shipment.')),
       });
   }
 
@@ -1023,19 +1024,20 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
         next: (res) => {
           this.dhlModalOpen.set(false);
           this.applyDhlResponse(res);
-          this.toastService.success(`DHL shipment booked — waybill ${res.shipment.awb}.`);
+          this.toastService.success(`DHL shipment booked, waybill ${res.shipment.awb}.`);
           if (res.shipment.pickupError) {
             this.toastService.warning(`Shipment booked, but the pickup was not: ${res.shipment.pickupError}`);
           }
-          // The tracking entry and log line are written server-side — reload to show them
+          // The server writes the tracking entry and the log line, so reload to show them.
           setTimeout(() => this.loadOrder(String(id)), 800);
         },
         error: (err) => {
           const body = (err?.error ?? {}) as DhlApiError;
           const lines = [body.message, ...(body.errors ?? []), ...(body.details ?? [])].filter((l): l is string => !!l);
-          this.dhlErrors.set(lines.length ? Array.from(new Set(lines)) : [this.dhlErrorMessage(err, 'DHL booking failed.')]);
-          this.toastService.error(this.dhlErrorMessage(err, 'DHL booking failed.'));
-          // A refusal by DHL is stored as a failed shipment — show it on the card behind the modal
+          const summary = apiErrorMessage(err, 'DHL booking failed.');
+          this.dhlErrors.set(lines.length ? Array.from(new Set(lines)) : [summary]);
+          this.toastService.error(summary);
+          // A refusal by DHL is stored as a failed shipment. Show it on the card behind the modal.
           this.loadDhlShipment(id);
         },
       });
@@ -1051,7 +1053,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
         setTimeout(() => window.URL.revokeObjectURL(url), 60000);
       },
       error: (err) => {
-        this.logger.error('[DHL] Document download failed', err);
+        this.logger.error('[ShopOrdersEdit] Error downloading the DHL document:', err);
         this.toastService.error('Could not download the document.');
       },
     });
@@ -1086,12 +1088,12 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
         next: (res) => {
           this.pickupModalOpen.set(false);
           this.applyDhlResponse(res);
-          this.toastService.success(`Pickup booked — confirmation ${res.shipment.pickupConfirmationNumber}.`);
+          this.toastService.success(`Pickup booked, confirmation ${res.shipment.pickupConfirmationNumber}.`);
         },
         error: (err) => {
-          // The error is stored on the shipment (pickupError) — reload so the card shows it
+          // The error is stored on the shipment (pickupError), so reload for the card to show it.
           this.loadDhlShipment(this.order().id);
-          this.toastService.error(this.dhlErrorMessage(err, 'Pickup booking failed.'));
+          this.toastService.error(apiErrorMessage(err, 'Pickup booking failed.'));
         },
       });
   }
@@ -1105,7 +1107,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       .pipe(finalize(() => { this.dhlBusy.set(false); this.cdr.markForCheck(); }))
       .subscribe({
         next: (res) => { this.applyDhlResponse(res); this.toastService.success('Pickup cancelled.'); },
-        error: (err) => this.toastService.error(this.dhlErrorMessage(err, 'Could not cancel the pickup.')),
+        error: (err) => this.toastService.error(apiErrorMessage(err, 'Could not cancel the pickup.')),
       });
   }
 
@@ -1126,11 +1128,11 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
           this.toastService.success('DHL shipment cancelled.');
           setTimeout(() => this.loadOrder(String(this.order().id)), 800);
         },
-        error: (err) => this.toastService.error(this.dhlErrorMessage(err, 'Could not cancel the shipment.')),
+        error: (err) => this.toastService.error(apiErrorMessage(err, 'Could not cancel the shipment.')),
       });
   }
 
-  /** Every booking action returns the order's status/tracking — sync the form so Save never writes stale values back. */
+  /** Every booking action returns the status and tracking of the order. The form takes them over, so Save never writes old values back. */
   private applyDhlResponse(res: DhlBookingResponse): void {
     this.dhlShipment.set(res.shipment);
     const o = res.order;
@@ -1147,21 +1149,14 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     this.cdr.markForCheck();
   }
 
-  private dhlErrorMessage(err: any, fallback: string): string {
-    const body = err?.error as DhlApiError | undefined;
-    return body?.message || (typeof err?.message === 'string' && err.status ? `${fallback} (${err.status})` : fallback);
-  }
-
-  // ---------------------------------------------------------------------------
-  // abas (ERP) handoff through the middleware: status, message, log, order
-  // confirmations (admin only)
-  // ---------------------------------------------------------------------------
+  // abas (ERP) handoff through the middleware: status, message, log and order
+  // confirmations (admin only).
   erp = signal<OrderErpState | null>(null);
   erpLoadFailed = signal(false);
   erpSending = signal(false);
   erpMessageOpen = signal(false);
   erpLogOpen = signal(false);
-  /** Log rows showing their payload/response */
+  /** Ids of the log rows that show their payload and response. */
   erpExpandedLogs = signal<ReadonlySet<number>>(new Set());
   /** abas order confirmations (`order.documents`) */
   orderDocuments = signal<OrderDocument[]>([]);
@@ -1184,8 +1179,8 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     this.erpService.get(orderId).subscribe({
       next: (state) => { this.erp.set(state); this.erpLoadFailed.set(false); this.cdr.markForCheck(); },
       error: (err) => {
-        this.logger.error('[ERP] Failed to load the abas status', err);
-        // A card already on screen stays (with its last state); otherwise show the failure card
+        this.logger.error('[ShopOrdersEdit] Error loading the abas status:', err);
+        // A card already on screen stays with its last state. Otherwise the failure card is shown.
         if (this.erp()) {
           this.toastService.error('Could not refresh the abas status.');
         } else {
@@ -1196,14 +1191,14 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     });
   }
 
-  /** abas answers by callback — reload the card and the documents without touching the form. */
+  /** abas answers by callback, so this reloads the card and the documents without touching the form. */
   refreshErp(): void {
     const id = this.order().id;
     if (!id) return;
     this.loadErp(id);
     this.orderService.getOrder(String(id)).subscribe({
       next: (order) => { this.applyOrderErpFields(order); this.cdr.markForCheck(); },
-      error: (err) => this.logger.error('[ERP] Failed to reload the order documents', err),
+      error: (err) => this.logger.error('[ShopOrdersEdit] Error reloading the order documents:', err),
     });
   }
 
@@ -1224,17 +1219,16 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
           this.erp.set(state);
           this.deliveryCostFixed.set(true);
           if (result === 'sent') {
-            this.toastService.success('Order sent — queued at the middleware for abas.');
+            this.toastService.success('Order sent and queued at the middleware for abas.');
           } else if (result === 'logged') {
-            this.toastService.info('Message logged only — nothing was sent to abas (log mode).');
+            this.toastService.info('Message logged only. Nothing was sent to abas (log mode).');
           } else {
             this.toastService.error(`Not sent to abas${state.error ? ': ' + state.error : '.'}`);
           }
         },
         error: (err) => {
-          const body = err?.error as OrderErpApiError | undefined;
-          this.toastService.error(body?.error || `Could not send the order to abas${err?.status ? ` (${err.status})` : ''}.`);
-          // 409: the state moved on (already with abas, switched off) — show where it stands now
+          this.toastService.error(apiErrorMessage(err, 'Could not send the order to abas.'));
+          // 409: the state moved on (already with abas, or sending switched off). Show where it stands now.
           this.loadErp(id);
         },
       });
@@ -1248,7 +1242,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
         setTimeout(() => window.URL.revokeObjectURL(url), 60000);
       },
       error: (err) => {
-        this.logger.error('[ERP] Document download failed', err);
+        this.logger.error('[ShopOrdersEdit] Error downloading the order document:', err);
         this.toastService.error('Could not open the document.');
       },
     });
@@ -1292,7 +1286,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     return doc.type === 'order_confirmation' ? 'Order confirmation' : doc.type.replace(/_/g, ' ');
   }
 
-  /** Log bodies are raw strings, usually JSON — indent them when they parse. */
+  /** Log bodies are raw strings, usually JSON. They are indented when they parse. */
   formatErpBody(body: string | null): string {
     if (!body) return '';
     try {
