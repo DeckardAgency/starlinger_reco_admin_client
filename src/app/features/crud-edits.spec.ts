@@ -292,6 +292,7 @@ const warehouses: CrudEditConfig = {
     contactPerson: 'Eva Gruber',
     address: 'Hauptstrasse 1',
     city: 'Vienna',
+    postalCode: '1010',
     phone: '+43 1 555',
     email: 'hub@example.test',
     url: 'https://example.test/hub',
@@ -306,6 +307,7 @@ const warehouses: CrudEditConfig = {
     Name: 'Vienna hub',
     Address: 'Hauptstrasse 1',
     City: 'Vienna',
+    'Postal code': '1010',
     Phone: '+43 1 555',
     Email: 'hub@example.test',
     URL: 'https://example.test/hub'
@@ -315,6 +317,7 @@ const warehouses: CrudEditConfig = {
     page.type('Name', 'Zagreb depot');
     page.type('Address', 'Ilica 5');
     page.type('City', 'Zagreb');
+    page.type('Postal code', '10000');
     page.type('Phone', '+385 1 444');
     page.type('Email', 'depot@example.test');
     page.type('URL', 'https://example.test/depot');
@@ -324,7 +327,7 @@ const warehouses: CrudEditConfig = {
     contactPerson: 'Ivo Novak',
     address: 'Ilica 5',
     city: 'Zagreb',
-    postalCode: null,
+    postalCode: '10000',
     phone: '+385 1 444',
     email: 'depot@example.test',
     url: 'https://example.test/depot',
@@ -339,7 +342,7 @@ const warehouses: CrudEditConfig = {
     contactPerson: 'Eva Gruber',
     address: 'Hauptstrasse 1',
     city: 'Vienna',
-    postalCode: null,
+    postalCode: '1010',
     phone: '+43 1 555',
     email: 'hub@example.test',
     url: 'https://example.test/hub',
@@ -368,13 +371,14 @@ const deliveryTypes: CrudEditConfig = {
     isActive: true,
     useAsDefault: true,
     carrierCode: 'DHL',
+    dhlProductCode: 'T',
     grossFactor: '1.25',
     sortOrder: 2,
     shortDescription: '<p>Fast</p>',
     documents: [PLAN_DOCUMENT]
   },
   loadedInputs: { Name: 'DHL Express', 'Gross factor': '1.25', Order: '2' },
-  loadedSelections: { Carrier: ['DHL'] },
+  loadedSelections: { Carrier: ['DHL'], 'DHL product': ['Express 12:00'] },
   fill: page => page.type('Name', 'Pickup'),
   createBody: {
     name: 'Pickup',
@@ -392,7 +396,7 @@ const deliveryTypes: CrudEditConfig = {
     isActive: true,
     useAsDefault: true,
     carrierCode: 'DHL',
-    dhlProductCode: null,
+    dhlProductCode: 'T',
     grossFactor: '1.25',
     sortOrder: 2,
     shortDescription: '<p>Fast</p>',
@@ -1692,6 +1696,27 @@ describeScreen('Warehouses: details', warehouses, open => {
     expect(request.request.body.phone).toBeNull();
     request.flush({ id: 7 });
   }));
+
+  it('sends the edited postal code', fakeAsync(() => {
+    const s = open('edit');
+
+    s.page.type('Postal code', '2564');
+    s.page.saveAndContinue();
+    const edited = expectRequest(s.http, 'PATCH', `${collectionUrl}/${RECORD_ID}`);
+    expect(edited.request.body.postalCode).toBe('2564');
+    edited.flush({ id: 7 });
+  }));
+
+  it('sends a null postal code after the field is emptied', fakeAsync(() => {
+    const s = open('edit');
+
+    s.page.type('Postal code', '');
+    s.page.saveAndContinue();
+
+    const request = expectRequest(s.http, 'PATCH', `${collectionUrl}/${RECORD_ID}`);
+    expect(request.request.body.postalCode).toBeNull();
+    request.flush({ id: 7 });
+  }));
 });
 
 describeScreen('Delivery types: details', deliveryTypes, open => {
@@ -1724,6 +1749,60 @@ describeScreen('Delivery types: details', deliveryTypes, open => {
 
     const request = expectRequest(s.http, 'PATCH', recordUrl);
     expect(request.request.body.carrierCode).toBeNull();
+    request.flush({ id: 7 });
+  }));
+
+  it('asks for the DHL product only when the carrier is DHL', fakeAsync(() => {
+    const s = open('create');
+    expect(s.page.hasField('DHL product')).toBeFalse();
+
+    s.page.select('Carrier', 'DHL');
+    expect(s.page.hasField('DHL product')).toBeTrue();
+    expect(s.page.options('DHL product')).toEqual([
+      'Express Worldwide (default)',
+      'Express Worldwide',
+      'Express 12:00',
+      'Express 9:00',
+      'Economy Select',
+      'Express Easy'
+    ]);
+
+    s.page.select('Carrier', 'UPS');
+    expect(s.page.hasField('DHL product')).toBeFalse();
+  }));
+
+  it('sends the selected DHL product', fakeAsync(() => {
+    const s = open('edit');
+
+    s.page.select('DHL product', 'K');
+    expect(s.page.selections('DHL product')).toEqual(['Express 9:00']);
+    s.page.save();
+
+    const request = expectRequest(s.http, 'PATCH', recordUrl);
+    expect(request.request.body.dhlProductCode).toBe('K');
+    request.flush({ id: 7 });
+  }));
+
+  it('sends no DHL product when the default is chosen', fakeAsync(() => {
+    const s = open('edit');
+
+    s.page.select('DHL product', '');
+    s.page.save();
+
+    const request = expectRequest(s.http, 'PATCH', recordUrl);
+    expect(request.request.body.dhlProductCode).toBeNull();
+    request.flush({ id: 7 });
+  }));
+
+  it('drops the DHL product when the carrier is no longer DHL', fakeAsync(() => {
+    const s = open('edit');
+
+    s.page.select('Carrier', 'OTHER');
+    s.page.save();
+
+    const request = expectRequest(s.http, 'PATCH', recordUrl);
+    expect(request.request.body.carrierCode).toBe('OTHER');
+    expect(request.request.body.dhlProductCode).toBeNull();
     request.flush({ id: 7 });
   }));
 

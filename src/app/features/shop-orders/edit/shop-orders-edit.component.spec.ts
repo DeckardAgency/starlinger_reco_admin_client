@@ -5,11 +5,12 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { environment } from '@env/environment';
 import { Order } from '@core/models/order.model';
-import { OrderErpState } from '@core/models/order-erp.model';
+import { DhlBookingResponse, DhlOrderState, DhlParty, DhlPrefill, DhlShipment } from '@core/models/dhl-shipment.model';
+import { ErpLogEntry, OrderErpSendResponse, OrderErpState } from '@core/models/order-erp.model';
 import { DhlShipmentService } from '@core/services/http/dhl-shipment.service';
 import { OrderErpService } from '@core/services/http/order-erp.service';
 import { DeliveryTypeService } from '@core/services/http/delivery-type.service';
@@ -20,6 +21,7 @@ import { AddressService } from '@core/services/http/address.service';
 import { LoggerService } from '@core/services/logger.service';
 import { AlertService } from '@services/alert.service';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
+import { DhlShipmentModalComponent } from './dhl-shipment-modal/dhl-shipment-modal.component';
 import { ShopOrdersEditComponent } from './shop-orders-edit.component';
 
 describe('ShopOrdersEditComponent', () => {
@@ -31,6 +33,8 @@ describe('ShopOrdersEditComponent', () => {
   const CLIENT_SEARCH_DEBOUNCE_MS = 300;
   // The order is reloaded this long after a successful save.
   const RELOAD_AFTER_SAVE_MS = 1200;
+  // The order is reloaded this long after a DHL shipment was booked or cancelled.
+  const RELOAD_AFTER_DHL_MS = 800;
 
   let fixture: ComponentFixture<ShopOrdersEditComponent>;
   let httpMock: HttpTestingController;
@@ -216,9 +220,10 @@ describe('ShopOrdersEditComponent', () => {
   }
 
   beforeEach(() => {
-    toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error']);
-    alert = jasmine.createSpyObj<AlertService>('AlertService', ['error']);
+    toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'warning', 'info']);
+    alert = jasmine.createSpyObj<AlertService>('AlertService', ['error', 'confirm']);
     alert.error.and.resolveTo(true);
+    alert.confirm.and.resolveTo(true);
 
     const deliveryTypeService = jasmine.createSpyObj<DeliveryTypeService>('DeliveryTypeService', ['getAllDeliveryTypes']);
     deliveryTypeService.getAllDeliveryTypes.and.returnValue(of({
@@ -1188,6 +1193,1199 @@ describe('ShopOrdersEditComponent', () => {
       expect(alert.error).toHaveBeenCalledOnceWith('Failed to generate print preview.');
       expect(open).not.toHaveBeenCalled();
     }));
+  });
+
+  describe('DHL Express shipment', () => {
+    function party(overrides: Partial<DhlParty> = {}): DhlParty {
+      return {
+        companyName: 'Acme', fullName: 'Ana Kovac', addressLine1: 'Main St 1', addressLine2: '', postalCode: '10000',
+        cityName: 'Zagreb', countryCode: 'HR', email: 'ana@acme.test', phone: '+385 1 444', vatNumber: '',
+        ...overrides
+      };
+    }
+
+    function makeShipment(overrides: Partial<DhlShipment> = {}): DhlShipment {
+      return {
+        id: 5,
+        order: '/api/v1/orders/42',
+        status: 'booked',
+        awb: '8501813320',
+        reference: 'EA2068302',
+        errorMessage: null,
+        orderNumber: 'ORD-42',
+        orderStatus: 'shipped',
+        customerName: 'Acme',
+        productCode: 'U',
+        productName: 'Express Worldwide',
+        plannedShippingAt: '2099-01-05T13:00:00',
+        isCustomsDeclarable: false,
+        packages: [{ weight: 2, length: 30, width: 20, height: 10 }, { weight: 2.5, length: 30, width: 20, height: 10 }],
+        totalWeight: '4.500',
+        shipper: party({ companyName: 'Starlinger', countryCode: 'AT' }),
+        receiver: party(),
+        documentTypes: ['label'],
+        labelFormat: 'a4',
+        price: '45.20',
+        currency: 'EUR',
+        estimatedDeliveryAt: null,
+        pickupConfirmationNumber: null,
+        pickupReadyAt: null,
+        pickupCloseTime: null,
+        pickupCancelledAt: null,
+        pickupError: null,
+        warnings: [],
+        cancelledAt: null,
+        createdAt: '2026-12-07T10:00:00',
+        updatedAt: '2026-12-07T10:00:00',
+        ...overrides
+      };
+    }
+
+    function makePrefill(overrides: Partial<DhlPrefill> = {}): DhlPrefill {
+      return {
+        shipper: party({ companyName: 'Starlinger', countryCode: 'AT' }),
+        receiver: party(),
+        isCustomsDeclarable: false,
+        productCode: 'U',
+        plannedShippingDate: '2099-01-05',
+        plannedShippingTime: '13:00',
+        reference: 'EA2068302',
+        labelFormat: 'a4',
+        packages: [{ weight: 2, length: 30, width: 20, height: 10 }],
+        description: 'Spare parts',
+        incoterm: 'DAP',
+        currency: 'EUR',
+        declaredValue: 0,
+        lineItems: [],
+        pickup: { requested: false, readyTime: '13:00', closeTime: '16:00', location: 'Reception' },
+        rates: [],
+        rateError: null,
+        isTestEnvironment: false,
+        issues: [],
+        ...overrides
+      };
+    }
+
+    function bookingResponse(shipment: DhlShipment = makeShipment(), order: Partial<DhlOrderState> = {}): DhlBookingResponse {
+      return {
+        shipment,
+        order: {
+          id: 42, status: 'shipped', trackingNumber: '8501813320', trackingCarrier: 'dhl',
+          trackingUrl: 'https://dhl.test/track/8501813320', dispatchedAt: '2099-01-05T13:00:00',
+          ...order
+        }
+      };
+    }
+
+    const inProcess = (overrides: Record<string, unknown> = {}): Order => makeOrder({ status: 'in_process', ...overrides });
+
+    function clean(value: string | null | undefined): string {
+      return (value ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    function card(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('.dhl-card');
+    }
+
+    // Value shown for a term of the shipment card.
+    function cardValue(term: string): string {
+      const group = Array.from(card()!.querySelectorAll('dl > div')).find(g => clean(g.querySelector('dt')?.textContent) === term);
+      if (!group) {
+        throw new Error(`"${term}" is not on the DHL card`);
+      }
+      return clean(group.querySelector('dd')?.textContent);
+    }
+
+    function hasCardTerm(term: string): boolean {
+      return Array.from(card()!.querySelectorAll('dl > div dt')).some(dt => clean(dt.textContent) === term);
+    }
+
+    function cardButtons(): string[] {
+      return Array.from(card()!.querySelectorAll('.dhl-card__actions button')).map(b => clean(b.textContent));
+    }
+
+    function cardButton(label: string): HTMLButtonElement {
+      const match = Array.from(card()!.querySelectorAll<HTMLButtonElement>('.dhl-card__actions button'))
+        .find(b => clean(b.textContent) === label);
+      if (!match) {
+        throw new Error(`Card button "${label}" not found`);
+      }
+      return match;
+    }
+
+    function bookingModal(): DebugElement {
+      return fixture.debugElement.query(By.directive(DhlShipmentModalComponent));
+    }
+
+    function bookingModalInstance(): DhlShipmentModalComponent {
+      return bookingModal().componentInstance as DhlShipmentModalComponent;
+    }
+
+    function openBookingModal(prefill: DhlPrefill = makePrefill()): void {
+      dhlService.prefill.and.returnValue(of(prefill));
+      button('Request DHL').click();
+      fixture.detectChanges();
+    }
+
+    function pickupSubmit(): HTMLButtonElement {
+      return (fixture.nativeElement as HTMLElement).querySelector('.pickup-form__footer .btn--primary') as HTMLButtonElement;
+    }
+
+    // Loads an order that already has the given shipment.
+    function loadWithShipment(shipment: DhlShipment, order: Order = makeOrder({ status: 'shipped' })): void {
+      dhlService.getLatestForOrder.and.returnValue(of(shipment));
+      load(order);
+    }
+
+    // Answers the reload that follows a booking or a cancellation.
+    function completeReload(reloaded: Order = makeOrder({ status: 'shipped' })): void {
+      tick(RELOAD_AFTER_DHL_MS);
+      expectOrderRequest('GET').flush(reloaded);
+      fixture.detectChanges();
+    }
+
+    describe('requesting a shipment', () => {
+      it('asks for the latest shipment of the order', fakeAsync(() => {
+        load();
+
+        expect(dhlService.getLatestForOrder).toHaveBeenCalledOnceWith(42);
+        expect(card()).toBeNull();
+      }));
+
+      it('offers "Request DHL" once the order is in process, paid or ready for shipment', fakeAsync(() => {
+        load(inProcess());
+        expect(hasButton('Request DHL')).toBeTrue();
+
+        choose('Status', 'paid');
+        expect(hasButton('Request DHL')).toBeTrue();
+
+        choose('Status', 'ready_for_shipment');
+        expect(hasButton('Request DHL')).toBeTrue();
+      }));
+
+      it('does not offer it for a new order', fakeAsync(() => {
+        load();
+
+        expect(hasButton('Request DHL')).toBeFalse();
+      }));
+
+      it('does not offer it when the order ships with another carrier', fakeAsync(() => {
+        load(inProcess({ trackingCarrier: 'ups' }));
+
+        expect(hasButton('Request DHL')).toBeFalse();
+      }));
+
+      it('does not offer it while a booked shipment exists', fakeAsync(() => {
+        loadWithShipment(makeShipment(), inProcess());
+
+        expect(hasButton('Request DHL')).toBeFalse();
+      }));
+
+      it('offers it again after the last request failed or was cancelled', fakeAsync(() => {
+        loadWithShipment(makeShipment({ status: 'failed', awb: null }), inProcess());
+        expect(hasButton('Request DHL')).toBeTrue();
+      }));
+
+      it('opens the booking form with the data prepared by the server', fakeAsync(() => {
+        const prefill = makePrefill();
+        load(inProcess());
+
+        openBookingModal(prefill);
+
+        expect(dhlService.prefill).toHaveBeenCalledOnceWith(42);
+        expect(bookingModalInstance().isOpen).toBeTrue();
+        expect(bookingModalInstance().prefill).toBe(prefill);
+        expect(bookingModalInstance().orderNumber).toBe('ORD-42');
+      }));
+
+      it('shows that the form is being prepared and ignores a second click', fakeAsync(() => {
+        const pending = new Subject<DhlPrefill>();
+        dhlService.prefill.and.returnValue(pending);
+        load(inProcess());
+
+        button('Request DHL').click();
+        fixture.detectChanges();
+
+        expect(button('Preparing...').disabled).toBeTrue();
+        fixture.componentInstance.openDhlModal();
+        expect(dhlService.prefill).toHaveBeenCalledTimes(1);
+
+        pending.next(makePrefill());
+        pending.complete();
+        fixture.detectChanges();
+
+        expect(button('Request DHL').disabled).toBeFalse();
+        expect(bookingModalInstance().isOpen).toBeTrue();
+      }));
+
+      it('reports the reason when the form cannot be prepared', fakeAsync(() => {
+        dhlService.prefill.and.returnValue(throwError(() => ({ status: 422, error: { message: 'The order has no delivery address.' } })));
+        load(inProcess());
+
+        button('Request DHL').click();
+        fixture.detectChanges();
+
+        expect(toast.error).toHaveBeenCalledOnceWith('The order has no delivery address.');
+        expect(bookingModalInstance().isOpen).toBeFalse();
+      }));
+
+      it('reports a general message when the server gave no reason', fakeAsync(() => {
+        dhlService.prefill.and.returnValue(throwError(() => ({ status: 500, message: 'Http failure response for /api: 500' })));
+        load(inProcess());
+
+        button('Request DHL').click();
+
+        expect(toast.error).toHaveBeenCalledOnceWith('Could not prepare the DHL shipment.');
+      }));
+    });
+
+    describe('booking', () => {
+      it('books the shipment, closes the form and shows the shipment', fakeAsync(() => {
+        dhlService.book.and.returnValue(of(bookingResponse()));
+        load(inProcess());
+        openBookingModal();
+        const input = makePrefill({ reference: 'EA4109536' });
+
+        bookingModal().triggerEventHandler('book', input);
+        fixture.detectChanges();
+        // The closing form leaves the page a moment later.
+        tick();
+
+        expect(dhlService.book).toHaveBeenCalledOnceWith(42, input);
+        expect(bookingModalInstance().isOpen).toBeFalse();
+        expect(toast.success).toHaveBeenCalledOnceWith('DHL shipment booked, waybill 8501813320.');
+        expect(toast.warning).not.toHaveBeenCalled();
+        expect(cardValue('Reference')).toBe('EA2068302');
+        expect(hasButton('Request DHL')).toBeFalse();
+        completeReload();
+      }));
+
+      it('takes over the status and tracking of the order, so a later save does not write old values back', fakeAsync(() => {
+        dhlService.book.and.returnValue(of(bookingResponse()));
+        load(inProcess());
+        openBookingModal();
+
+        bookingModal().triggerEventHandler('book', makePrefill());
+        fixture.detectChanges();
+
+        const component = fixture.componentInstance;
+        expect(component.selectedStatus()).toBe('shipped');
+        expect(component.order().status).toBe('shipped');
+        expect(component.order().trackingNumber).toBe('8501813320');
+        expect(component.order().trackingCarrier).toBe('dhl');
+        expect(component.order().trackingUrl).toBe('https://dhl.test/track/8501813320');
+        completeReload();
+      }));
+
+      it('reloads the order after the booking to show the tracking entry', fakeAsync(() => {
+        dhlService.book.and.returnValue(of(bookingResponse()));
+        load(inProcess());
+        openBookingModal();
+
+        bookingModal().triggerEventHandler('book', makePrefill());
+        expect(orderRequests('GET').length).toBe(0);
+
+        tick(RELOAD_AFTER_DHL_MS);
+        expectOrderRequest('GET').flush(makeOrder({ status: 'shipped', trackingNumber: '8501813320' }));
+        fixture.detectChanges();
+
+        expect(fieldInput('Tracking number').value).toBe('8501813320');
+      }));
+
+      it('warns when the shipment was booked but the pickup was not', fakeAsync(() => {
+        dhlService.book.and.returnValue(of(bookingResponse(makeShipment({ pickupError: 'The pickup window is too short' }))));
+        load(inProcess());
+        openBookingModal();
+
+        bookingModal().triggerEventHandler('book', makePrefill());
+
+        expect(toast.warning).toHaveBeenCalledOnceWith('Shipment booked, but the pickup was not: The pickup window is too short');
+        completeReload();
+      }));
+
+      it('marks the form as busy while the booking is running and ignores a second request', fakeAsync(() => {
+        const pending = new Subject<DhlBookingResponse>();
+        dhlService.book.and.returnValue(pending);
+        load(inProcess());
+        openBookingModal();
+
+        bookingModal().triggerEventHandler('book', makePrefill());
+        fixture.detectChanges();
+        expect(bookingModalInstance().saving).toBeTrue();
+        bookingModal().triggerEventHandler('book', makePrefill());
+        expect(dhlService.book).toHaveBeenCalledTimes(1);
+
+        pending.next(bookingResponse());
+        pending.complete();
+        fixture.detectChanges();
+        expect(bookingModalInstance().saving).toBeFalse();
+        completeReload();
+      }));
+
+      it('keeps the form open and lists every reason when DHL refuses the request', fakeAsync(() => {
+        dhlService.book.and.returnValue(throwError(() => ({
+          status: 422,
+          error: {
+            message: 'DHL refused the request',
+            errors: ['Receiver postal code is invalid'],
+            details: ['Receiver postal code is invalid', 'Check the receiver address']
+          }
+        })));
+        load(inProcess());
+        openBookingModal();
+        dhlService.getLatestForOrder.calls.reset();
+        dhlService.getLatestForOrder.and.returnValue(of(makeShipment({ status: 'failed', awb: null, errorMessage: 'Receiver postal code is invalid' })));
+
+        bookingModal().triggerEventHandler('book', makePrefill());
+        fixture.detectChanges();
+
+        expect(bookingModalInstance().isOpen).toBeTrue();
+        expect(bookingModalInstance().errors).toEqual([
+          'DHL refused the request',
+          'Receiver postal code is invalid',
+          'Check the receiver address'
+        ]);
+        expect(toast.error).toHaveBeenCalledOnceWith('DHL refused the request');
+        // The refused request is stored, so the card behind the form shows it.
+        expect(dhlService.getLatestForOrder).toHaveBeenCalledOnceWith(42);
+        expect(cardValue('DHL refused the request')).toContain('Receiver postal code is invalid');
+      }));
+
+      it('shows a general message when a failed booking carries no reason', fakeAsync(() => {
+        dhlService.book.and.returnValue(throwError(() => ({ status: 502 })));
+        load(inProcess());
+        openBookingModal();
+
+        bookingModal().triggerEventHandler('book', makePrefill());
+        fixture.detectChanges();
+
+        expect(bookingModalInstance().errors).toEqual(['DHL booking failed.']);
+        expect(toast.error).toHaveBeenCalledOnceWith('DHL booking failed.');
+      }));
+
+      it('clears the errors of the last attempt when the form is opened again', fakeAsync(() => {
+        dhlService.book.and.returnValue(throwError(() => ({ status: 502 })));
+        load(inProcess());
+        openBookingModal();
+        bookingModal().triggerEventHandler('book', makePrefill());
+        bookingModal().triggerEventHandler('closeModal');
+        fixture.detectChanges();
+        expect(bookingModalInstance().isOpen).toBeFalse();
+
+        openBookingModal();
+
+        expect(bookingModalInstance().errors).toEqual([]);
+      }));
+    });
+
+    describe('shipment card', () => {
+      it('shows the details of a booked shipment', fakeAsync(() => {
+        loadWithShipment(makeShipment({ estimatedDeliveryAt: '2099-01-06T12:00:00' }));
+
+        expect(clean(card()!.querySelector('.dhl-card__title')?.textContent)).toBe('DHL Express shipment');
+        expect(Array.from(card()!.querySelectorAll('.dhl-card__title-group ui-badge')).map(b => clean(b.textContent))).toEqual(['Booked']);
+        expect(cardValue('Waybill (AWB)')).toBe('8501813320');
+        expect(cardValue('Reference')).toBe('EA2068302');
+        expect(cardValue('Product')).toBe('Express Worldwide (U)');
+        expect(cardValue('Shipping date')).toBe('05-01-2099 13:00');
+        expect(cardValue('Estimated delivery')).toBe('06-01-2099');
+        expect(cardValue('Packages')).toBe('2 (4.500 kg)');
+        expect(cardValue('DHL price')).toBe('45.20 EUR');
+        expect(cardValue('Receiver')).toBe('Acme, 10000 Zagreb (HR)');
+        expect(cardValue('Label')).toBe('A4');
+        expect(cardValue('Courier pickup')).toBe('Not requested');
+        expect(hasCardTerm('DHL notes')).toBeFalse();
+        expect(hasCardTerm('Cancelled')).toBeFalse();
+      }));
+
+      it('links the waybill to the tracking page of the order', fakeAsync(() => {
+        loadWithShipment(makeShipment(), makeOrder({ status: 'shipped', trackingNumber: '8501813320', trackingUrl: 'https://dhl.test/track/8501813320' }));
+
+        const link = card()!.querySelector<HTMLAnchorElement>('dl a')!;
+        expect(clean(link.textContent)).toBe('8501813320');
+        expect(link.getAttribute('href')).toBe('https://dhl.test/track/8501813320');
+        expect(link.getAttribute('target')).toBe('_blank');
+        expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      }));
+
+      it('shows dashes and defaults for data DHL did not send', fakeAsync(() => {
+        loadWithShipment(makeShipment({
+          reference: null, productName: null, price: null, currency: null, labelFormat: 'thermal', isCustomsDeclarable: true
+        }));
+
+        expect(cardValue('Reference')).toBe('-');
+        expect(cardValue('Product')).toBe('DHL Express (U)');
+        expect(cardValue('Estimated delivery')).toBe('-');
+        expect(cardValue('DHL price')).toBe('-');
+        expect(cardValue('Label')).toBe('4 x 6" thermal');
+        expect(Array.from(card()!.querySelectorAll('.dhl-card__title-group ui-badge')).map(b => clean(b.textContent)))
+          .toEqual(['Booked', 'Customs']);
+      }));
+
+      it('shows a refused request with the reason and without booking actions', fakeAsync(() => {
+        loadWithShipment(
+          makeShipment({ status: 'failed', awb: null, documentTypes: [], errorMessage: 'Receiver postal code is invalid' }),
+          inProcess()
+        );
+
+        expect(card()!.classList).toContain('dhl-card--failed');
+        expect(clean(card()!.querySelector('ui-badge')?.textContent)).toBe('Request failed');
+        expect(cardValue('Waybill (AWB)')).toBe('-');
+        expect(cardValue('DHL refused the request'))
+          .toBe('Receiver postal code is invalid Correct the data and use "Request DHL" again.');
+        expect(cardButtons()).toEqual([]);
+      }));
+
+      it('says so when DHL refused a request without a reason', fakeAsync(() => {
+        loadWithShipment(makeShipment({ status: 'failed', awb: null, documentTypes: [] }), inProcess());
+
+        expect(cardValue('DHL refused the request')).toContain('No reason returned.');
+      }));
+
+      it('shows a cancelled shipment with the time of the cancellation', fakeAsync(() => {
+        loadWithShipment(makeShipment({ status: 'cancelled', cancelledAt: '2099-01-04T09:30:00' }), inProcess());
+
+        expect(card()!.classList).toContain('dhl-card--cancelled');
+        expect(clean(card()!.querySelector('ui-badge')?.textContent)).toBe('Cancelled');
+        expect(cardValue('Cancelled')).toBe('04-01-2099 09:30');
+        expect(cardButtons()).toEqual(['Print label']);
+      }));
+
+      it('describes a booked, a cancelled and a failed courier pickup', fakeAsync(() => {
+        loadWithShipment(makeShipment({
+          pickupConfirmationNumber: 'PRG-1', pickupReadyAt: '2099-01-05T13:00:00', pickupCloseTime: '16:00'
+        }));
+        expect(cardValue('Courier pickup')).toBe('Booked, confirmation PRG-1 (ready 05-01-2099 13:00, closes 16:00)');
+
+        fixture.componentInstance.dhlShipment.set(makeShipment({ pickupConfirmationNumber: 'PRG-1' }));
+        fixture.detectChanges();
+        expect(cardValue('Courier pickup')).toBe('Booked, confirmation PRG-1');
+
+        fixture.componentInstance.dhlShipment.set(makeShipment({ pickupConfirmationNumber: 'PRG-1', pickupCancelledAt: '2099-01-04T11:00:00' }));
+        fixture.detectChanges();
+        expect(cardValue('Courier pickup')).toBe('Cancelled 04-01-2099 11:00');
+
+        fixture.componentInstance.dhlShipment.set(makeShipment({ pickupError: 'The pickup window is too short' }));
+        fixture.detectChanges();
+        expect(cardValue('Courier pickup')).toBe('Not booked: The pickup window is too short');
+      }));
+
+      it('lists the notes DHL returned with the booking', fakeAsync(() => {
+        loadWithShipment(makeShipment({ warnings: ['Remote area surcharge applies', 'Saturday delivery not available'] }));
+
+        expect(cardValue('DHL notes')).toBe('Remote area surcharge applies; Saturday delivery not available');
+      }));
+
+      it('reports a shipment that cannot be loaded', fakeAsync(() => {
+        dhlService.getLatestForOrder.and.returnValue(throwError(() => ({ status: 500 })));
+
+        load(inProcess());
+
+        expect(card()).toBeNull();
+        expect(toast.error).toHaveBeenCalledOnceWith('The DHL shipment of this order could not be loaded');
+      }));
+    });
+
+    describe('documents', () => {
+      it('offers a button for every document of the shipment', fakeAsync(() => {
+        loadWithShipment(makeShipment({ documentTypes: ['label', 'invoice', 'receipt'] }));
+
+        expect(cardButtons().slice(0, 3)).toEqual(['Print label', 'Commercial invoice', 'receipt']);
+      }));
+
+      it('opens a document in a new tab and releases the blob URL afterwards', fakeAsync(() => {
+        const blob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+        dhlService.downloadDocument.and.returnValue(of(blob));
+        const createUrl = spyOn(window.URL, 'createObjectURL').and.returnValue('blob:label');
+        const revokeUrl = spyOn(window.URL, 'revokeObjectURL');
+        const open = spyOn(window, 'open').and.returnValue(null);
+        loadWithShipment(makeShipment());
+
+        cardButton('Print label').click();
+
+        expect(dhlService.downloadDocument).toHaveBeenCalledOnceWith(5, 'label');
+        expect(createUrl).toHaveBeenCalledOnceWith(blob);
+        expect(open).toHaveBeenCalledOnceWith('blob:label', '_blank');
+        tick(60000);
+        expect(revokeUrl).toHaveBeenCalledOnceWith('blob:label');
+      }));
+
+      it('tells the user when a document cannot be downloaded', fakeAsync(() => {
+        dhlService.downloadDocument.and.returnValue(throwError(() => ({ status: 404 })));
+        const open = spyOn(window, 'open');
+        loadWithShipment(makeShipment());
+
+        cardButton('Print label').click();
+
+        expect(open).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledOnceWith('Could not download the document.');
+      }));
+    });
+
+    describe('courier pickup', () => {
+      it('offers to book a pickup for a booked shipment without one', fakeAsync(() => {
+        loadWithShipment(makeShipment());
+
+        expect(cardButtons()).toEqual(['Print label', 'Book pickup', 'Cancel shipment']);
+      }));
+
+      it('offers to cancel the pickup once one is booked', fakeAsync(() => {
+        loadWithShipment(makeShipment({ pickupConfirmationNumber: 'PRG-1' }));
+
+        expect(cardButtons()).toEqual(['Print label', 'Cancel pickup', 'Cancel shipment']);
+      }));
+
+      it('proposes the shipping date and the usual window for the pickup', fakeAsync(() => {
+        loadWithShipment(makeShipment({ pickupCloseTime: '17:30' }));
+
+        cardButton('Book pickup').click();
+        fixture.detectChanges();
+
+        expect(fieldInput('Pickup date').value).toBe('2099-01-05');
+        expect(fieldInput('Ready from').value).toBe('13:00');
+        expect(fieldInput('Closes at').value).toBe('17:30');
+        expect(fieldInput('Location').value).toBe('Reception');
+      }));
+
+      it('proposes today when the shipping date has passed', fakeAsync(() => {
+        loadWithShipment(makeShipment({ plannedShippingAt: '2020-01-05T13:00:00' }));
+        const before = new Date().toISOString().slice(0, 10);
+
+        cardButton('Book pickup').click();
+        fixture.detectChanges();
+
+        const after = new Date().toISOString().slice(0, 10);
+        expect([before, after]).toContain(fieldInput('Pickup date').value);
+        expect(fieldInput('Closes at').value).toBe('16:00');
+      }));
+
+      it('books the pickup with the entered window and shows the confirmation', fakeAsync(() => {
+        const withPickup = makeShipment({ pickupConfirmationNumber: 'PRG-1', pickupReadyAt: '2099-01-06T12:00:00', pickupCloseTime: '17:00' });
+        dhlService.bookPickup.and.returnValue(of(bookingResponse(withPickup)));
+        loadWithShipment(makeShipment());
+        cardButton('Book pickup').click();
+        fixture.detectChanges();
+
+        type(fieldInput('Pickup date'), '2099-01-06');
+        type(fieldInput('Ready from'), '12:00');
+        type(fieldInput('Closes at'), '17:00');
+        type(fieldInput('Location'), 'Gate 2');
+        pickupSubmit().click();
+        fixture.detectChanges();
+
+        expect(dhlService.bookPickup).toHaveBeenCalledOnceWith(5, { date: '2099-01-06', readyTime: '12:00', closeTime: '17:00', location: 'Gate 2' });
+        expect(toast.success).toHaveBeenCalledOnceWith('Pickup booked, confirmation PRG-1.');
+        expect(fixture.componentInstance.pickupModalOpen()).toBeFalse();
+        expect(cardValue('Courier pickup')).toBe('Booked, confirmation PRG-1 (ready 06-01-2099 12:00, closes 17:00)');
+      }));
+
+      it('reports a refused pickup and reloads the shipment to show the stored reason', fakeAsync(() => {
+        dhlService.bookPickup.and.returnValue(throwError(() => ({ status: 422, error: { message: 'The pickup window is too short' } })));
+        loadWithShipment(makeShipment());
+        cardButton('Book pickup').click();
+        fixture.detectChanges();
+        dhlService.getLatestForOrder.calls.reset();
+        dhlService.getLatestForOrder.and.returnValue(of(makeShipment({ pickupError: 'The pickup window is too short' })));
+
+        pickupSubmit().click();
+        fixture.detectChanges();
+
+        expect(toast.error).toHaveBeenCalledOnceWith('The pickup window is too short');
+        expect(dhlService.getLatestForOrder).toHaveBeenCalledOnceWith(42);
+        expect(cardValue('Courier pickup')).toBe('Not booked: The pickup window is too short');
+      }));
+
+      it('cancels the pickup after a confirmation', fakeAsync(() => {
+        dhlService.cancelPickup.and.returnValue(of(bookingResponse(makeShipment({ pickupConfirmationNumber: 'PRG-1', pickupCancelledAt: '2099-01-04T11:00:00' }))));
+        loadWithShipment(makeShipment({ pickupConfirmationNumber: 'PRG-1' }));
+
+        cardButton('Cancel pickup').click();
+        tick();
+        fixture.detectChanges();
+
+        expect(alert.confirm).toHaveBeenCalledOnceWith('Cancel the courier pickup with DHL?', 'Cancel pickup');
+        expect(dhlService.cancelPickup).toHaveBeenCalledOnceWith(5);
+        expect(toast.success).toHaveBeenCalledOnceWith('Pickup cancelled.');
+        expect(cardValue('Courier pickup')).toBe('Cancelled 04-01-2099 11:00');
+      }));
+
+      it('keeps the pickup when the confirmation is declined', fakeAsync(() => {
+        alert.confirm.and.resolveTo(false);
+        loadWithShipment(makeShipment({ pickupConfirmationNumber: 'PRG-1' }));
+
+        cardButton('Cancel pickup').click();
+        tick();
+
+        expect(dhlService.cancelPickup).not.toHaveBeenCalled();
+      }));
+
+      it('reports a pickup that cannot be cancelled', fakeAsync(() => {
+        dhlService.cancelPickup.and.returnValue(throwError(() => ({ status: 502 })));
+        loadWithShipment(makeShipment({ pickupConfirmationNumber: 'PRG-1' }));
+
+        cardButton('Cancel pickup').click();
+        tick();
+
+        expect(toast.error).toHaveBeenCalledOnceWith('Could not cancel the pickup.');
+      }));
+    });
+
+    describe('cancelling a shipment', () => {
+      it('cancels the shipment after a confirmation and reloads the order', fakeAsync(() => {
+        dhlService.cancel.and.returnValue(of(bookingResponse(
+          makeShipment({ status: 'cancelled', cancelledAt: '2099-01-04T09:30:00' }),
+          { status: 'ready_for_shipment', trackingNumber: null, trackingCarrier: null, trackingUrl: null, dispatchedAt: null }
+        )));
+        loadWithShipment(makeShipment());
+
+        cardButton('Cancel shipment').click();
+        tick();
+        fixture.detectChanges();
+
+        expect(alert.confirm).toHaveBeenCalledOnceWith(
+          'Cancel DHL shipment 8501813320? Any courier pickup is cancelled, the label must not be used, and the order goes back to "Ready for shipment".',
+          'Cancel DHL shipment'
+        );
+        expect(dhlService.cancel).toHaveBeenCalledOnceWith(5);
+        expect(toast.success).toHaveBeenCalledOnceWith('DHL shipment cancelled.');
+        expect(clean(card()!.querySelector('ui-badge')?.textContent)).toBe('Cancelled');
+        expect(fixture.componentInstance.selectedStatus()).toBe('ready_for_shipment');
+        expect(fixture.componentInstance.order().trackingNumber).toBe('');
+        completeReload(makeOrder({ status: 'ready_for_shipment' }));
+      }));
+
+      it('keeps the shipment when the confirmation is declined', fakeAsync(() => {
+        alert.confirm.and.resolveTo(false);
+        loadWithShipment(makeShipment());
+
+        cardButton('Cancel shipment').click();
+        tick();
+
+        expect(dhlService.cancel).not.toHaveBeenCalled();
+      }));
+
+      it('reports a shipment that cannot be cancelled', fakeAsync(() => {
+        dhlService.cancel.and.returnValue(throwError(() => ({ status: 409, error: { message: 'The shipment was already picked up.' } })));
+        loadWithShipment(makeShipment());
+
+        cardButton('Cancel shipment').click();
+        tick();
+        fixture.detectChanges();
+
+        expect(toast.error).toHaveBeenCalledOnceWith('The shipment was already picked up.');
+        expect(clean(card()!.querySelector('ui-badge')?.textContent)).toBe('Booked');
+      }));
+
+      it('locks the card actions while a request is running', fakeAsync(() => {
+        const pending = new Subject<DhlBookingResponse>();
+        dhlService.cancel.and.returnValue(pending);
+        loadWithShipment(makeShipment());
+
+        cardButton('Cancel shipment').click();
+        tick();
+        fixture.detectChanges();
+
+        expect(cardButton('Cancel shipment').disabled).toBeTrue();
+        expect(cardButton('Book pickup').disabled).toBeTrue();
+        fixture.componentInstance.onCancelDhlShipment();
+        tick();
+        expect(dhlService.cancel).toHaveBeenCalledTimes(1);
+
+        pending.error({ status: 502 });
+        fixture.detectChanges();
+        expect(cardButton('Cancel shipment').disabled).toBeFalse();
+      }));
+    });
+  });
+
+  describe('abas handoff', () => {
+    function clean(value: string | null | undefined): string {
+      return (value ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    function card(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('.erp-card');
+    }
+
+    // Value shown for a term of the abas card.
+    function cardValue(term: string): string {
+      const group = Array.from(card()!.querySelectorAll('dl > div')).find(g => clean(g.querySelector('dt')?.textContent) === term);
+      if (!group) {
+        throw new Error(`"${term}" is not on the abas card`);
+      }
+      return clean(group.querySelector('dd')?.textContent);
+    }
+
+    function hasCardTerm(term: string): boolean {
+      return Array.from(card()!.querySelectorAll('dl > div dt')).some(dt => clean(dt.textContent) === term);
+    }
+
+    function badge(): DebugElement {
+      return fixture.debugElement.query(By.css('.erp-card ui-badge'));
+    }
+
+    function toggleSection(label: string): void {
+      const toggle = Array.from(card()!.querySelectorAll<HTMLButtonElement>('.erp-card__section > .erp-card__toggle'))
+        .find(b => clean(b.textContent).startsWith(label));
+      if (!toggle) {
+        throw new Error(`Section "${label}" not found`);
+      }
+      toggle.click();
+      fixture.detectChanges();
+    }
+
+    function logRows(): string[][] {
+      return Array.from(card()!.querySelectorAll('.erp-log__table tbody tr:not(.erp-log__detail)'))
+        .map(tr => Array.from(tr.querySelectorAll('td')).slice(0, 5).map(td => clean(td.textContent)));
+    }
+
+    function makeLog(overrides: Partial<ErpLogEntry> = {}): ErpLogEntry {
+      return {
+        id: 1, direction: 'out', kind: 'send_order', payload: '{"headData":{"shopOrderNbr":"ORD-42"}}', response: 'queued',
+        httpStatus: 200, error: null, createdAt: '2026-12-07T10:00:00',
+        ...overrides
+      };
+    }
+
+    function loadWithErp(state: Partial<OrderErpState>, order: Order = makeOrder()): void {
+      erpService.get.and.returnValue(of(makeErpState(state)));
+      load(order);
+    }
+
+    function sendResponse(result: OrderErpSendResponse['result'], state: Partial<OrderErpState> = {}): OrderErpSendResponse {
+      return { ...makeErpState(state), result };
+    }
+
+    describe('card', () => {
+      it('asks for the abas state of the order', fakeAsync(() => {
+        load();
+
+        expect(erpService.get).toHaveBeenCalledOnceWith(42);
+      }));
+
+      it('shows an order that was never handed to abas', fakeAsync(() => {
+        load();
+
+        expect(clean(card()!.querySelector('.erp-card__title')?.textContent)).toBe('abas (ERP)');
+        expect(clean(badge().nativeElement.textContent)).toBe('Not handed to abas');
+        expect(badge().componentInstance.variant).toBe('secondary');
+        expect(cardValue('Sending mode')).toBe('Log only, nothing is sent');
+        expect(cardValue('ERP reference')).toBe('-');
+        expect(cardValue('abas reference')).toBe('-');
+        expect(cardValue('Attempts')).toBe('0');
+        expect(cardValue('Sent')).toBe('-');
+        expect(cardValue('abas result')).toBe('-');
+        expect(cardValue('Order confirmation')).toBe('-');
+        expect(cardValue('Delivery cost (net)')).toBe('-');
+        expect(cardValue('Documents from abas')).toBe('No order confirmation received yet');
+        expect(card()!.classList).not.toContain('erp-card--failed');
+        expect(hasButton('Send to abas')).toBeFalse();
+      }));
+
+      it('shows references and times of an order abas confirmed', fakeAsync(() => {
+        loadWithErp({
+          mode: 'on', status: 'confirmed', attempts: 1, erpReference: 'MW-77', abasReference: 'AB-2001',
+          sentAt: '2026-12-07T10:00:00', resultAt: '2026-12-07T10:05:00', confirmedAt: '2026-12-07T11:00:00'
+        });
+
+        expect(clean(badge().nativeElement.textContent)).toBe('Order confirmation received');
+        expect(badge().componentInstance.variant).toBe('success');
+        expect(cardValue('Sending mode')).toBe('Live, sends real orders');
+        expect(cardValue('ERP reference')).toBe('MW-77');
+        expect(cardValue('abas reference')).toBe('AB-2001');
+        expect(cardValue('Attempts')).toBe('1');
+        expect(cardValue('Sent')).toBe('07-12-2026 10:00');
+        expect(cardValue('abas result')).toBe('07-12-2026 10:05');
+        expect(cardValue('Order confirmation')).toBe('07-12-2026 11:00');
+      }));
+
+      it('names every handoff state', fakeAsync(() => {
+        load();
+        const expected: Array<[OrderErpState['status'], string, string]> = [
+          ['pending', 'Waiting to be sent', 'info'],
+          ['sending', 'Sending', 'warning'],
+          ['logged', 'Logged only (not sent)', 'secondary'],
+          ['failed', 'Not sent', 'danger'],
+          ['sent', 'Queued at middleware', 'blue'],
+          ['accepted', 'Accepted by abas', 'success'],
+          ['rejected', 'Rejected by abas', 'danger'],
+          ['confirmed', 'Order confirmation received', 'success']
+        ];
+
+        expected.forEach(([status, label, variant]) => {
+          fixture.componentInstance.erp.set(makeErpState({ status }));
+          fixture.detectChanges();
+
+          expect(clean(badge().nativeElement.textContent)).withContext(String(status)).toBe(label);
+          expect(badge().componentInstance.variant).withContext(String(status)).toBe(variant);
+        });
+      }));
+
+      it('shows a state it does not know as it was sent', fakeAsync(() => {
+        loadWithErp({ status: 'archived' as OrderErpState['status'], mode: 'off' });
+
+        expect(clean(badge().nativeElement.textContent)).toBe('archived');
+        expect(badge().componentInstance.variant).toBe('secondary');
+        expect(cardValue('Sending mode')).toBe('Sending switched off');
+      }));
+
+      it('highlights a failed send and shows the last error', fakeAsync(() => {
+        loadWithErp({ status: 'failed', attempts: 3, error: 'The middleware did not answer' });
+
+        expect(card()!.classList).toContain('erp-card--failed');
+        expect(cardValue('Last error')).toBe('The middleware did not answer');
+      }));
+
+      it('highlights a rejected order and shows the reason abas gave', fakeAsync(() => {
+        loadWithErp({ status: 'rejected', error: 'Unknown customer number' });
+
+        expect(card()!.classList).toContain('erp-card--failed');
+        expect(cardValue('abas rejected the order')).toBe('Unknown customer number');
+        expect(hasCardTerm('Last error')).toBeFalse();
+      }));
+
+      it('lists what keeps the order from being sent', fakeAsync(() => {
+        loadWithErp({ problems: ['The customer has no abas number', 'P-200 has no article code'] });
+
+        const problems = Array.from(card()!.querySelectorAll('.erp-card__problems li')).map(li => clean(li.textContent));
+        expect(problems).toEqual(['The customer has no abas number', 'P-200 has no article code']);
+        expect(hasCardTerm('Problems (the order is not sent until these are fixed)')).toBeTrue();
+      }));
+
+      it('marks the delivery cost as a preview until the order is handed over', fakeAsync(() => {
+        loadWithErp({ deliveryCost: 25 });
+        expect(cardValue('Delivery cost (net)')).toBe('€ 25,00 (preview)');
+      }));
+
+      it('shows the delivery cost as fixed once the order carries it', fakeAsync(() => {
+        loadWithErp({ deliveryCost: 25, status: 'sent' }, makeOrder({ deliveryCost: 25 }));
+
+        expect(cardValue('Delivery cost (net)')).toBe('€ 25,00');
+      }));
+    });
+
+    describe('documents', () => {
+      const documents = [
+        { id: 3, type: 'order_confirmation', createdAt: '2026-12-07T11:00:00', url: '/api/v1/orders/42/documents/3' },
+        { id: 4, type: 'delivery_note', createdAt: null, url: '/api/v1/orders/42/documents/4' }
+      ];
+
+      function documentRows(): string[] {
+        return Array.from(card()!.querySelectorAll('.erp-card__doc > span')).map(span => clean(span.textContent));
+      }
+
+      it('lists the documents abas sent for the order', fakeAsync(() => {
+        loadWithErp({ status: 'confirmed' }, makeOrder({ documents }));
+
+        expect(documentRows()).toEqual(['Order confirmation, 07-12-2026 11:00', 'delivery note']);
+      }));
+
+      it('opens a document in a new tab and releases the blob URL afterwards', fakeAsync(() => {
+        const blob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+        erpService.downloadDocument.and.returnValue(of(blob));
+        const createUrl = spyOn(window.URL, 'createObjectURL').and.returnValue('blob:confirmation');
+        const revokeUrl = spyOn(window.URL, 'revokeObjectURL');
+        const open = spyOn(window, 'open').and.returnValue(null);
+        loadWithErp({ status: 'confirmed' }, makeOrder({ documents }));
+
+        card()!.querySelector<HTMLButtonElement>('.erp-card__doc button')!.click();
+
+        expect(erpService.downloadDocument).toHaveBeenCalledOnceWith('/api/v1/orders/42/documents/3');
+        expect(createUrl).toHaveBeenCalledOnceWith(blob);
+        expect(open).toHaveBeenCalledOnceWith('blob:confirmation', '_blank');
+        tick(60000);
+        expect(revokeUrl).toHaveBeenCalledOnceWith('blob:confirmation');
+      }));
+
+      it('tells the user when a document cannot be opened', fakeAsync(() => {
+        erpService.downloadDocument.and.returnValue(throwError(() => ({ status: 404 })));
+        const open = spyOn(window, 'open');
+        loadWithErp({ status: 'confirmed' }, makeOrder({ documents }));
+
+        card()!.querySelector<HTMLButtonElement>('.erp-card__doc button')!.click();
+
+        expect(open).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledOnceWith('Could not open the document.');
+      }));
+    });
+
+    describe('sending', () => {
+      it('offers "Send to abas" only when the server allows it', fakeAsync(() => {
+        loadWithErp({ canSend: true });
+        expect(hasButton('Send to abas')).toBeTrue();
+
+        fixture.componentInstance.erp.set(makeErpState({ canSend: false }));
+        fixture.detectChanges();
+        expect(hasButton('Send to abas')).toBeFalse();
+      }));
+
+      it('says before sending in log mode that nothing reaches abas', fakeAsync(() => {
+        erpService.send.and.returnValue(of(sendResponse('logged', { status: 'logged', canSend: true })));
+        loadWithErp({ canSend: true });
+
+        button('Send to abas').click();
+        tick();
+        fixture.detectChanges();
+
+        expect(alert.confirm).toHaveBeenCalledOnceWith(
+          'Build the abas message for order #ORD-42? Sending is in log-only mode: the message is only written to the log, nothing is sent to abas.',
+          'Send to abas'
+        );
+        expect(erpService.send).toHaveBeenCalledOnceWith(42);
+        expect(toast.info).toHaveBeenCalledOnceWith('Message logged only. Nothing was sent to abas (log mode).');
+        expect(clean(badge().nativeElement.textContent)).toBe('Logged only (not sent)');
+      }));
+
+      it('warns before sending in live mode that a real order is created', fakeAsync(() => {
+        erpService.send.and.returnValue(of(sendResponse('sent', { mode: 'on', status: 'sent', erpReference: 'MW-77' })));
+        loadWithErp({ mode: 'on', canSend: true, deliveryCost: 25 });
+
+        button('Send to abas').click();
+        tick();
+        fixture.detectChanges();
+
+        expect(alert.confirm).toHaveBeenCalledOnceWith('Send order #ORD-42 to abas now? This creates a real order in abas.', 'Send to abas');
+        expect(toast.success).toHaveBeenCalledOnceWith('Order sent and queued at the middleware for abas.');
+        expect(clean(badge().nativeElement.textContent)).toBe('Queued at middleware');
+        expect(cardValue('ERP reference')).toBe('MW-77');
+        expect(hasButton('Send to abas')).toBeFalse();
+      }));
+
+      it('treats the delivery cost as fixed after the order was handed over', fakeAsync(() => {
+        erpService.send.and.returnValue(of(sendResponse('sent', { mode: 'on', status: 'sent', deliveryCost: 25 })));
+        loadWithErp({ mode: 'on', canSend: true, deliveryCost: 25 });
+        expect(cardValue('Delivery cost (net)')).toBe('€ 25,00 (preview)');
+
+        button('Send to abas').click();
+        tick();
+        fixture.detectChanges();
+
+        expect(cardValue('Delivery cost (net)')).toBe('€ 25,00');
+      }));
+
+      it('sends nothing when the confirmation is declined', fakeAsync(() => {
+        alert.confirm.and.resolveTo(false);
+        loadWithErp({ canSend: true });
+
+        button('Send to abas').click();
+        tick();
+
+        expect(erpService.send).not.toHaveBeenCalled();
+      }));
+
+      it('reports an order that was not sent, with the reason', fakeAsync(() => {
+        erpService.send.and.returnValue(of(sendResponse('failed', { status: 'failed', error: 'The middleware did not answer', canSend: true })));
+        loadWithErp({ mode: 'on', canSend: true });
+
+        button('Send to abas').click();
+        tick();
+        fixture.detectChanges();
+
+        expect(toast.error).toHaveBeenCalledOnceWith('Not sent to abas: The middleware did not answer');
+        expect(cardValue('Last error')).toBe('The middleware did not answer');
+      }));
+
+      it('reports an order that could not be sent when no reason came back', fakeAsync(() => {
+        erpService.send.and.returnValue(of(sendResponse('invalid', { canSend: true, problems: ['P-200 has no article code'] })));
+        loadWithErp({ canSend: true });
+
+        button('Send to abas').click();
+        tick();
+
+        expect(toast.error).toHaveBeenCalledOnceWith('Not sent to abas.');
+      }));
+
+      it('locks the card while the order is being sent and ignores a second click', fakeAsync(() => {
+        const pending = new Subject<OrderErpSendResponse>();
+        erpService.send.and.returnValue(pending);
+        loadWithErp({ canSend: true });
+
+        button('Send to abas').click();
+        tick();
+        fixture.detectChanges();
+
+        expect(button('Sending...').disabled).toBeTrue();
+        expect(button('Refresh').disabled).toBeTrue();
+        fixture.componentInstance.onSendToErp();
+        tick();
+        expect(erpService.send).toHaveBeenCalledTimes(1);
+
+        pending.next(sendResponse('logged', { status: 'logged', canSend: true }));
+        pending.complete();
+        fixture.detectChanges();
+        expect(button('Send to abas').disabled).toBeFalse();
+      }));
+
+      it('reports the reason of a refused send and shows where the order stands now', fakeAsync(() => {
+        erpService.send.and.returnValue(throwError(() => ({ status: 409, error: { error: 'The order is already with abas.' } })));
+        loadWithErp({ mode: 'on', canSend: true });
+        erpService.get.calls.reset();
+        erpService.get.and.returnValue(of(makeErpState({ mode: 'on', status: 'accepted' })));
+
+        button('Send to abas').click();
+        tick();
+        fixture.detectChanges();
+
+        expect(toast.error).toHaveBeenCalledOnceWith('The order is already with abas.');
+        expect(erpService.get).toHaveBeenCalledOnceWith(42);
+        expect(clean(badge().nativeElement.textContent)).toBe('Accepted by abas');
+      }));
+
+      it('reports a general message when a failed send carries no reason', fakeAsync(() => {
+        erpService.send.and.returnValue(throwError(() => ({ status: 500, message: 'Http failure response for /api: 500' })));
+        loadWithErp({ canSend: true });
+
+        button('Send to abas').click();
+        tick();
+
+        expect(toast.error).toHaveBeenCalledOnceWith('Could not send the order to abas.');
+      }));
+    });
+
+    describe('refresh', () => {
+      it('reloads the state and the documents without touching the form', fakeAsync(() => {
+        load();
+        choose('Status', 'in_process');
+        erpService.get.calls.reset();
+        erpService.get.and.returnValue(of(makeErpState({ status: 'confirmed' })));
+
+        button('Refresh').click();
+        expectOrderRequest('GET').flush(makeOrder({
+          documents: [{ id: 3, type: 'order_confirmation', createdAt: '2026-12-07T11:00:00', url: '/api/v1/orders/42/documents/3' }]
+        }));
+        fixture.detectChanges();
+
+        expect(erpService.get).toHaveBeenCalledOnceWith(42);
+        expect(clean(badge().nativeElement.textContent)).toBe('Order confirmation received');
+        expect(cardValue('Documents from abas')).toContain('Order confirmation, 07-12-2026 11:00');
+        expect(fixture.componentInstance.selectedStatus()).toBe('in_process');
+      }));
+
+      it('keeps the card and reports the failure when the state cannot be refreshed', fakeAsync(() => {
+        loadWithErp({ status: 'sent' });
+        erpService.get.and.returnValue(throwError(() => ({ status: 500 })));
+
+        button('Refresh').click();
+        expectOrderRequest('GET').flush(makeOrder());
+        fixture.detectChanges();
+
+        expect(toast.error).toHaveBeenCalledOnceWith('Could not refresh the abas status.');
+        expect(clean(badge().nativeElement.textContent)).toBe('Queued at middleware');
+      }));
+
+      it('keeps the documents when the order cannot be reloaded', fakeAsync(() => {
+        loadWithErp({ status: 'confirmed' }, makeOrder({
+          documents: [{ id: 3, type: 'order_confirmation', createdAt: null, url: '/api/v1/orders/42/documents/3' }]
+        }));
+
+        button('Refresh').click();
+        expectOrderRequest('GET').flush('Server error', { status: 500, statusText: 'Server Error' });
+        fixture.detectChanges();
+
+        expect(cardValue('Documents from abas')).toContain('Order confirmation');
+      }));
+
+      it('shows a failure card with Retry when the state cannot be loaded at all', fakeAsync(() => {
+        erpService.get.and.returnValue(throwError(() => ({ status: 500 })));
+        load();
+
+        expect(card()!.classList).toContain('erp-card--failed');
+        expect(clean(card()!.querySelector('.erp-card__error')?.textContent)).toBe('Could not load the abas status.');
+        expect(toast.error).not.toHaveBeenCalled();
+
+        erpService.get.and.returnValue(of(makeErpState({ status: 'sent' })));
+        button('Retry').click();
+        expectOrderRequest('GET').flush(makeOrder());
+        fixture.detectChanges();
+
+        expect(clean(badge().nativeElement.textContent)).toBe('Queued at middleware');
+      }));
+    });
+
+    describe('message and log', () => {
+      it('shows the message that is or would be sent, on demand', fakeAsync(() => {
+        loadWithErp({ payload: { headData: { shopOrderNbr: 'ORD-42' } } });
+        expect(card()!.querySelector('.erp-card__pre')).toBeNull();
+
+        toggleSection('Message');
+
+        expect(card()!.querySelector('.erp-card__pre')!.textContent).toBe('{\n  "headData": {\n    "shopOrderNbr": "ORD-42"\n  }\n}');
+
+        toggleSection('Message');
+        expect(card()!.querySelector('.erp-card__pre')).toBeNull();
+      }));
+
+      it('explains that a draft has no message', fakeAsync(() => {
+        loadWithErp({ payload: null });
+
+        toggleSection('Message');
+
+        expect(clean(card()!.querySelector('.erp-card__empty')?.textContent)).toBe('No message. Drafts are not sent to abas.');
+      }));
+
+      it('counts the log entries and lists them on demand', fakeAsync(() => {
+        loadWithErp({
+          logs: [
+            makeLog({ id: 2, direction: 'in', kind: 'result', httpStatus: null, error: 'Unknown customer number', createdAt: '2026-12-07T10:05:00' }),
+            makeLog({ id: 1 })
+          ]
+        });
+        expect(Array.from(card()!.querySelectorAll('.erp-card__section > .erp-card__toggle')).map(b => clean(b.textContent)))
+          .toEqual(['Message', 'Log (2)']);
+
+        toggleSection('Log');
+
+        expect(logRows()).toEqual([
+          ['07-12-2026 10:05', 'In', 'abas result', '-', 'Unknown customer number'],
+          ['07-12-2026 10:00', 'Out', 'Order sent', '200', '']
+        ]);
+        expect(card()!.querySelectorAll('.erp-log__row--error').length).toBe(1);
+      }));
+
+      it('names every kind of log entry and shows an unknown kind as it was sent', fakeAsync(() => {
+        load();
+        const component = fixture.componentInstance;
+
+        expect(['send_order', 'log_only', 'result', 'confirmation', 'document', 'ping', 'other'].map(kind => component.erpKindLabel(kind)))
+          .toEqual(['Order sent', 'Logged only', 'abas result', 'Order confirmation', 'Document', 'Ping', 'other']);
+      }));
+
+      it('shows payload and response of a log entry on demand, indenting JSON', fakeAsync(() => {
+        loadWithErp({ logs: [makeLog()] });
+        toggleSection('Log');
+
+        card()!.querySelector<HTMLButtonElement>('.erp-log__expand button')!.click();
+        fixture.detectChanges();
+
+        const detail = card()!.querySelector('.erp-log__detail')!;
+        expect(Array.from(detail.querySelectorAll('.erp-log__label')).map(l => clean(l.textContent))).toEqual(['Payload', 'Response']);
+        const bodies = Array.from(detail.querySelectorAll('.erp-card__pre')).map(pre => pre.textContent);
+        expect(bodies).toEqual(['{\n  "headData": {\n    "shopOrderNbr": "ORD-42"\n  }\n}', 'queued']);
+        expect(clean(card()!.querySelector('.erp-log__expand button')?.textContent)).toBe('Hide');
+
+        card()!.querySelector<HTMLButtonElement>('.erp-log__expand button')!.click();
+        fixture.detectChanges();
+        expect(card()!.querySelector('.erp-log__detail')).toBeNull();
+      }));
+
+      it('says so when a log entry has no body', fakeAsync(() => {
+        loadWithErp({ logs: [makeLog({ kind: 'ping', payload: null, response: null })] });
+        toggleSection('Log');
+
+        card()!.querySelector<HTMLButtonElement>('.erp-log__expand button')!.click();
+        fixture.detectChanges();
+
+        expect(clean(card()!.querySelector('.erp-log__detail .erp-card__empty')?.textContent)).toBe('No message body recorded.');
+      }));
+
+      it('says so when nothing was exchanged yet', fakeAsync(() => {
+        load();
+
+        toggleSection('Log');
+
+        expect(clean(card()!.querySelector('.erp-card__empty')?.textContent)).toBe('Nothing exchanged with the middleware yet.');
+      }));
+    });
   });
 
   it('navigates back to the order list from the header', fakeAsync(() => {

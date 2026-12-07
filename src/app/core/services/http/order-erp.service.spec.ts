@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { OrderErpService } from './order-erp.service';
 import { OrderErpSendResponse, OrderErpState } from '@core/models/order-erp.model';
 import { environment } from '@env/environment';
@@ -17,8 +18,7 @@ describe('OrderErpService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [HttpClientTestingModule],
-      providers: [OrderErpService]
+      providers: [provideHttpClient(), provideHttpClientTesting()]
     });
     service = TestBed.inject(OrderErpService);
     httpMock = TestBed.inject(HttpTestingController);

@@ -560,6 +560,47 @@ describe('ProductsEditComponent', () => {
       expect(body['weight']).toBeNull();
     });
 
+    it('shows the customs data stored on the product', () => {
+      openExisting(apiProduct({ hsCode: '84779080', countryOfOrigin: 'AT' }));
+
+      expect(input('HS code').value).toBe('84779080');
+      expect(input('Country of origin').value).toBe('AT');
+    });
+
+    it('sends the customs data unchanged when it was not edited', () => {
+      openExisting(apiProduct({ hsCode: '84779080', countryOfOrigin: 'AT' }));
+
+      save('Save and continue');
+
+      const body = expectUpdate().request.body as Json;
+      expect(body['hsCode']).toBe('84779080');
+      expect(body['countryOfOrigin']).toBe('AT');
+    });
+
+    it('sends the HS code as digits only and the country of origin in upper case', () => {
+      openExisting();
+
+      type(input('HS code'), '8477.90 80');
+      type(input('Country of origin'), ' de ');
+      save('Save and continue');
+
+      const body = expectUpdate().request.body as Json;
+      expect(body['hsCode']).toBe('84779080');
+      expect(body['countryOfOrigin']).toBe('DE');
+    });
+
+    it('sends null for customs data that was emptied', () => {
+      openExisting(apiProduct({ hsCode: '84779080', countryOfOrigin: 'AT' }));
+
+      type(input('HS code'), '');
+      type(input('Country of origin'), '');
+      save('Save and continue');
+
+      const body = expectUpdate().request.body as Json;
+      expect(body['hsCode']).toBeNull();
+      expect(body['countryOfOrigin']).toBeNull();
+    });
+
     it('clamps negative numbers to zero in the field and in the request', () => {
       openExisting();
 
