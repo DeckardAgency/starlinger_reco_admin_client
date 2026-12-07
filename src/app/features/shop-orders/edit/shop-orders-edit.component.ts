@@ -22,7 +22,7 @@ import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-contai
 import { AlertService } from '@services/alert.service';
 import { LoggerService } from '@core/services/logger.service';
 import { formatMoneySymbolFirst } from '@shared/utils/money.utils';
-import { apiErrorMessage, loadFailureMessage } from '@shared/utils/api-error.utils';
+import { loadFailureMessage } from '@shared/utils/api-error.utils';
 import { DhlShipmentService } from '@core/services/http/dhl-shipment.service';
 import { DhlApiError, DhlBookingResponse, DhlPrefill, DhlShipment } from '@core/models/dhl-shipment.model';
 import { OrderErpService } from '@core/services/http/order-erp.service';
@@ -1009,7 +1009,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       .pipe(finalize(() => { this.dhlPrefillLoading.set(false); this.cdr.markForCheck(); }))
       .subscribe({
         next: (prefill) => { this.dhlPrefill.set(prefill); this.dhlModalOpen.set(true); },
-        error: (err) => this.toastService.error(apiErrorMessage(err, 'Could not prepare the DHL shipment.')),
+        error: (err) => this.toastService.error(this.dhlErrorMessage(err, 'Could not prepare the DHL shipment.')),
       });
   }
 
@@ -1034,7 +1034,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
         error: (err) => {
           const body = (err?.error ?? {}) as DhlApiError;
           const lines = [body.message, ...(body.errors ?? []), ...(body.details ?? [])].filter((l): l is string => !!l);
-          const summary = apiErrorMessage(err, 'DHL booking failed.');
+          const summary = this.dhlErrorMessage(err, 'DHL booking failed.');
           this.dhlErrors.set(lines.length ? Array.from(new Set(lines)) : [summary]);
           this.toastService.error(summary);
           // A refusal by DHL is stored as a failed shipment. Show it on the card behind the modal.
@@ -1093,7 +1093,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
         error: (err) => {
           // The error is stored on the shipment (pickupError), so reload for the card to show it.
           this.loadDhlShipment(this.order().id);
-          this.toastService.error(apiErrorMessage(err, 'Pickup booking failed.'));
+          this.toastService.error(this.dhlErrorMessage(err, 'Pickup booking failed.'));
         },
       });
   }
@@ -1107,7 +1107,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       .pipe(finalize(() => { this.dhlBusy.set(false); this.cdr.markForCheck(); }))
       .subscribe({
         next: (res) => { this.applyDhlResponse(res); this.toastService.success('Pickup cancelled.'); },
-        error: (err) => this.toastService.error(apiErrorMessage(err, 'Could not cancel the pickup.')),
+        error: (err) => this.toastService.error(this.dhlErrorMessage(err, 'Could not cancel the pickup.')),
       });
   }
 
@@ -1128,8 +1128,14 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
           this.toastService.success('DHL shipment cancelled.');
           setTimeout(() => this.loadOrder(String(this.order().id)), 800);
         },
-        error: (err) => this.toastService.error(apiErrorMessage(err, 'Could not cancel the shipment.')),
+        error: (err) => this.toastService.error(this.dhlErrorMessage(err, 'Could not cancel the shipment.')),
       });
+  }
+
+  /** Reason the server gave for a failed DHL request, or the general message with the HTTP status in brackets. */
+  private dhlErrorMessage(err: { error?: unknown; status?: number } | null | undefined, fallback: string): string {
+    const body = err?.error as DhlApiError | null | undefined;
+    return body?.message || (err?.status ? `${fallback} (${err.status})` : fallback);
   }
 
   /** Every booking action returns the status and tracking of the order. The form takes them over, so Save never writes old values back. */
@@ -1227,7 +1233,8 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
           }
         },
         error: (err) => {
-          this.toastService.error(apiErrorMessage(err, 'Could not send the order to abas.'));
+          const reason = (err?.error as { error?: string } | null | undefined)?.error;
+          this.toastService.error(reason || `Could not send the order to abas${err?.status ? ` (${err.status})` : ''}.`);
           // 409: the state moved on (already with abas, or sending switched off). Show where it stands now.
           this.loadErp(id);
         },

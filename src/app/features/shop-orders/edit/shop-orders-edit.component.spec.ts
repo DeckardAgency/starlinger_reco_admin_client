@@ -1429,8 +1429,17 @@ describe('ShopOrdersEditComponent', () => {
         expect(bookingModalInstance().isOpen).toBeFalse();
       }));
 
-      it('reports a general message when the server gave no reason', fakeAsync(() => {
+      it('reports a general message with the HTTP status when the server gave no reason', fakeAsync(() => {
         dhlService.prefill.and.returnValue(throwError(() => ({ status: 500, message: 'Http failure response for /api: 500' })));
+        load(inProcess());
+
+        button('Request DHL').click();
+
+        expect(toast.error).toHaveBeenCalledOnceWith('Could not prepare the DHL shipment. (500)');
+      }));
+
+      it('leaves the status out when the request never reached the server', fakeAsync(() => {
+        dhlService.prefill.and.returnValue(throwError(() => ({ status: 0, message: 'Http failure response for /api: 0 Unknown Error' })));
         load(inProcess());
 
         button('Request DHL').click();
@@ -1559,8 +1568,8 @@ describe('ShopOrdersEditComponent', () => {
         bookingModal().triggerEventHandler('book', makePrefill());
         fixture.detectChanges();
 
-        expect(bookingModalInstance().errors).toEqual(['DHL booking failed.']);
-        expect(toast.error).toHaveBeenCalledOnceWith('DHL booking failed.');
+        expect(bookingModalInstance().errors).toEqual(['DHL booking failed. (502)']);
+        expect(toast.error).toHaveBeenCalledOnceWith('DHL booking failed. (502)');
       }));
 
       it('clears the errors of the last attempt when the form is opened again', fakeAsync(() => {
@@ -1826,7 +1835,7 @@ describe('ShopOrdersEditComponent', () => {
         cardButton('Cancel pickup').click();
         tick();
 
-        expect(toast.error).toHaveBeenCalledOnceWith('Could not cancel the pickup.');
+        expect(toast.error).toHaveBeenCalledOnceWith('Could not cancel the pickup. (502)');
       }));
     });
 
@@ -2231,8 +2240,18 @@ describe('ShopOrdersEditComponent', () => {
         expect(clean(badge().nativeElement.textContent)).toBe('Accepted by abas');
       }));
 
-      it('reports a general message when a failed send carries no reason', fakeAsync(() => {
+      it('reports a general message with the HTTP status when a failed send carries no reason', fakeAsync(() => {
         erpService.send.and.returnValue(throwError(() => ({ status: 500, message: 'Http failure response for /api: 500' })));
+        loadWithErp({ canSend: true });
+
+        button('Send to abas').click();
+        tick();
+
+        expect(toast.error).toHaveBeenCalledOnceWith('Could not send the order to abas (500).');
+      }));
+
+      it('leaves the status out when the send never reached the server', fakeAsync(() => {
+        erpService.send.and.returnValue(throwError(() => ({ status: 0, message: 'Http failure response for /api: 0 Unknown Error' })));
         loadWithErp({ canSend: true });
 
         button('Send to abas').click();
