@@ -19,6 +19,13 @@ import { environment } from '@env/environment';
 describe('UsersEditComponent', () => {
   const usersUrl = `${environment.apiBaseUrl}${environment.apiPath}/users`;
   const invitationsUrl = `${environment.apiBaseUrl}${environment.apiPath}/user_invitations`;
+  const clientsUrl = `${environment.apiBaseUrl}${environment.apiPath}/clients`;
+
+  /** Answers the form's request for the company named by ?clientId. */
+  function answerCompany(id = '7', company: object = { id: 7, name: 'Acme GmbH', code: 'ACME' }): void {
+    httpMock.expectOne(`${clientsUrl}/${id}`).flush(company);
+    fixture.detectChanges();
+  }
   const LIST_URL = '/admin/users/list';
   const STRONG_PASSWORD = 'Str0ngPassw0rd';
 
@@ -285,12 +292,62 @@ describe('UsersEditComponent', () => {
 
       it('assigns the company given by the referring page', () => {
         setup({ query: { clientId: '7' } });
+        answerCompany();
         fillRequired();
 
         save();
 
         const req = httpMock.expectOne(invitationsUrl);
         expect(req.request.body.client).toBe('/api/v1/clients/7');
+        req.flush({ id: 1 });
+      });
+
+      it('shows the company from the link by name before anything is saved', () => {
+        setup({ query: { clientId: '7' } });
+        answerCompany();
+
+        const notice = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="preset-company"]');
+        expect(notice?.textContent).toContain('Acme GmbH');
+        expect(notice?.textContent).toContain('ACME');
+      });
+
+      it('creates the user without a company once the admin removes the one from the link', () => {
+        setup({ query: { clientId: '7' } });
+        answerCompany();
+        ((fixture.nativeElement as HTMLElement).querySelector('.company-notice__remove') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        fillRequired();
+
+        save();
+
+        const req = httpMock.expectOne(invitationsUrl);
+        expect('client' in req.request.body).toBeFalse();
+        req.flush({ id: 1 });
+      });
+
+      it('ignores a company id that is not a number and says so', () => {
+        setup({ query: { clientId: '7 OR 1=1' } });
+        fillRequired();
+
+        httpMock.expectNone(req => req.url.startsWith(clientsUrl));
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="preset-company-error"]')).not.toBeNull();
+        save();
+
+        const req = httpMock.expectOne(invitationsUrl);
+        expect('client' in req.request.body).toBeFalse();
+        req.flush({ id: 1 });
+      });
+
+      it('attaches no company when the one from the link cannot be loaded', () => {
+        setup({ query: { clientId: '999' } });
+        httpMock.expectOne(`${clientsUrl}/999`).flush(null, { status: 404, statusText: 'Not Found' });
+        fixture.detectChanges();
+        fillRequired();
+
+        save();
+
+        const req = httpMock.expectOne(invitationsUrl);
+        expect('client' in req.request.body).toBeFalse();
         req.flush({ id: 1 });
       });
 
@@ -385,6 +442,7 @@ describe('UsersEditComponent', () => {
 
       it('assigns the company given by the referring page', () => {
         setup({ query: { clientId: '7' } });
+        answerCompany();
         fillRequired();
         fillPasswords();
 
@@ -413,6 +471,7 @@ describe('UsersEditComponent', () => {
 
       it('keeps the referring page when opening the created user', () => {
         setup({ query: { returnTo: '/admin/clients/7/edit', clientId: '7' } });
+        answerCompany();
         fillRequired();
         fillPasswords();
 
@@ -799,7 +858,7 @@ describe('UsersEditComponent', () => {
       req.flush(apiUser);
     });
 
-    it('does not reassign the company from a clientId query parameter', () => {
+    it('does not load or reassign the company from a clientId query parameter', () => {
       setupEdit(apiUser, { query: { clientId: '7' } });
 
       save();

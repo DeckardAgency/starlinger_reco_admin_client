@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -11,6 +11,7 @@ import { IconComponent } from '@app/ui-kit/atoms/icon/icon.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
 import { AdminUser, AdminUserRoleType, ADMIN_USER_ROLE_OPTIONS, AdminUserRoleOption } from '@core/models/admin-user.model';
 import { UserService } from '@core/services/http/user.service';
+import { ClientService } from '@core/services/http/client.service';
 import { User } from '@core/models';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
 import { LoggerService } from '@core/services/logger.service';
@@ -50,6 +51,8 @@ export class UsersEditComponent {
   private toastService = inject(ToastService);
   private logger = inject(LoggerService);
   private authService = inject(AuthService);
+  private clientService = inject(ClientService);
+  private destroyRef = inject(DestroyRef);
 
   isEditMode = signal(false);
   userId = signal<string | null>(null);
@@ -108,7 +111,13 @@ export class UsersEditComponent {
   // Context from the referring page (e.g. a client's Users tab): where to go
   // back to after save, and which client to assign a newly created user to.
   private returnTo = signal<string | null>(null);
-  private presetClientId = signal<string | null>(null);
+  /**
+   * The company a new user will belong to. It comes from the link (a client's Users
+   * tab passes clientId), so it is loaded and shown on the form, never applied unseen:
+   * a crafted link must not slip a login into a company the admin did not choose.
+   */
+  presetClient = signal<{ id: string; name: string; code?: string } | null>(null);
+  presetClientError = signal<string | null>(null);
 
   constructor() {
     this.route.params.pipe(takeUntilDestroyed()).subscribe(params => {
@@ -126,8 +135,39 @@ export class UsersEditComponent {
       // Only allow in-app admin targets, never external/arbitrary URLs.
       const rt = qp.get('returnTo');
       this.returnTo.set(rt && rt.startsWith('/admin/') ? rt : null);
-      this.presetClientId.set(qp.get('clientId'));
+      this.loadPresetClient(qp.get('clientId'));
     });
+  }
+
+  private loadPresetClient(clientId: string | null): void {
+    this.presetClient.set(null);
+    this.presetClientError.set(null);
+    // Only a new user is attached; editing never moves a user to another company.
+    if (clientId === null || this.isEditMode()) return;
+    if (!/^\d+$/.test(clientId)) {
+      this.presetClientError.set('The company in the link is not valid. The user will not be attached to a company.');
+      return;
+    }
+    this.clientService.getClient(clientId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: client => {
+        this.presetClient.set({ id: String(client.id), name: client.name, code: client.code });
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.presetClientError.set('The company in the link could not be loaded. The user will not be attached to a company.');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  /** The admin decides the new user should not belong to the company from the link. */
+  removePresetClient(): void {
+    this.presetClient.set(null);
+  }
+
+  private presetClientIri(): string | null {
+    const company = this.presetClient();
+    return company ? `/api/v1/clients/${company.id}` : null;
   }
 
   /** Where Save / Back should land: the referring page when given, else the list. */
@@ -344,13 +384,14 @@ export class UsersEditComponent {
     // the account directly: the user picks their own password via the link.
     if (!this.isEditMode() && !this.password()) {
       this.isSaving.set(true);
+      const companyIri = this.presetClientIri();
       this.userService.inviteUser({
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
         roles: this.mapAdminRoleToRoles(user.role),
         // Invited from a client's Users tab: assign the company right away
-        ...(this.presetClientId() ? { client: `/api/v1/clients/${this.presetClientId()}` } : {})
+        ...(companyIri ? { client: companyIri } : {})
       }).pipe(finalize(() => { this.isSaving.set(false); this.cdr.markForCheck(); })).subscribe({
         next: () => {
           this.toastService.success(`Invitation email sent to ${user.email}`);
@@ -376,8 +417,9 @@ export class UsersEditComponent {
     };
 
     // Created from a client's Users tab: assign that company right away
-    if (!this.isEditMode() && this.presetClientId()) {
-      data['client'] = `/api/v1/clients/${this.presetClientId()}`;
+    const companyIri = this.presetClientIri();
+    if (!this.isEditMode() && companyIri) {
+      data['client'] = companyIri;
     }
 
     const operation = this.isEditMode() && this.userId()
@@ -423,8 +465,9 @@ export class UsersEditComponent {
     };
 
     // Created from a client's Users tab: assign that company right away
-    if (!this.isEditMode() && this.presetClientId()) {
-      data['client'] = `/api/v1/clients/${this.presetClientId()}`;
+    const companyIri = this.presetClientIri();
+    if (!this.isEditMode() && companyIri) {
+      data['client'] = companyIri;
     }
 
     const operation = this.isEditMode() && this.userId()

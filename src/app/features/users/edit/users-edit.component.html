@@ -46,6 +46,18 @@
         </div>
       </div>
     }
+    @if (!isEditMode()) {
+      @if (presetClient(); as company) {
+        <div class="company-notice" role="status" data-testid="preset-company">
+          <span>The new user will belong to <strong>{{ company.name }}</strong>@if (company.code) { ({{ company.code }})}.</span>
+          <button type="button" class="company-notice__remove" (click)="removePresetClient()">Do not attach to this company</button>
+        </div>
+      } @else if (presetClientError()) {
+        <div class="notice notice--warning" role="status" data-testid="preset-company-error">
+          <div class="notice__body">{{ presetClientError() }}</div>
+        </div>
+      }
+    }
     <div class="form-cards">
       <!-- Left Column -->
       <div class="form-column form-column--left">
