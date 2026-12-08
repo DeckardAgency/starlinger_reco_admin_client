@@ -77,6 +77,11 @@ export class SupportTicketService {
     return this.http.get<SupportTicket>(`${this.apiUrl}/${id}`, this.httpOptions);
   }
 
+  /** The attachment as a file: fetched with the session, never from a public folder. */
+  downloadAttachment(attachmentUrl: string): Observable<Blob> {
+    return this.http.get(`${environment.apiBaseUrl}${attachmentUrl}`, { responseType: 'blob' });
+  }
+
   /**
    * Update support ticket status (admin only)
    */

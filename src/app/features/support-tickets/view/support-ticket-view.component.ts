@@ -8,7 +8,6 @@ import { BadgeComponent, BadgeVariant } from '@app/ui-kit/atoms/badge/badge.comp
 import { SupportTicketService } from '@core/services/http/support-ticket.service';
 import { SupportTicket } from '@core/models/support-ticket.model';
 import { ToastService } from '@app/ui-kit/organisms/toast-container/toast-container.component';
-import { environment } from '@env/environment';
 
 @Component({
   selector: 'app-support-ticket-view',
@@ -32,8 +31,6 @@ export class SupportTicketViewComponent implements OnInit, OnDestroy {
   ticket = signal<SupportTicket | null>(null);
   loading = signal(true);
   error = signal<string | null>(null);
-
-  apiBaseUrl = environment.apiBaseUrl;
 
   statusDisplayMap: Record<string, string> = {
     'open': 'Open',
@@ -111,15 +108,24 @@ export class SupportTicketViewComponent implements OnInit, OnDestroy {
     return `${ticket.user.firstName} ${ticket.user.lastName}`;
   }
 
-  getAttachmentUrl(): string | null {
-    const ticket = this.ticket();
-    if (!ticket?.attachment) return null;
-    return `${this.apiBaseUrl}${ticket.attachment.filePath}`;
-  }
-
+  /**
+   * Customers' attachments are not public: the file comes from the ticket's
+   * attachmentUrl with the admin's session and is saved under its original name.
+   */
   downloadAttachment(): void {
-    const url = this.getAttachmentUrl();
-    if (url) window.open(url, '_blank');
+    const ticket = this.ticket();
+    if (!ticket?.attachmentUrl) return;
+    this.supportTicketService.downloadAttachment(ticket.attachmentUrl).subscribe({
+      next: (blob) => {
+        const objectUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = ticket.attachment?.filename ?? 'attachment';
+        link.click();
+        setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60000);
+      },
+      error: () => this.toastService.error('The attachment could not be downloaded.')
+    });
   }
 
   getUrgencyColor(): string {

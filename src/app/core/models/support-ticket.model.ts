@@ -7,6 +7,8 @@ export interface SupportTicket {
   orderId?: number;
   urgency: 'low' | 'medium' | 'high';
   status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  /** API path that hands out the attachment after the access check (the file is not public). */
+  attachmentUrl?: string | null;
   attachment?: {
     '@id': string;
     '@type': string;
