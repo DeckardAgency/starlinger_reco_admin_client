@@ -66,7 +66,7 @@ describe('AuthInterceptor (cookie auth)', () => {
     req.flush({}, { status: 204, statusText: 'No Content' });
   });
 
-  for (const url of ['/api/login_check', '/api/token/refresh', '/api/logout', 'https://api.example.test/api/token/refresh']) {
+  for (const url of ['/api/login_check', '/api/token/refresh', '/api/token/refresh/logout', 'https://api.example.test/api/token/refresh']) {
     it(`does not try to refresh when ${url} answers 401`, () => {
       let error: HttpErrorResponse | undefined;
       httpClient.post(url, {}).subscribe({ error: (e: HttpErrorResponse) => (error = e) });

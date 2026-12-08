@@ -24,7 +24,7 @@ import { LoggerService, ScopedLogger } from '@services/logger.service';
 export class AuthService {
   private loginUrl = `${environment.apiBaseUrl}/api/login_check`;
   private meUrl = `${environment.apiBaseUrl}/api/me`;
-  private logoutUrl = `${environment.apiBaseUrl}/api/logout`;
+  private logoutUrl = `${environment.apiBaseUrl}/api/token/refresh/logout`;
   private forgotPasswordUrl = `${environment.apiBaseUrl}/api/auth/forgot-password`;
   private userKey = 'currentUser';
 

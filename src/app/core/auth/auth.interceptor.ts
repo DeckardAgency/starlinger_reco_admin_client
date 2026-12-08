@@ -49,7 +49,7 @@ export class AuthInterceptor implements HttpInterceptor {
   private isAuthRequest(request: HttpRequest<unknown>): boolean {
     return request.url.endsWith('/api/login_check') ||
       request.url.endsWith('/api/token/refresh') ||
-      request.url.endsWith('/api/logout');
+      request.url.endsWith('/api/token/refresh/logout');
   }
 
   private handle401Error(request: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
