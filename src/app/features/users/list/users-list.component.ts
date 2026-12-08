@@ -123,11 +123,22 @@ export class UsersListComponent implements OnInit, AfterViewInit {
   private allColumns: TableColumn[] = [];
   columns: TableColumn[] = [];
 
-  // Table actions for dropdown
-  tableActions: TableAction[] = [
+  // Table actions for dropdown. Deactivate ends access and keeps the history; Delete
+  // works only for users without history (the API answers 409 otherwise).
+  private readonly activeUserActions: TableAction[] = [
     { id: 'edit', label: 'Edit', icon: 'pencil' },
+    { id: 'deactivate', label: 'Deactivate', icon: 'x-circle' },
     { id: 'delete', label: 'Delete', icon: 'trash', variant: 'danger' }
   ];
+  private readonly inactiveUserActions: TableAction[] = [
+    { id: 'edit', label: 'Edit', icon: 'pencil' },
+    { id: 'activate', label: 'Activate', icon: 'check' },
+    { id: 'delete', label: 'Delete', icon: 'trash', variant: 'danger' }
+  ];
+
+  rowActions(user: AdminUser): TableAction[] {
+    return user.isActive ? this.activeUserActions : this.inactiveUserActions;
+  }
 
   // Pagination
   currentPage = signal(1);
@@ -237,6 +248,8 @@ export class UsersListComponent implements OnInit, AfterViewInit {
       username: user.username || '',
       email: user.email,
       role: this.mapRolesToAdminRole(user.roles),
+      // Only an explicit false is inactive: older responses carry no flag.
+      isActive: user.isActive !== false,
       selected: false
     };
   }
@@ -356,10 +369,23 @@ export class UsersListComponent implements OnInit, AfterViewInit {
       case 'edit':
         this.onEdit(user);
         break;
+      case 'deactivate':
+      case 'activate':
+        this.setActive(user, event.action.id === 'activate');
+        break;
       case 'delete':
         this.onDelete(user);
         break;
     }
+  }
+
+  /** Switches the account on or off; the API audits it and ends the user's sessions. */
+  private setActive(user: AdminUser, active: boolean): void {
+    this.closeDropdown();
+    this.userService.updateUser(String(user.id), { isActive: active }).subscribe({
+      next: () => this.loadUsers(),
+      error: (error) => this.apiFeedback.failed(active ? 'Failed to activate user' : 'Failed to deactivate user', error)
+    });
   }
 
   onEdit(user: AdminUser): void {

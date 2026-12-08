@@ -141,7 +141,7 @@
     <ui-table-actions-dropdown
       [isOpen]="openDropdownId() === row.id"
       [row]="row"
-      [actions]="tableActions"
+      [actions]="rowActions(row)"
       (toggle)="toggleDropdown(row.id, $event)"
       (actionClick)="onActionClick($event)"
       (close)="closeDropdown()"

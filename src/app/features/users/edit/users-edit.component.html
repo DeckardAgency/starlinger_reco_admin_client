@@ -65,6 +65,15 @@
         <div class="form-card">
           <h2 class="form-card__title">User details</h2>
           <div class="form-card__content">
+            @if (isEditMode()) {
+              <ui-form-field label="Active" layout="horizontal">
+                <ui-toggle
+                  data-testid="user-active"
+                  [checked]="user().isActive"
+                  (toggleChange)="setActive($event)"
+                ></ui-toggle>
+              </ui-form-field>
+            }
             <!-- First Name -->
             <ui-form-field label="First name" layout="horizontal" [required]="true" [error]="getError('firstName')">
               <input

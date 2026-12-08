@@ -652,13 +652,33 @@ describe('UsersListComponent', () => {
   });
 
   describe('row actions', () => {
-    it('offers Edit and Delete', () => {
+    it('offers Edit, Deactivate and Delete for an active user', () => {
       init();
 
       click(rows()[0].querySelector<HTMLElement>('.actions-trigger')!);
 
       const labels = Array.from(root().querySelectorAll('.dropdown-menu__item')).map(b => (b.textContent ?? '').trim());
-      expect(labels).toEqual(['Edit', 'Delete']);
+      expect(labels).toEqual(['Edit', 'Deactivate', 'Delete']);
+    });
+
+    it('deactivates a user with a PATCH of isActive and loads the list again', () => {
+      init();
+      const component = fixture.componentInstance;
+      const user = component.users()[0];
+
+      component.onActionClick({ action: { id: 'deactivate', label: 'Deactivate' }, row: user });
+
+      const req = httpMock.expectOne(r => r.method === 'PATCH' && r.url.endsWith(`/users/${user.id}`));
+      expect(req.request.body).toEqual({ isActive: false });
+      req.flush({});
+      answerList([{ ...ada, isActive: false }, grace]);
+    });
+
+    it('offers Activate instead of Deactivate for an inactive user', () => {
+      init();
+      const user = { ...fixture.componentInstance.users()[0], isActive: false };
+
+      expect(fixture.componentInstance.rowActions(user).map(a => a.label)).toEqual(['Edit', 'Activate', 'Delete']);
     });
 
     it('opens one row menu at a time', () => {

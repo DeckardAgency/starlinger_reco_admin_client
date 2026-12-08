@@ -791,6 +791,19 @@ describe('UsersEditComponent', () => {
       expect(fieldLabels()).toContain('Password');
     });
 
+    it('switches the account off with the Active switch, which keeps its history', () => {
+      setupEdit();
+      const toggle = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="user-active"]');
+      expect(toggle).not.toBeNull();
+      fixture.componentInstance.setActive(false);
+
+      save();
+
+      const req = httpMock.expectOne(`${usersUrl}/5`);
+      expect(req.request.body.isActive).toBeFalse();
+      req.flush({ ...apiUser, isActive: false });
+    });
+
     it('patches the user without any password field when the password is left empty', () => {
       setupEdit();
       type('Enter first name', 'Augusta');
@@ -805,7 +818,8 @@ describe('UsersEditComponent', () => {
         lastName: 'Lovelace',
         email: 'ada@example.com',
         username: 'ada',
-        roles: ['ROLE_CLIENT_ADMIN']
+        roles: ['ROLE_CLIENT_ADMIN'],
+        isActive: true
       });
       httpMock.expectNone(invitationsUrl);
       req.flush(apiUser);

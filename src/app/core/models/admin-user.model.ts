@@ -5,6 +5,8 @@ export interface AdminUser {
   username: string;
   email: string;
   role: AdminUserRoleType | null;
+  /** False when the account is switched off: it cannot log in, its history stays. */
+  isActive: boolean;
   selected?: boolean;
 }
 

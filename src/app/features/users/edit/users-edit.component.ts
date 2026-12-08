@@ -8,6 +8,7 @@ import { BreadcrumbsComponent } from '@app/ui-kit/molecules/breadcrumbs/breadcru
 import { DetailHeaderComponent } from '@app/ui-kit/molecules/detail-header/detail-header.component';
 import { FormFieldComponent } from '@app/ui-kit/molecules/form-field/form-field.component';
 import { IconComponent } from '@app/ui-kit/atoms/icon/icon.component';
+import { ToggleComponent } from '@app/ui-kit/atoms/toggle/toggle.component';
 import { MobileFooterComponent } from '@app/ui-kit/molecules/mobile-footer/mobile-footer.component';
 import { AdminUser, AdminUserRoleType, ADMIN_USER_ROLE_OPTIONS, AdminUserRoleOption } from '@core/models/admin-user.model';
 import { UserService } from '@core/services/http/user.service';
@@ -25,7 +26,8 @@ const EMPTY_USER: AdminUser = {
   lastName: '',
   username: '',
   email: '',
-  role: null
+  role: null,
+  isActive: true
 };
 
 @Component({
@@ -37,7 +39,8 @@ const EMPTY_USER: AdminUser = {
     DetailHeaderComponent,
     FormFieldComponent,
     IconComponent,
-    MobileFooterComponent
+    MobileFooterComponent,
+    ToggleComponent
   ],
   templateUrl: './users-edit.component.html',
   styleUrls: ['./users-edit.component.scss'],
@@ -160,6 +163,10 @@ export class UsersEditComponent {
     });
   }
 
+  setActive(active: boolean): void {
+    this.user.update(u => ({ ...u, isActive: active }));
+  }
+
   /** The admin decides the new user should not belong to the company from the link. */
   removePresetClient(): void {
     this.presetClient.set(null);
@@ -219,7 +226,9 @@ export class UsersEditComponent {
       lastName: user.lastName ?? '',
       username: user.username ?? '',
       email: user.email ?? '',
-      role: this.mapRolesToAdminRole(user.roles ?? [])
+      role: this.mapRolesToAdminRole(user.roles ?? []),
+      // Only an explicit false is inactive: older responses carry no flag.
+      isActive: user.isActive !== false
     };
   }
 
@@ -421,6 +430,10 @@ export class UsersEditComponent {
     if (!this.isEditMode() && companyIri) {
       data['client'] = companyIri;
     }
+    // Switching an account off is how access ends without losing its history.
+    if (this.isEditMode()) {
+      data['isActive'] = this.user().isActive;
+    }
 
     const operation = this.isEditMode() && this.userId()
       ? this.userService.updateUser(this.userId()!, data)
@@ -468,6 +481,10 @@ export class UsersEditComponent {
     const companyIri = this.presetClientIri();
     if (!this.isEditMode() && companyIri) {
       data['client'] = companyIri;
+    }
+    // Switching an account off is how access ends without losing its history.
+    if (this.isEditMode()) {
+      data['isActive'] = this.user().isActive;
     }
 
     const operation = this.isEditMode() && this.userId()
