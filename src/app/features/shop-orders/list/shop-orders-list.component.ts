@@ -40,7 +40,25 @@ interface ShopOrder {
   typeLabel: string;
   statusLabel: string;
   statusVariant: BadgeVariant;
+  /** Set when the order needs a person before it reaches abas. */
+  abasLabel: string | null;
 }
+
+/** abas states a person has to act on, on every tab. */
+const ABAS_PROBLEM_LABELS: Record<string, string> = {
+  failed: 'abas: not sent',
+  rejected: 'abas: rejected'
+};
+
+/**
+ * Waiting states: normal for a few seconds after an order is placed, so they are
+ * labelled only on the "Not in abas" tab, where the API lists them once they waited
+ * longer than half an hour.
+ */
+const ABAS_WAITING_LABELS: Record<string, string> = {
+  pending: 'abas: waiting',
+  sending: 'abas: stuck sending'
+};
 
 /** Column keys whose sortable API property has a different name. */
 const ORDER_SORT_FIELDS: Record<string, string> = {
@@ -108,7 +126,8 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
     { id: 'latest', label: 'Latest' },
     { id: 'delivered', label: 'Delivered' },
     { id: 'cancelled', label: 'Cancelled' },
-    { id: 'drafts', label: 'Drafts' }
+    { id: 'drafts', label: 'Drafts' },
+    { id: 'abas', label: 'Not in abas' }
   ];
 
   readonly COLUMN_STORAGE_KEY = 'shop-orders';
@@ -209,6 +228,9 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
       params['status'] = 'delivered';
     } else if (tab === 'cancelled') {
       params['status'] = 'canceled';
+    } else if (tab === 'abas') {
+      // Placed orders that failed, were rejected or have waited too long (server-side rule).
+      params['erpAttention'] = true;
     }
     // 'latest' tab shows all non-draft orders (no status filter)
 
@@ -239,8 +261,15 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
       status,
       typeLabel: 'Order',
       statusLabel: this.getStatusLabel(status),
-      statusVariant: this.getStatusVariant(status)
+      statusVariant: this.getStatusVariant(status),
+      abasLabel: this.getAbasLabel(order.erpStatus)
     };
+  }
+
+  private getAbasLabel(erpStatus: string | null | undefined): string | null {
+    if (!erpStatus) return null;
+    const waiting = this.activeTab() === 'abas' ? ABAS_WAITING_LABELS[erpStatus] : undefined;
+    return ABAS_PROBLEM_LABELS[erpStatus] ?? waiting ?? null;
   }
 
   private getInitials(name: string): string {
@@ -323,8 +352,11 @@ export class ShopOrdersListComponent implements OnInit, AfterViewInit {
     this.loadData();
   }
 
-  /** The export endpoint never returns drafts, so the Drafts tab offers no export. */
-  canExport = computed(() => this.activeTab() !== 'drafts');
+  /**
+   * The export endpoint never returns drafts and cannot filter by abas state, so the
+   * Drafts and "Not in abas" tabs offer no export.
+   */
+  canExport = computed(() => this.activeTab() !== 'drafts' && this.activeTab() !== 'abas');
 
   onExport(): void {
     const tab = this.activeTab();

@@ -335,6 +335,39 @@ describe('ShopOrdersListComponent', () => {
     });
   });
 
+  describe('abas state', () => {
+    function abasLabels(): string[] {
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'))
+        .map(tr => clean(tr.querySelector('.abas-badge')?.textContent));
+    }
+
+    const abasOrders = (): Order[] => [
+      makeOrder(1, { erpStatus: 'failed' }),
+      makeOrder(2, { erpStatus: 'rejected' }),
+      makeOrder(3, { erpStatus: 'pending' }),
+      makeOrder(4, { erpStatus: 'sending' }),
+      makeOrder(5, { erpStatus: 'sent' }),
+      makeOrder(6)
+    ];
+
+    it('marks orders whose send failed or that abas rejected, next to the order status', () => {
+      load(abasOrders());
+
+      expect(abasLabels()).toEqual(['abas: not sent', 'abas: rejected', '', '', '', '']);
+      const firstStatus = (fixture.nativeElement as HTMLElement).querySelector('tbody tr .status-cell');
+      expect(Array.from(firstStatus?.querySelectorAll('ui-badge') ?? []).map(b => clean(b.textContent)))
+        .toEqual(['New', 'abas: not sent']);
+    });
+
+    it('marks waiting and stuck orders only on the Not in abas tab, where they waited too long', () => {
+      load();
+      clickTab('Not in abas');
+      respond(expectListRequest(), abasOrders());
+
+      expect(abasLabels()).toEqual(['abas: not sent', 'abas: rejected', 'abas: waiting', 'abas: stuck sending', '', '']);
+    });
+  });
+
   describe('pagination', () => {
     it('requests the selected page and updates the displayed range', () => {
       load(defaultOrders(), 65);
@@ -446,12 +479,23 @@ describe('ShopOrdersListComponent', () => {
   });
 
   describe('status tabs', () => {
-    it('offers the Latest, Delivered, Cancelled and Drafts tabs with Latest active', () => {
+    it('offers the Latest, Delivered, Cancelled, Drafts and Not in abas tabs with Latest active', () => {
       load();
 
       const tabs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]'));
-      expect(tabs.map(t => clean(t.textContent))).toEqual(['Latest', 'Delivered', 'Cancelled', 'Drafts']);
-      expect(tabs.map(t => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false']);
+      expect(tabs.map(t => clean(t.textContent))).toEqual(['Latest', 'Delivered', 'Cancelled', 'Drafts', 'Not in abas']);
+      expect(tabs.map(t => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false', 'false']);
+    });
+
+    it('asks for the placed orders that need a person before they reach abas on the Not in abas tab', () => {
+      load();
+
+      clickTab('Not in abas');
+      const params = expectListRequest().request.params;
+
+      expect(params.get('erpAttention')).toBe('true');
+      expect(params.get('isDraft')).toBe('false');
+      expect(params.has('status')).toBeFalse();
     });
 
     it('filters by delivered status on the Delivered tab', () => {
@@ -656,6 +700,17 @@ describe('ShopOrdersListComponent', () => {
       expect(exportButton()).toBeDefined();
 
       clickTab('Drafts');
+      respond(expectListRequest(), []);
+
+      expect(exportButton()).toBeUndefined();
+      fixture.componentInstance.onExport();
+      httpMock.expectNone(req => req.url === exportUrl);
+    });
+
+    it('offers no export on the Not in abas tab because the endpoint cannot filter by abas state', () => {
+      load();
+
+      clickTab('Not in abas');
       respond(expectListRequest(), []);
 
       expect(exportButton()).toBeUndefined();

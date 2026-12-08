@@ -86,6 +86,10 @@ export interface Order {
     status: string;
     /** Read-only; set by the server when the order reaches `paid`. */
     paidAt?: string | null;
+    /** Admins only: where the order stands towards abas (pending | sending | logged | failed | sent | accepted | rejected | confirmed). */
+    erpStatus?: string | null;
+    /** Admins only: send attempts so far. */
+    erpAttempts?: number;
     totalAmount: number;
     subtotalBeforeDiscount?: number;
     totalDiscount?: number;

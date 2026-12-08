@@ -90,7 +90,12 @@
 
 <!-- Status Template -->
 <ng-template #statusTemplate let-row>
-  <ui-badge [variant]="row.statusVariant">{{ row.statusLabel }}</ui-badge>
+  <div class="status-cell">
+    <ui-badge [variant]="row.statusVariant">{{ row.statusLabel }}</ui-badge>
+    @if (row.abasLabel) {
+      <ui-badge variant="danger" class="abas-badge">{{ row.abasLabel }}</ui-badge>
+    }
+  </div>
 </ng-template>
 
 <!-- Actions Template -->
