@@ -769,7 +769,7 @@ describe('UsersEditComponent', () => {
 
     it('applies the password policy to the new password', () => {
       setupEdit();
-      fillPasswords('recouser123!');
+      fillPasswords('lowercase-only-9!');
 
       save();
 

@@ -28,7 +28,7 @@ describe('passwordPolicyError', () => {
     expect(passwordPolicyError('Correct Horse 1')).toBe('');
   });
 
-  it('rejects the shared test password, which has no uppercase letter', () => {
-    expect(passwordPolicyError('recouser123!')).toBe(PASSWORD_POLICY_MESSAGE);
+  it('rejects a password without an uppercase letter', () => {
+    expect(passwordPolicyError('lowercase-only-9!')).toBe(PASSWORD_POLICY_MESSAGE);
   });
 });

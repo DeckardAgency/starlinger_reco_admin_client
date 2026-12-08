@@ -14,8 +14,10 @@ test.describe('Users CRUD', () => {
   const testData = {
     firstName: testId,
     lastName: 'TestUser',
-    email: `e2e_${timestamp}@test.com`,
-    password: 'TestPass123!',
+    // Reserved domain (RFC 2606) and a password made per run: an account this test
+    // leaves behind can neither be claimed through "forgot password" nor guessed.
+    email: `e2e_${timestamp}@example.com`,
+    password: `E2e-${timestamp}-${Math.random().toString(36).slice(2, 10)}`,
   };
 
   let modulePage: AdminModulePage;
