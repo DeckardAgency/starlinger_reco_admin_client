@@ -52,6 +52,11 @@ export interface OrderErpState {
   /** The message that is (or would be) sent; null for drafts */
   payload: Record<string, unknown> | null;
   canSend: boolean;
+  /**
+   * The last send ended without an answer (stuck in "sending" for more than ten
+   * minutes): abas may or may not have the order. Check abas before sending again.
+   */
+  outcomeUnknown?: boolean;
   /** Newest first */
   logs: ErpLogEntry[];
 }

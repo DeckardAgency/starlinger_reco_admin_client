@@ -1213,8 +1213,11 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     const id = this.order().id;
     if (!current?.canSend || !id || this.erpSending()) return;
     const ref = this.order().internalRef || String(id);
+    const unknown = current.outcomeUnknown
+      ? `The last attempt for order #${ref} ended without an answer, so abas may already have it. Check abas first. `
+      : '';
     const message = current.mode === 'on'
-      ? `Send order #${ref} to abas now? This creates a real order in abas.`
+      ? `${unknown}Send order #${ref} to abas now? This creates a real order in abas.`
       : `Build the abas message for order #${ref}? Sending is in log-only mode: the message is only written to the log, nothing is sent to abas.`;
     if (!(await this.alertService.confirm(message, 'Send to abas'))) return;
     this.erpSending.set(true);

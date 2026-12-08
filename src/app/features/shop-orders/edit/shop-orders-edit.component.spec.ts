@@ -2204,6 +2204,24 @@ describe('ShopOrdersEditComponent', () => {
         expect(toast.error).toHaveBeenCalledOnceWith('Not sent to abas.');
       }));
 
+      it('warns when the last attempt ended without an answer and says so in the confirmation', fakeAsync(() => {
+        erpService.send.and.returnValue(of(sendResponse('sent', { status: 'sent', canSend: false })));
+        loadWithErp({ status: 'sending', canSend: true, outcomeUnknown: true, mode: 'on' });
+
+        expect(clean(card()?.querySelector('[data-testid="erp-outcome-unknown"]')?.textContent)).toContain('Check abas before sending it again');
+        button('Send to abas').click();
+        tick();
+
+        const [message] = alert.confirm.calls.mostRecent().args;
+        expect(message).toContain('abas may already have it');
+      }));
+
+      it('shows no such warning for an ordinary send', fakeAsync(() => {
+        loadWithErp({ status: 'failed', canSend: true });
+
+        expect(card()?.querySelector('[data-testid="erp-outcome-unknown"]')).toBeNull();
+      }));
+
       it('locks the card while the order is being sent and ignores a second click', fakeAsync(() => {
         const pending = new Subject<OrderErpSendResponse>();
         erpService.send.and.returnValue(pending);

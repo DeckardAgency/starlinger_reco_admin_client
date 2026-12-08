@@ -319,6 +319,12 @@
           </div>
         </div>
 
+        @if (erpState.outcomeUnknown) {
+          <p class="erp-card__warning" role="status" data-testid="erp-outcome-unknown">
+            The last attempt ended without an answer: abas may already have this order. Check abas before sending it again.
+          </p>
+        }
+
         <dl class="erp-card__grid">
           <div><dt>Sending mode</dt><dd>{{ erpModeLabels[erpState.mode] }}</dd></div>
           <div><dt>ERP reference</dt><dd>{{ erpState.erpReference || '-' }}</dd></div>
