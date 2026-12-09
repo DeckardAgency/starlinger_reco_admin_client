@@ -90,7 +90,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
   // Filter state
   hasClientFilter: HasClientFilter = 'all';
   roleFilter = 'all';
-  /** Users without any functional role (can sign in, cannot use the webshop); shown above the table. */
+  /** Users without any functional role (they cannot sign in); shown above the table. */
   noRoleCount = signal(0);
 
   // Filter options
@@ -107,7 +107,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
     { value: USER_ROLES.CLIENT, label: 'Client' },
     { value: USER_ROLES.USER_CLIENT_AGENT, label: 'Agent' },
     { value: USER_ROLES.FINANCE, label: 'Finance' },
-    // Accounts without any functional role (can sign in, cannot use the webshop)
+    // Accounts without any functional role (they cannot sign in)
     { value: 'none', label: 'No role' }
   ];
 

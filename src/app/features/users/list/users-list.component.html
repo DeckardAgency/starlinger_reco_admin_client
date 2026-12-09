@@ -28,13 +28,13 @@
       </app-column-selector>
     </ui-list-header>
 
-    <!-- Attention: accounts that can sign in but cannot use the webshop -->
+    <!-- Attention: accounts without a role cannot sign in -->
     @if (noRoleCount() > 0 && roleFilter !== 'none') {
       <div class="notice" role="status">
         <ui-icon name="warning" size="md" class="notice__icon"></ui-icon>
         <div class="notice__body">
           <strong>{{ noRoleCount() }} {{ noRoleCount() === 1 ? 'user has' : 'users have' }} no role.</strong>
-          They can sign in but cannot use the webshop until a role is assigned.
+          They cannot sign in until a role is assigned.
         </div>
         <button type="button" class="notice__action" (click)="onRoleFilterChange('none')">Show them</button>
       </div>
@@ -129,8 +129,8 @@
     @if (row.role) {
       <span>{{ formatRole(row.role) }}</span>
     } @else {
-      <!-- No functional role: the account can sign in but cannot use the webshop -->
-      <ui-badge variant="warning" [rounded]="true" title="This user can sign in but cannot use the webshop until a role is assigned">
+      <!-- No functional role: the account cannot sign in -->
+      <ui-badge variant="warning" [rounded]="true" title="This user cannot sign in until a role is assigned">
         No role
       </ui-badge>
     }

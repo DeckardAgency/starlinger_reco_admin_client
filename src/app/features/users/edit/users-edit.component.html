@@ -36,13 +36,13 @@
   } @else {
   <!-- Page Content -->
   <div class="page-content">
-    <!-- ROLE_USER only: can sign in, cannot use the webshop. Saving assigns the selected role. -->
+    <!-- ROLE_USER only: cannot sign in. Saving assigns the selected role. -->
     @if (isEditMode() && !loadedUserHasRole()) {
       <div class="notice notice--warning" role="status">
         <ui-icon name="warning" size="md" class="notice__icon"></ui-icon>
         <div class="notice__body">
           <strong>This user has no role.</strong>
-          They can sign in but cannot use the webshop. Choose a role below and save.
+          They cannot sign in. Choose a role below and save.
         </div>
       </div>
     }
@@ -116,7 +116,15 @@
           </div>
         </div>
 
-        <!-- Password Card -->
+        <!-- Password Card (none for finance: it cannot sign in) -->
+        @if (isFinance()) {
+        <div class="form-card" data-testid="finance-no-password">
+          <h2 class="form-card__title">Password</h2>
+          <div class="form-card__content">
+            <p class="form-card__text">Finance accounts receive the order e-mails of their company and cannot sign in, so they have no password and get no invitation.</p>
+          </div>
+        </div>
+        } @else {
         <div class="form-card">
           <h2 class="form-card__title">Password</h2>
           <div class="form-card__content">
@@ -175,6 +183,7 @@
             </ui-form-field>
           </div>
         </div>
+        }
       </div>
 
       <!-- Right Column -->

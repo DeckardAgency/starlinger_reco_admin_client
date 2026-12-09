@@ -249,12 +249,12 @@ describe('UsersEditComponent', () => {
         fillWithoutRole();
         save();
 
-        click(roleItem('Finance'));
+        click(roleItem('Agent'));
         expect(roleError()).toBe('');
         save();
 
         const req = httpMock.expectOne(invitationsUrl);
-        expect(req.request.body.roles).toEqual(['ROLE_FINANCE']);
+        expect(req.request.body.roles).toEqual(['ROLE_USER_CLIENT_AGENT']);
         req.flush({ id: 1 });
       });
     });
@@ -497,17 +497,20 @@ describe('UsersEditComponent', () => {
       ];
 
       for (const [name, apiRole] of cases) {
-        it(`invites a ${name} with ${apiRole}`, () => {
-          setup();
-          fillRequired();
-          click(roleItem(name));
+        // Finance cannot sign in and is never invited (see "finance" below).
+        if (apiRole !== 'ROLE_FINANCE') {
+          it(`invites a ${name} with ${apiRole}`, () => {
+            setup();
+            fillRequired();
+            click(roleItem(name));
 
-          save();
+            save();
 
-          const req = httpMock.expectOne(invitationsUrl);
-          expect(req.request.body.roles).toEqual([apiRole]);
-          req.flush({ id: 1 });
-        });
+            const req = httpMock.expectOne(invitationsUrl);
+            expect(req.request.body.roles).toEqual([apiRole]);
+            req.flush({ id: 1 });
+          });
+        }
 
         it(`creates a ${name} with ${apiRole}`, () => {
           setup();
@@ -522,6 +525,53 @@ describe('UsersEditComponent', () => {
           req.flush({ id: 42 });
         });
       }
+    });
+
+    describe('finance', () => {
+      it('creates the account directly, without a password and without an invitation', () => {
+        setup();
+        fillRequired();
+        click(roleItem('Finance'));
+
+        save();
+
+        httpMock.expectNone(invitationsUrl);
+        const req = httpMock.expectOne(usersUrl);
+        expect(req.request.body).toEqual({
+          firstName: 'Grace',
+          lastName: 'Hopper',
+          email: 'grace@example.com',
+          username: null,
+          roles: ['ROLE_FINANCE']
+        });
+        req.flush({ id: 42 });
+        expect(toast.success).toHaveBeenCalledOnceWith('Saved successfully');
+      });
+
+      it('shows no password fields but says why', () => {
+        setup();
+        fillRequired();
+        fillPasswords();
+
+        click(roleItem('Finance'));
+
+        expect(root().querySelector('input[placeholder="Enter password"]')).toBeNull();
+        expect(root().querySelector('[data-testid="finance-no-password"]')?.textContent)
+          .toContain('cannot sign in');
+      });
+
+      it('drops a password typed before Finance was chosen', () => {
+        setup();
+        fillRequired();
+        fillPasswords();
+        click(roleItem('Finance'));
+
+        saveAndContinue();
+
+        const req = httpMock.expectOne(usersUrl);
+        expect(req.request.body.plainPassword).toBeUndefined();
+        req.flush({ id: 42 });
+      });
     });
 
     describe('validation', () => {

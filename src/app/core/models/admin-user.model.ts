@@ -44,6 +44,6 @@ export const ADMIN_USER_ROLE_OPTIONS: AdminUserRoleOption[] = [
   {
     id: 'finance',
     name: 'Finance',
-    description: 'Receives email notifications for orders placed by users of the same company. No webshop access.'
+    description: 'Receives email notifications for orders placed by users of the same company. Cannot sign in.'
   }
 ];

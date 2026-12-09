@@ -79,6 +79,9 @@ export class UsersEditComponent {
     return this.isEditMode() && !!me && String(me.id) === String(this.userId());
   });
 
+  /** Finance only receives order e-mails and cannot sign in: no password, no invitation. */
+  isFinance = computed(() => this.user().role === 'finance');
+
   // Field errors reported by the backend (422 violations), keyed like `errors`
   serverErrors = signal<Record<string, string>>({});
 
@@ -376,6 +379,12 @@ export class UsersEditComponent {
   selectRole(roleId: AdminUserRoleType): void {
     this.user.update(u => ({ ...u, role: roleId }));
     this.markFieldTouched('role');
+    if (roleId === 'finance') {
+      // A finance account never signs in, so it gets no password from this form.
+      this.password.set('');
+      this.repeatPassword.set('');
+      this.currentPassword.set('');
+    }
   }
 
   onSave(): void {
@@ -391,7 +400,8 @@ export class UsersEditComponent {
 
     // New user without a password: send an invitation email instead of creating
     // the account directly: the user picks their own password via the link.
-    if (!this.isEditMode() && !this.password()) {
+    // Finance cannot sign in: it is created directly, without a password.
+    if (!this.isEditMode() && !this.password() && !this.isFinance()) {
       this.isSaving.set(true);
       const companyIri = this.presetClientIri();
       this.userService.inviteUser({
@@ -462,7 +472,7 @@ export class UsersEditComponent {
 
     // Invitation path: there is no user entity to continue editing yet,
     // so behave like a plain save.
-    if (!this.isEditMode() && !this.password()) {
+    if (!this.isEditMode() && !this.password() && !this.isFinance()) {
       this.onSave();
       return;
     }
