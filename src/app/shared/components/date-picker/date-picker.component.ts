@@ -11,7 +11,7 @@ import {
   effect,
   Injector
 } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import {
   ControlValueAccessor,
   NG_VALUE_ACCESSOR
@@ -30,7 +30,7 @@ interface StoredSelection {
 
 @Component({
   selector: 'app-date-picker',
-  imports: [CommonModule, CalendarComponent],
+  imports: [CalendarComponent],
   templateUrl: './date-picker.component.html',
   styleUrls: ['./date-picker.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

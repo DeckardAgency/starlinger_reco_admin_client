@@ -1,5 +1,5 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, signal, computed, ViewChild, TemplateRef, ElementRef, AfterViewInit, ChangeDetectorRef, inject, WritableSignal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { Router, ActivatedRoute } from '@angular/router';
 import { Subject, Observable, from, of } from 'rxjs';
 import { takeUntil, filter, finalize, map, mergeMap, tap, catchError } from 'rxjs/operators';
@@ -122,7 +122,6 @@ const EMPTY_PRODUCT: ProductDetail = {
   selector: 'app-products-edit',
   standalone: true,
   imports: [
-    CommonModule,
     BreadcrumbsComponent,
     BadgeComponent,
     ToggleComponent,
@@ -138,7 +137,7 @@ const EMPTY_PRODUCT: ProductDetail = {
     LoadErrorComponent,
     TableActionsDropdownComponent,
     FileUploadComponent
-  ],
+],
   templateUrl: './products-edit.component.html',
   styleUrls: ['./products-edit.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

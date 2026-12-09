@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, signal, computed, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { Router, ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs/operators';
@@ -34,14 +34,13 @@ const EMPTY_USER: AdminUser = {
   selector: 'app-users-edit',
   standalone: true,
   imports: [
-    CommonModule,
     BreadcrumbsComponent,
     DetailHeaderComponent,
     FormFieldComponent,
     IconComponent,
     MobileFooterComponent,
     ToggleComponent
-  ],
+],
   templateUrl: './users-edit.component.html',
   styleUrls: ['./users-edit.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

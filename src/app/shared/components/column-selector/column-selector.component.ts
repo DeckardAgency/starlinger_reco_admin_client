@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, Input, Output, EventEmitter, signal, effect, ElementRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { ColumnDefinition } from './column-selector.model';
 
 export type { ColumnDefinition } from './column-selector.model';
@@ -7,7 +7,7 @@ export type { ColumnDefinition } from './column-selector.model';
 @Component({
     selector: 'app-column-selector',
     standalone: true,
-    imports: [CommonModule],
+    imports: [],
     templateUrl: './column-selector.component.html',
     styleUrls: ['./column-selector.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush

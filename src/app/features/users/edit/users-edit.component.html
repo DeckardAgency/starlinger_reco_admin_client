@@ -34,200 +34,201 @@
       <button type="button" (click)="goBack()">Back to users</button>
     </div>
   } @else {
-  <!-- Page Content -->
-  <div class="page-content">
-    <!-- ROLE_USER only: cannot sign in. Saving assigns the selected role. -->
-    @if (isEditMode() && !loadedUserHasRole()) {
-      <div class="notice notice--warning" role="status">
-        <ui-icon name="warning" size="md" class="notice__icon"></ui-icon>
-        <div class="notice__body">
-          <strong>This user has no role.</strong>
-          They cannot sign in. Choose a role below and save.
-        </div>
-      </div>
-    }
-    @if (!isEditMode()) {
-      @if (presetClient(); as company) {
-        <div class="company-notice" role="status" data-testid="preset-company">
-          <span>The new user will belong to <strong>{{ company.name }}</strong>@if (company.code) { ({{ company.code }})}.</span>
-          <button type="button" class="company-notice__remove" (click)="removePresetClient()">Do not attach to this company</button>
-        </div>
-      } @else if (presetClientError()) {
-        <div class="notice notice--warning" role="status" data-testid="preset-company-error">
-          <div class="notice__body">{{ presetClientError() }}</div>
+    <!-- Page Content -->
+    <div class="page-content">
+      <!-- ROLE_USER only: cannot sign in. Saving assigns the selected role. -->
+      @if (isEditMode() && !loadedUserHasRole()) {
+        <div class="notice notice--warning" role="status">
+          <ui-icon name="warning" size="md" class="notice__icon"></ui-icon>
+          <div class="notice__body">
+            <strong>This user has no role.</strong>
+            They cannot sign in. Choose a role below and save.
+          </div>
         </div>
       }
-    }
-    <div class="form-cards">
-      <!-- Left Column -->
-      <div class="form-column form-column--left">
-        <!-- User Details Card -->
-        <div class="form-card">
-          <h2 class="form-card__title">User details</h2>
-          <div class="form-card__content">
-            @if (isEditMode()) {
-              <ui-form-field label="Active" layout="horizontal">
-                <ui-toggle
-                  data-testid="user-active"
-                  [checked]="user().isActive"
-                  (toggleChange)="setActive($event)"
-                ></ui-toggle>
-              </ui-form-field>
-            }
-            <!-- First Name -->
-            <ui-form-field label="First name" layout="horizontal" [required]="true" [error]="getError('firstName')">
-              <input
-                type="text"
-                [value]="user().firstName"
-                (input)="onFirstNameChange($event)"
-                placeholder="Enter first name"
-              />
-            </ui-form-field>
-
-            <!-- Last Name -->
-            <ui-form-field label="Last name" layout="horizontal" [required]="true" [error]="getError('lastName')">
-              <input
-                type="text"
-                [value]="user().lastName"
-                (input)="onLastNameChange($event)"
-                placeholder="Enter last name"
-              />
-            </ui-form-field>
-
-            <!-- Username -->
-            <ui-form-field label="Username" layout="horizontal">
-              <input
-                type="text"
-                [value]="user().username"
-                (input)="onUsernameChange($event)"
-                placeholder="Enter username"
-              />
-            </ui-form-field>
-
-            <!-- Email -->
-            <ui-form-field label="Email" layout="horizontal" [required]="true" [error]="getError('email')">
-              <input
-                type="email"
-                [value]="user().email"
-                (input)="onEmailChange($event)"
-                placeholder="Enter email"
-              />
-            </ui-form-field>
+      @if (!isEditMode()) {
+        @if (presetClient(); as company) {
+          <div class="company-notice" role="status" data-testid="preset-company">
+            <span>The new user will belong to <strong>{{ company.name }}</strong>@if (company.code) { ({{ company.code }})}.</span>
+            <button type="button" class="company-notice__remove" (click)="removePresetClient()">Do not attach to this company</button>
           </div>
-        </div>
-
-        <!-- Password Card (none for finance: it cannot sign in) -->
-        @if (isFinance()) {
-        <div class="form-card" data-testid="finance-no-password">
-          <h2 class="form-card__title">Password</h2>
-          <div class="form-card__content">
-            <p class="form-card__text">Finance accounts receive the order e-mails of their company and cannot sign in, so they have no password and get no invitation.</p>
+        } @else if (presetClientError()) {
+          <div class="notice notice--warning" role="status" data-testid="preset-company-error">
+            <div class="notice__body">{{ presetClientError() }}</div>
           </div>
-        </div>
-        } @else {
-        <div class="form-card">
-          <h2 class="form-card__title">Password</h2>
-          <div class="form-card__content">
-            <!-- Current password: only when changing your own password -->
-            @if (isSelf()) {
-              <ui-form-field label="Current password" layout="horizontal" [required]="!!password()" [error]="getError('currentPassword')"
-                             hint="Required to change your own password.">
-                <div class="input-with-icon">
-                  <input
-                    [type]="showCurrentPassword() ? 'text' : 'password'"
-                    [value]="currentPassword()"
-                    (input)="onCurrentPasswordChange($event)"
-                    placeholder="Enter current password"
-                    autocomplete="current-password"
+        }
+      }
+      <div class="form-cards">
+        <!-- Left Column -->
+        <div class="form-column form-column--left">
+          <!-- User Details Card -->
+          <div class="form-card">
+            <h2 class="form-card__title">User details</h2>
+            <div class="form-card__content">
+              @if (isEditMode()) {
+                <ui-form-field label="Active" layout="horizontal">
+                  <ui-toggle
+                    data-testid="user-active"
+                    [checked]="user().isActive"
+                    (toggleChange)="setActive($event)"
+                  ></ui-toggle>
+                </ui-form-field>
+              }
+              <!-- First Name -->
+              <ui-form-field label="First name" layout="horizontal" [required]="true" [error]="getError('firstName')">
+                <input
+                  type="text"
+                  [value]="user().firstName"
+                  (input)="onFirstNameChange($event)"
+                  placeholder="Enter first name"
                   />
-                  <button class="input-icon-btn" (click)="toggleCurrentPasswordVisibility()" type="button">
-                    <ui-icon [name]="showCurrentPassword() ? 'eye-off' : 'eye'" size="md" color="#71717A"></ui-icon>
-                  </button>
-                </div>
               </ui-form-field>
-            }
 
-            <!-- Password -->
-            <ui-form-field [label]="isSelf() ? 'New password' : 'Password'" layout="horizontal" [error]="getError('password')"
+              <!-- Last Name -->
+              <ui-form-field label="Last name" layout="horizontal" [required]="true" [error]="getError('lastName')">
+                <input
+                  type="text"
+                  [value]="user().lastName"
+                  (input)="onLastNameChange($event)"
+                  placeholder="Enter last name"
+                  />
+              </ui-form-field>
+
+              <!-- Username -->
+              <ui-form-field label="Username" layout="horizontal">
+                <input
+                  type="text"
+                  [value]="user().username"
+                  (input)="onUsernameChange($event)"
+                  placeholder="Enter username"
+                  />
+              </ui-form-field>
+
+              <!-- Email -->
+              <ui-form-field label="Email" layout="horizontal" [required]="true" [error]="getError('email')">
+                <input
+                  type="email"
+                  [value]="user().email"
+                  (input)="onEmailChange($event)"
+                  placeholder="Enter email"
+                  />
+              </ui-form-field>
+            </div>
+          </div>
+
+          <!-- Password Card (none for finance: it cannot sign in) -->
+          @if (isFinance()) {
+            <div class="form-card" data-testid="finance-no-password">
+              <h2 class="form-card__title">Password</h2>
+              <div class="form-card__content">
+                <p class="form-card__text">Finance accounts receive the order e-mails of their company and cannot sign in, so they have no password and get no invitation.</p>
+              </div>
+            </div>
+          } @else {
+            <div class="form-card">
+              <h2 class="form-card__title">Password</h2>
+              <div class="form-card__content">
+                <!-- Current password: only when changing your own password -->
+                @if (isSelf()) {
+                  <ui-form-field label="Current password" layout="horizontal" [required]="!!password()" [error]="getError('currentPassword')"
+                    hint="Required to change your own password.">
+                    <div class="input-with-icon">
+                      <input
+                        [type]="showCurrentPassword() ? 'text' : 'password'"
+                        [value]="currentPassword()"
+                        (input)="onCurrentPasswordChange($event)"
+                        placeholder="Enter current password"
+                        autocomplete="current-password"
+                        />
+                      <button class="input-icon-btn" (click)="toggleCurrentPasswordVisibility()" type="button">
+                        <ui-icon [name]="showCurrentPassword() ? 'eye-off' : 'eye'" size="md" color="#71717A"></ui-icon>
+                      </button>
+                    </div>
+                  </ui-form-field>
+                }
+
+                <!-- Password -->
+                <ui-form-field [label]="isSelf() ? 'New password' : 'Password'" layout="horizontal" [error]="getError('password')"
                            [hint]="isEditMode()
                              ? 'Leave empty to keep the current password. At least 8 characters with an uppercase letter, a lowercase letter and a digit.'
                              : 'Leave empty to email the user an invitation to set their own password. Otherwise at least 8 characters with an uppercase letter, a lowercase letter and a digit.'">
-              <div class="input-with-icon">
-                <input
-                  [type]="showPassword() ? 'text' : 'password'"
-                  [value]="password()"
-                  (input)="onPasswordChange($event)"
-                  placeholder="Enter password"
-                  autocomplete="new-password"
-                />
-                <button class="input-icon-btn" (click)="togglePasswordVisibility()" type="button">
-                  <ui-icon [name]="showPassword() ? 'eye-off' : 'eye'" size="md" color="#71717A"></ui-icon>
-                </button>
-              </div>
-            </ui-form-field>
-
-            <!-- Repeat Password -->
-            <ui-form-field label="Repeat password" layout="horizontal" [required]="!!password()" [error]="getError('repeatPassword')">
-              <div class="input-with-icon">
-                <input
-                  [type]="showRepeatPassword() ? 'text' : 'password'"
-                  [value]="repeatPassword()"
-                  (input)="onRepeatPasswordChange($event)"
-                  placeholder="Repeat password"
-                  autocomplete="new-password"
-                />
-                <button class="input-icon-btn" (click)="toggleRepeatPasswordVisibility()" type="button">
-                  <ui-icon [name]="showRepeatPassword() ? 'eye-off' : 'eye'" size="md" color="#71717A"></ui-icon>
-                </button>
-              </div>
-            </ui-form-field>
-          </div>
-        </div>
-        }
-      </div>
-
-      <!-- Right Column -->
-      <div class="form-column form-column--right">
-        <!-- Roles Card -->
-        <div class="form-card form-card--roles">
-          <h2 class="form-card__title">Core user Role</h2>
-          <div class="form-card__content">
-            @if (getError('role')) {
-              <p class="role-error" role="alert">{{ getError('role') }}</p>
-            }
-            <div class="role-list">
-              <div
-                class="role-item"
-                *ngFor="let role of roleOptions; trackBy: trackByRoleId"
-                (click)="selectRole(role.id)"
-                [class.role-item--selected]="isRoleSelected(role.id)"
-              >
-                <div class="role-item__header">
-                  <div class="role-item__checkbox">
+                  <div class="input-with-icon">
                     <input
-                      type="checkbox"
-                      class="role-checkbox"
-                      [checked]="isRoleSelected(role.id)"
-                      (click)="$event.stopPropagation()"
-                      (change)="selectRole(role.id)"
-                    />
+                      [type]="showPassword() ? 'text' : 'password'"
+                      [value]="password()"
+                      (input)="onPasswordChange($event)"
+                      placeholder="Enter password"
+                      autocomplete="new-password"
+                      />
+                    <button class="input-icon-btn" (click)="togglePasswordVisibility()" type="button">
+                      <ui-icon [name]="showPassword() ? 'eye-off' : 'eye'" size="md" color="#71717A"></ui-icon>
+                    </button>
                   </div>
-                  <span class="role-item__name">Role: {{ role.name }}</span>
-                </div>
-                <p class="role-item__description">{{ role.description }}</p>
+                </ui-form-field>
+
+                <!-- Repeat Password -->
+                <ui-form-field label="Repeat password" layout="horizontal" [required]="!!password()" [error]="getError('repeatPassword')">
+                  <div class="input-with-icon">
+                    <input
+                      [type]="showRepeatPassword() ? 'text' : 'password'"
+                      [value]="repeatPassword()"
+                      (input)="onRepeatPasswordChange($event)"
+                      placeholder="Repeat password"
+                      autocomplete="new-password"
+                      />
+                    <button class="input-icon-btn" (click)="toggleRepeatPasswordVisibility()" type="button">
+                      <ui-icon [name]="showRepeatPassword() ? 'eye-off' : 'eye'" size="md" color="#71717A"></ui-icon>
+                    </button>
+                  </div>
+                </ui-form-field>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Right Column -->
+        <div class="form-column form-column--right">
+          <!-- Roles Card -->
+          <div class="form-card form-card--roles">
+            <h2 class="form-card__title">Core user Role</h2>
+            <div class="form-card__content">
+              @if (getError('role')) {
+                <p class="role-error" role="alert">{{ getError('role') }}</p>
+              }
+              <div class="role-list">
+                @for (role of roleOptions; track trackByRoleId($index, role)) {
+                  <div
+                    class="role-item"
+                    (click)="selectRole(role.id)"
+                    [class.role-item--selected]="isRoleSelected(role.id)"
+                    >
+                    <div class="role-item__header">
+                      <div class="role-item__checkbox">
+                        <input
+                          type="checkbox"
+                          class="role-checkbox"
+                          [checked]="isRoleSelected(role.id)"
+                          (click)="$event.stopPropagation()"
+                          (change)="selectRole(role.id)"
+                          />
+                      </div>
+                      <span class="role-item__name">Role: {{ role.name }}</span>
+                    </div>
+                    <p class="role-item__description">{{ role.description }}</p>
+                  </div>
+                }
               </div>
             </div>
           </div>
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- Mobile Sticky Footer -->
-  <ui-mobile-footer
-    [isSaving]="isSaving()"
-    (primaryClick)="onSave()"
-    (secondaryClick)="onSaveAndContinue()"
-  ></ui-mobile-footer>
+    <!-- Mobile Sticky Footer -->
+    <ui-mobile-footer
+      [isSaving]="isSaving()"
+      (primaryClick)="onSave()"
+      (secondaryClick)="onSaveAndContinue()"
+    ></ui-mobile-footer>
   }
 </div>

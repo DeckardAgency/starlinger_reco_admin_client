@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, ViewChild, TemplateRef, AfterViewInit, OnInit, inject, DestroyRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { RouterModule, Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap, catchError } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -25,7 +25,6 @@ import { DhlShipmentService } from '@core/services/http/dhl-shipment.service';
   selector: 'app-dhl-shipments-list',
   standalone: true,
   imports: [
-    CommonModule,
     RouterModule,
     DataTableComponent,
     BreadcrumbsComponent,
@@ -34,7 +33,7 @@ import { DhlShipmentService } from '@core/services/http/dhl-shipment.service';
     TabsComponent,
     BadgeComponent,
     IconComponent
-  ],
+],
   templateUrl: './dhl-shipments-list.component.html',
   styleUrls: ['./dhl-shipments-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

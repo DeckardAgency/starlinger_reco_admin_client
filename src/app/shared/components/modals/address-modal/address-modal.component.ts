@@ -8,7 +8,7 @@ import {
   SimpleChanges,
   booleanAttribute
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { ToggleComponent } from '@app/ui-kit/atoms/toggle/toggle.component';
@@ -43,12 +43,11 @@ export interface ExistingAddress {
   selector: 'app-address-modal',
   standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     ToggleComponent,
     FormFieldComponent,
     SelectComponent
-  ],
+],
   templateUrl: './address-modal.component.html',
   styleUrls: ['./address-modal.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, OnInit, OnDestroy, inject, ViewChild, TemplateRef, AfterViewInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, Subject, catchError, combineLatest, takeUntil, finalize, debounceTime, switchMap, tap } from 'rxjs';
 
@@ -91,7 +91,6 @@ const EMPTY_ACCOUNT: Account = {
   selector: 'app-accounts-edit',
   standalone: true,
   imports: [
-    CommonModule,
     ToggleComponent,
     TabsComponent,
     BadgeComponent,
@@ -107,7 +106,7 @@ const EMPTY_ACCOUNT: Account = {
     LoadErrorComponent,
     ModalComponent,
     AddressModalComponent
-  ],
+],
   templateUrl: './accounts-edit.component.html',
   styleUrls: ['./accounts-edit.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

@@ -182,10 +182,6 @@ export class PerformanceOverviewComponent implements OnInit, AfterViewInit, OnDe
         return metric.label;
     }
 
-    trackByIndex(index: number): number {
-        return index;
-    }
-
     /** Local calendar date as YYYY-MM-DD. toISOString would shift local midnight to the previous day east of UTC. */
     private toDateParam(date: Date): string {
         const month = String(date.getMonth() + 1).padStart(2, '0');

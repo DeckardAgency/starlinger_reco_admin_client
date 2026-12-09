@@ -10,259 +10,278 @@
       <button type="button" class="btn btn--outline" (click)="goBack()">Back to {{ kindLabel().toLowerCase() }}</button>
     </div>
   } @else {
-  <!-- Page Header with Breadcrumb -->
-  <ui-breadcrumbs
-    variant="page-header"
-    separator="chevron"
+    <!-- Page Header with Breadcrumb -->
+    <ui-breadcrumbs
+      variant="page-header"
+      separator="chevron"
     [items]="[
       { label: kindLabel(), route: listUrl() },
       { label: isEditMode() ? 'Edit' : 'Add' }
     ]"
-  ></ui-breadcrumbs>
+    ></ui-breadcrumbs>
 
-  <!-- Detail Header -->
-  <ui-detail-header
-    [title]="pageTitle()"
-    [isEditMode]="isEditMode()"
-    [showSaveAndContinue]="true"
-    [showDiscard]="false"
-    (back)="goBack()"
-    [isSaving]="isSaving()"
-    (save)="onSave()"
-    (saveAndContinue)="onSaveAndContinue()"
-  ></ui-detail-header>
+    <!-- Detail Header -->
+    <ui-detail-header
+      [title]="pageTitle()"
+      [isEditMode]="isEditMode()"
+      [showSaveAndContinue]="true"
+      [showDiscard]="false"
+      (back)="goBack()"
+      [isSaving]="isSaving()"
+      (save)="onSave()"
+      (saveAndContinue)="onSaveAndContinue()"
+    ></ui-detail-header>
 
-  <!-- Main Content -->
-  <div class="page-content">
-    <!-- Customers only: without an active delivery address their users cannot place orders -->
-    @if (missingDeliveryAddress()) {
-      <div class="notice notice--warning" role="status">
-        <ui-icon name="warning" size="md" class="notice__icon"></ui-icon>
-        <div class="notice__body">
-          <strong>No active delivery address.</strong>
-          Users of this customer cannot place orders until one is added.
+    <!-- Main Content -->
+    <div class="page-content">
+      <!-- Customers only: without an active delivery address their users cannot place orders -->
+      @if (missingDeliveryAddress()) {
+        <div class="notice notice--warning" role="status">
+          <ui-icon name="warning" size="md" class="notice__icon"></ui-icon>
+          <div class="notice__body">
+            <strong>No active delivery address.</strong>
+            Users of this customer cannot place orders until one is added.
+          </div>
+          <button type="button" class="btn btn--outline notice__action" (click)="onAddDeliveryAddress()">
+            <span>Add address</span>
+            <ui-icon name="plus" size="sm"></ui-icon>
+          </button>
         </div>
-        <button type="button" class="btn btn--outline notice__action" (click)="onAddDeliveryAddress()">
-          <span>Add address</span>
-          <ui-icon name="plus" size="sm"></ui-icon>
-        </button>
-      </div>
-    }
+      }
 
-    <!-- Form Cards -->
-    <div class="form-cards">
-      <!-- Basic Information Card -->
-      <div class="card">
-        <h2 class="card__title">Basic information</h2>
+      <!-- Form Cards -->
+      <div class="form-cards">
+        <!-- Basic Information Card -->
+        <div class="card">
+          <h2 class="card__title">Basic information</h2>
 
-        <div class="card__toggles">
-          <ui-toggle
-            label="Is active"
-            labelPosition="left"
-            labelMinWidth="100px"
-            labelColor="#71717a"
-            [checked]="isActive()"
-            (toggleChange)="onActiveChange($event)">
-          </ui-toggle>
-          <!-- New company: locked, the kind is chosen by the section you add from (Customers / Agents) -->
-          <ui-toggle
-            label="Agent"
-            labelPosition="left"
-            labelMinWidth="100px"
-            labelColor="#71717a"
-            [checked]="isClientAgent()"
-            [disabled]="!isEditMode()"
-            (toggleChange)="onClientAgentChange($event)">
-          </ui-toggle>
-        </div>
+          <div class="card__toggles">
+            <ui-toggle
+              label="Is active"
+              labelPosition="left"
+              labelMinWidth="100px"
+              labelColor="#71717a"
+              [checked]="isActive()"
+              (toggleChange)="onActiveChange($event)">
+            </ui-toggle>
+            <!-- New company: locked, the kind is chosen by the section you add from (Customers / Agents) -->
+            <ui-toggle
+              label="Agent"
+              labelPosition="left"
+              labelMinWidth="100px"
+              labelColor="#71717a"
+              [checked]="isClientAgent()"
+              [disabled]="!isEditMode()"
+              (toggleChange)="onClientAgentChange($event)">
+            </ui-toggle>
+          </div>
 
-        <div class="card__fields">
-          <ui-form-field label="Title" layout="horizontal" [error]="getError('name')" [required]="true">
-            <input type="text" [value]="account().name" (input)="updateAccount('name', $event)" placeholder="Company title">
-          </ui-form-field>
-
-          <ui-form-field label="Code" layout="horizontal" [error]="getError('code')" [required]="true">
-            <input type="text" [value]="account().code" (input)="updateAccount('code', $event)" placeholder="Code">
-          </ui-form-field>
-
-          <ui-form-field label="VAT Number" layout="horizontal">
-            <input type="text" [value]="account().vatNumber" (input)="updateAccount('vatNumber', $event)" placeholder="VAT Number">
-          </ui-form-field>
-
-          <ui-form-field label="Purchase limit" layout="horizontal" [error]="getError('purchaseLimit')">
-            <input type="number" [value]="account().purchaseLimit || ''" (input)="updatePurchaseLimit($event)" placeholder="No limit" step="0.01" min="0">
-          </ui-form-field>
-
-          <!-- Server-computed from the unpaid orders -->
-          <ui-form-field label="Open payments" layout="horizontal">
-            <input type="text" [value]="formatCurrency(account().amountSpent)" placeholder="Open payments" readonly>
-          </ui-form-field>
-
-          @if (remainingLimit() !== null) {
-            <ui-form-field label="Remaining" layout="horizontal">
-              <input type="text" [value]="formatCurrency(remainingLimit() ?? undefined)" readonly>
+          <div class="card__fields">
+            <ui-form-field label="Title" layout="horizontal" [error]="getError('name')" [required]="true">
+              <input type="text" [value]="account().name" (input)="updateAccount('name', $event)" placeholder="Company title">
             </ui-form-field>
+
+            <ui-form-field label="Code" layout="horizontal" [error]="getError('code')" [required]="true">
+              <input type="text" [value]="account().code" (input)="updateAccount('code', $event)" placeholder="Code">
+            </ui-form-field>
+
+            <ui-form-field label="VAT Number" layout="horizontal">
+              <input type="text" [value]="account().vatNumber" (input)="updateAccount('vatNumber', $event)" placeholder="VAT Number">
+            </ui-form-field>
+
+            <ui-form-field label="Purchase limit" layout="horizontal" [error]="getError('purchaseLimit')">
+              <input type="number" [value]="account().purchaseLimit || ''" (input)="updatePurchaseLimit($event)" placeholder="No limit" step="0.01" min="0">
+            </ui-form-field>
+
+            <!-- Server-computed from the unpaid orders -->
+            <ui-form-field label="Open payments" layout="horizontal">
+              <input type="text" [value]="formatCurrency(account().amountSpent)" placeholder="Open payments" readonly>
+            </ui-form-field>
+
+            @if (remainingLimit() !== null) {
+              <ui-form-field label="Remaining" layout="horizontal">
+                <input type="text" [value]="formatCurrency(remainingLimit() ?? undefined)" readonly>
+              </ui-form-field>
+            }
+          </div>
+        </div>
+
+        <!-- Contact Information Card -->
+        <div class="card">
+          <h2 class="card__title">Contact information</h2>
+
+          <div class="card__fields">
+            <ui-form-field label="Phone" layout="horizontal">
+              <input type="text" [value]="account().phone" (input)="updateAccount('phone', $event)" placeholder="Phone">
+            </ui-form-field>
+
+            <ui-form-field label="Other phone" layout="horizontal">
+              <input type="text" [value]="account().otherPhone || ''" (input)="updateAccount('otherPhone', $event)" placeholder="Other phone">
+            </ui-form-field>
+
+            <ui-form-field label="Email" layout="horizontal">
+              <input type="text" [value]="account().email" (input)="updateAccount('email', $event)" placeholder="Email">
+            </ui-form-field>
+
+            <ui-form-field label="Other email" layout="horizontal">
+              <input type="text" [value]="account().otherEmail || ''" (input)="updateAccount('otherEmail', $event)" placeholder="Other email">
+            </ui-form-field>
+
+            <ui-form-field label="Fax" layout="horizontal">
+              <input type="text" [value]="account().fax || ''" (input)="updateAccount('fax', $event)" placeholder="Fax">
+            </ui-form-field>
+
+            <ui-form-field label="Web" layout="horizontal">
+              <input type="text" [value]="account().web" (input)="updateAccount('web', $event)" placeholder="Web">
+            </ui-form-field>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabs Section -->
+      <div class="tabs-section">
+        <div class="tabs-container">
+          <div class="tabs-header">
+            <ui-tabs
+              [tabs]="tabs()"
+              [activeTab]="activeTab()"
+              variant="underline"
+              [fullWidth]="true"
+              (tabChange)="onTabChange($event)">
+            </ui-tabs>
+
+            <!-- Add Button (desktop: inline, mobile: hidden) -->
+            @if (activeTab() === 'users' && isEditMode()) {
+              <button
+                class="btn btn--outline tabs-header__add-btn"
+                (click)="onCreateNewUser()">
+                <span>Create user</span>
+                <ui-icon name="plus" size="sm"></ui-icon>
+              </button>
+            }
+            @if (canAddTabItems() && (activeTab() === 'users' || activeTab() === 'addresses' || activeTab() === 'managed-clients')) {
+              <button
+                class="btn btn--outline tabs-header__add-btn"
+                (click)="onAddTabItem()">
+                <span>{{ addButtonText() }}</span>
+                <ui-icon name="plus" size="sm"></ui-icon>
+              </button>
+            }
+          </div>
+
+          <!-- Users, addresses and customers hang off the saved company -->
+          @if (!canAddTabItems()) {
+            <p class="tabs-hint">{{ saveFirstHint() }}</p>
           }
+
+          <!-- Add Button Row (mobile only) -->
+          @if (canAddTabItems() && (activeTab() === 'users' || activeTab() === 'addresses' || activeTab() === 'managed-clients')) {
+            <div class="tabs-action-row">
+              @if (activeTab() === 'users' && isEditMode()) {
+                <button class="btn btn--outline btn--full-width" (click)="onCreateNewUser()">
+                  <span>Create user</span>
+                  <ui-icon name="plus" size="sm"></ui-icon>
+                </button>
+              }
+              <button class="btn btn--outline btn--full-width" (click)="onAddTabItem()">
+                <span>{{ addButtonText() }}</span>
+                <ui-icon name="plus" size="sm"></ui-icon>
+              </button>
+            </div>
+          }
+
+          <!-- Users Table -->
+          @if (activeTab() === 'users') {
+            <div class="table-wrapper">
+              <ui-data-table
+                [columns]="usersColumns"
+                [data]="clientUsers()"
+                emptyMessage="No users assigned"
+              ></ui-data-table>
+            </div>
+          }
+
+          <!-- Addresses Table -->
+          @if (activeTab() === 'addresses' && addressesLoadFailed()) {
+            <ui-load-error
+              message="The addresses could not be loaded."
+              (retry)="retryLoadAddresses()"
+            ></ui-load-error>
+          }
+          @if (activeTab() === 'addresses' && !addressesLoadFailed()) {
+            <div class="table-wrapper">
+              <ui-data-table
+                [columns]="addressesColumns"
+                [data]="addresses()"
+                emptyMessage="No results"
+              ></ui-data-table>
+            </div>
+          }
+
+          <!-- Shop Orders Table -->
+          @if (activeTab() === 'shop-orders') {
+            <div class="table-wrapper">
+              <ui-data-table
+                [loadError]="ordersLoadFailed() ? 'The orders could not be loaded.' : null"
+                (retry)="retryLoadOrders()"
+                [columns]="shopOrdersColumns"
+                [data]="shopOrders()"
+                emptyMessage="No results"
+              ></ui-data-table>
+            </div>
+          }
+
+          <!-- Manual Entries Table -->
+          @if (activeTab() === 'manual-entries') {
+            <div class="table-wrapper">
+              <ui-data-table
+                [columns]="manualEntriesColumns"
+                [data]="manualEntries()"
+                emptyMessage="No results"
+              ></ui-data-table>
+            </div>
+          }
+
+          <!-- Managed Clients Table -->
+          @if (activeTab() === 'managed-clients') {
+            <div class="table-wrapper">
+              <ui-data-table
+                [columns]="managedClientsColumns"
+                [data]="managedClients()"
+                emptyMessage="No customers assigned"
+              ></ui-data-table>
+            </div>
+          }
+
         </div>
       </div>
 
-      <!-- Contact Information Card -->
-      <div class="card">
-        <h2 class="card__title">Contact information</h2>
-
-        <div class="card__fields">
-          <ui-form-field label="Phone" layout="horizontal">
-            <input type="text" [value]="account().phone" (input)="updateAccount('phone', $event)" placeholder="Phone">
-          </ui-form-field>
-
-          <ui-form-field label="Other phone" layout="horizontal">
-            <input type="text" [value]="account().otherPhone || ''" (input)="updateAccount('otherPhone', $event)" placeholder="Other phone">
-          </ui-form-field>
-
-          <ui-form-field label="Email" layout="horizontal">
-            <input type="text" [value]="account().email" (input)="updateAccount('email', $event)" placeholder="Email">
-          </ui-form-field>
-
-          <ui-form-field label="Other email" layout="horizontal">
-            <input type="text" [value]="account().otherEmail || ''" (input)="updateAccount('otherEmail', $event)" placeholder="Other email">
-          </ui-form-field>
-
-          <ui-form-field label="Fax" layout="horizontal">
-            <input type="text" [value]="account().fax || ''" (input)="updateAccount('fax', $event)" placeholder="Fax">
-          </ui-form-field>
-
-          <ui-form-field label="Web" layout="horizontal">
-            <input type="text" [value]="account().web" (input)="updateAccount('web', $event)" placeholder="Web">
-          </ui-form-field>
-        </div>
-      </div>
+      <!-- Footer -->
+      @if (activeTab() === 'shop-orders') {
+        <ui-table-footer
+          [showingFrom]="ordersShowingFrom()"
+          [showingTo]="ordersShowingTo()"
+          [totalItems]="ordersTotalItems()"
+          [showPagination]="true"
+          [currentPage]="ordersPage()"
+          [itemsPerPage]="ordersItemsPerPage"
+          (pageChange)="onOrdersPageChange($event)"
+        ></ui-table-footer>
+      } @else {
+        <ui-table-footer
+          [showingFrom]="1"
+          [showingTo]="currentTabCount()"
+          [totalItems]="currentTabCount()"
+        ></ui-table-footer>
+      }
     </div>
 
-    <!-- Tabs Section -->
-    <div class="tabs-section">
-      <div class="tabs-container">
-        <div class="tabs-header">
-          <ui-tabs
-            [tabs]="tabs()"
-            [activeTab]="activeTab()"
-            variant="underline"
-            [fullWidth]="true"
-            (tabChange)="onTabChange($event)">
-          </ui-tabs>
-
-          <!-- Add Button (desktop: inline, mobile: hidden) -->
-          <button
-            *ngIf="activeTab() === 'users' && isEditMode()"
-            class="btn btn--outline tabs-header__add-btn"
-            (click)="onCreateNewUser()">
-            <span>Create user</span>
-            <ui-icon name="plus" size="sm"></ui-icon>
-          </button>
-          <button
-            *ngIf="canAddTabItems() && (activeTab() === 'users' || activeTab() === 'addresses' || activeTab() === 'managed-clients')"
-            class="btn btn--outline tabs-header__add-btn"
-            (click)="onAddTabItem()">
-            <span>{{ addButtonText() }}</span>
-            <ui-icon name="plus" size="sm"></ui-icon>
-          </button>
-        </div>
-
-        <!-- Users, addresses and customers hang off the saved company -->
-        <p class="tabs-hint" *ngIf="!canAddTabItems()">{{ saveFirstHint() }}</p>
-
-        <!-- Add Button Row (mobile only) -->
-        <div class="tabs-action-row" *ngIf="canAddTabItems() && (activeTab() === 'users' || activeTab() === 'addresses' || activeTab() === 'managed-clients')">
-          <button *ngIf="activeTab() === 'users' && isEditMode()" class="btn btn--outline btn--full-width" (click)="onCreateNewUser()">
-            <span>Create user</span>
-            <ui-icon name="plus" size="sm"></ui-icon>
-          </button>
-          <button class="btn btn--outline btn--full-width" (click)="onAddTabItem()">
-            <span>{{ addButtonText() }}</span>
-            <ui-icon name="plus" size="sm"></ui-icon>
-          </button>
-        </div>
-
-        <!-- Users Table -->
-        <div class="table-wrapper" *ngIf="activeTab() === 'users'">
-          <ui-data-table
-            [columns]="usersColumns"
-            [data]="clientUsers()"
-            emptyMessage="No users assigned"
-          ></ui-data-table>
-        </div>
-
-        <!-- Addresses Table -->
-        <ui-load-error
-          *ngIf="activeTab() === 'addresses' && addressesLoadFailed()"
-          message="The addresses could not be loaded."
-          (retry)="retryLoadAddresses()"
-        ></ui-load-error>
-        <div class="table-wrapper" *ngIf="activeTab() === 'addresses' && !addressesLoadFailed()">
-          <ui-data-table
-            [columns]="addressesColumns"
-            [data]="addresses()"
-            emptyMessage="No results"
-          ></ui-data-table>
-        </div>
-
-        <!-- Shop Orders Table -->
-        <div class="table-wrapper" *ngIf="activeTab() === 'shop-orders'">
-          <ui-data-table
-            [loadError]="ordersLoadFailed() ? 'The orders could not be loaded.' : null"
-            (retry)="retryLoadOrders()"
-            [columns]="shopOrdersColumns"
-            [data]="shopOrders()"
-            emptyMessage="No results"
-          ></ui-data-table>
-        </div>
-
-        <!-- Manual Entries Table -->
-        <div class="table-wrapper" *ngIf="activeTab() === 'manual-entries'">
-          <ui-data-table
-            [columns]="manualEntriesColumns"
-            [data]="manualEntries()"
-            emptyMessage="No results"
-          ></ui-data-table>
-        </div>
-
-        <!-- Managed Clients Table -->
-        <div class="table-wrapper" *ngIf="activeTab() === 'managed-clients'">
-          <ui-data-table
-            [columns]="managedClientsColumns"
-            [data]="managedClients()"
-            emptyMessage="No customers assigned"
-          ></ui-data-table>
-        </div>
-
-      </div>
-    </div>
-
-    <!-- Footer -->
-    @if (activeTab() === 'shop-orders') {
-      <ui-table-footer
-        [showingFrom]="ordersShowingFrom()"
-        [showingTo]="ordersShowingTo()"
-        [totalItems]="ordersTotalItems()"
-        [showPagination]="true"
-        [currentPage]="ordersPage()"
-        [itemsPerPage]="ordersItemsPerPage"
-        (pageChange)="onOrdersPageChange($event)"
-      ></ui-table-footer>
-    } @else {
-      <ui-table-footer
-        [showingFrom]="1"
-        [showingTo]="currentTabCount()"
-        [totalItems]="currentTabCount()"
-      ></ui-table-footer>
-    }
-  </div>
-
-  <!-- Mobile Sticky Footer -->
-  <ui-mobile-footer
-    [isSaving]="isSaving()"
-    (primaryClick)="onSave()"
-    (secondaryClick)="onSaveAndContinue()"
-  ></ui-mobile-footer>
+    <!-- Mobile Sticky Footer -->
+    <ui-mobile-footer
+      [isSaving]="isSaving()"
+      (primaryClick)="onSave()"
+      (secondaryClick)="onSaveAndContinue()"
+    ></ui-mobile-footer>
   }
 </div>
 
@@ -374,7 +393,7 @@
   (isOpenChange)="isUserModalOpen.set($event)"
   title="Add users"
   size="md"
->
+  >
   <div class="user-modal">
     <div class="user-modal__toolbar">
       <div class="user-modal__search">
@@ -384,7 +403,7 @@
           placeholder="Search users..."
           [value]="userSearchQuery()"
           (input)="onUserSearchChange($event)"
-        >
+          >
       </div>
       <button class="btn btn--outline" (click)="navigateToCreateUser()">
         <span>Create new</span>
@@ -420,7 +439,7 @@
   (isOpenChange)="isManagedClientModalOpen.set($event)"
   title="Add customers"
   size="md"
->
+  >
   <div class="user-modal">
     <div class="user-modal__toolbar">
       <div class="user-modal__search">
@@ -430,7 +449,7 @@
           placeholder="Search customers..."
           [value]="managedClientSearchQuery()"
           (input)="onManagedClientSearchChange($event)"
-        >
+          >
       </div>
     </div>
 

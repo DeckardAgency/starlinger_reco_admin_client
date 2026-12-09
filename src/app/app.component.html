@@ -1,9 +1,9 @@
 <div class="app" [class.app--auth-page]="isAuthPage" [class.app--404-page]="is404Page">
-  <ng-container *ngIf="!isAuthPage">
+  @if (!isAuthPage) {
     <app-top-bar></app-top-bar>
     <app-sidebar></app-sidebar>
     <app-mobile-menu></app-mobile-menu>
-  </ng-container>
+  }
 
   <main
     class="app__main"

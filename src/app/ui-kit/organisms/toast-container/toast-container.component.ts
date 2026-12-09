@@ -68,17 +68,18 @@ export class ToastService {
   imports: [CommonModule, ToastComponent],
   template: `
     <div class="ui-toast-container" [ngClass]="'ui-toast-container--' + position">
-      <ui-toast
-        *ngFor="let toast of toastService.toasts(); trackBy: trackByToastId"
-        [type]="toast.type"
-        [title]="toast.title || ''"
-        [message]="toast.message"
-        [duration]="toast.duration ?? 5000"
-        [showClose]="toast.showClose !== false"
-        (closed)="onToastClosed(toast.id!)"
-      ></ui-toast>
+      @for (toast of toastService.toasts(); track trackByToastId($index, toast)) {
+        <ui-toast
+          [type]="toast.type"
+          [title]="toast.title || ''"
+          [message]="toast.message"
+          [duration]="toast.duration ?? 5000"
+          [showClose]="toast.showClose !== false"
+          (closed)="onToastClosed(toast.id!)"
+        ></ui-toast>
+      }
     </div>
-  `,
+    `,
   styles: [`
     .ui-toast-container {
       position: fixed;

@@ -3,7 +3,7 @@ import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SidebarComponent } from './layout/sidebar/sidebar.component';
 import { TopBarComponent } from './layout/topbar/top-bar.component';
-import { NgIf } from '@angular/common';
+
 import { filter } from 'rxjs/operators';
 import { SidebarService } from '@services/sidebar.service';
 import { AuthService } from '@core/auth/auth.service';
@@ -15,14 +15,13 @@ import { AlertComponent } from './shared/components/alert/alert.component';
 @Component({
     selector: 'app-root',
     imports: [
-      RouterOutlet,
-      SidebarComponent,
-      TopBarComponent,
-      NgIf,
-      MobileMenuComponent,
-      ToastContainerComponent,
-      AlertComponent
-    ],
+    RouterOutlet,
+    SidebarComponent,
+    TopBarComponent,
+    MobileMenuComponent,
+    ToastContainerComponent,
+    AlertComponent
+],
     templateUrl: './app.component.html',
     styleUrls: ['./app.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush
