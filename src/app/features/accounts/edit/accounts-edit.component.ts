@@ -587,7 +587,9 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       page: this.ordersPage(),
       itemsPerPage: this.ordersItemsPerPage,
       'order[createdAt]': 'desc',
-      'user.client.code': clientCode
+      // The orders that belong to this company (also those an agent placed for it),
+      // not the orders of its current users: a user moved elsewhere takes none along.
+      'client.code': clientCode
     }).subscribe({
       next: (response) => {
         this.shopOrders.set(this.mapOrdersToShopOrders(response.orders));

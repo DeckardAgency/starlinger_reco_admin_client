@@ -113,6 +113,8 @@ export interface Order {
     user: User;
     /** Managed client the agent ordered for: an embedded object or a bare IRI, depending on the serialization group. */
     onBehalfOfClient?: OrderClientRef | string | null;
+    /** Read-only: the company the order belongs to, fixed when it was placed. */
+    client?: OrderClientRef | string | null;
     /** Read-only; agent orders created in one checkout share the same reference. */
     checkoutReference?: string | null;
     logs?: OrderLog[];

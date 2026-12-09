@@ -335,6 +335,26 @@ describe('ShopOrdersEditComponent', () => {
       expect(selectOf('Delivery type').componentInstance.value()).toBe('1');
     }));
 
+    it('locks the client of a placed order, which stays with the company it was placed for', fakeAsync(() => {
+      load();
+
+      expect(selectOf('Client').componentInstance.disabled()).toBeTrue();
+      expect(text()).toContain('A placed order stays with the company it was placed for.');
+    }));
+
+    it('leaves the client of a draft open', fakeAsync(() => {
+      load(makeOrder({ status: 'draft', isDraft: true }));
+
+      expect(selectOf('Client').componentInstance.disabled()).toBeFalse();
+    }));
+
+    it('names the company stored on the order, not the user\'s current one', fakeAsync(() => {
+      load(makeOrder({ client: { id: 12, name: 'Former Employer AG', code: 'FORMER' } }));
+
+      expect(selectOf('Client').componentInstance.value()).toBe('12');
+      expect(text('.order-info-row')).toContain('Company: Former Employer AG');
+    }));
+
     it('loads contacts by the client code and addresses by the client id', fakeAsync(() => {
       load();
 

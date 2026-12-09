@@ -133,10 +133,12 @@
         </div>
 
         <div class="card__fields">
-          <ui-form-field label="Client" layout="horizontal" [required]="true" [error]="getError('account')">
+          <ui-form-field label="Client" layout="horizontal" [required]="true" [error]="getError('account')"
+                         [hint]="isPlaced() ? 'A placed order stays with the company it was placed for.' : ''">
             <ui-select
               variant="pill"
               [searchable]="true"
+              [disabled]="isPlaced()"
               [options]="accountOptions()"
               [value]="selectedAccount()"
               placeholder="Select account"

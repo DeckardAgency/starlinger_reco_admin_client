@@ -183,6 +183,8 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
   private destroy$ = new Subject<void>();
 
   isLoading = signal(true);
+  /** A placed order (past draft) stays with its company: the Client field is locked. */
+  isPlaced = signal(false);
   isSaving = signal(false);
   loadError = signal<string | null>(null);
   private routeOrderId: string | null = null;
@@ -570,6 +572,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       next: (order) => {
         const detail = this.mapOrderToDetail(order);
         this.applyOrderDetail(detail);
+        this.isPlaced.set(order.isDraft !== true && order.status !== 'draft');
         // Populate tracking events from the order response
         const events = ((order as any).trackingEvents || []) as Array<any>;
         this.trackingEvents.set(events.map(e => ({
@@ -618,12 +621,14 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
   private mapOrderToDetail(o: Order): ShopOrderDetail {
     const userName = o.user ? `${(o.user as { firstName?: string }).firstName || ''} ${(o.user as { lastName?: string }).lastName || ''}`.trim() || 'Unknown' : 'Unknown';
     const partsCount = o.items?.reduce((sum, i) => sum + (i.quantity || 0), 0) ?? 0;
-    // Agent orders are placed for (and charged to) the on-behalf-of client; its
-    // addresses are the ones the order uses. Otherwise it is the user's own company.
-    const onBehalfOf = this.resolveOnBehalfOfClient(o.onBehalfOfClient);
+    // The company the order belongs to, as stored on the order (fixed once placed; the
+    // on-behalf-of client on agent orders). Older responses without it fall back to
+    // the on-behalf-of client, else the user's own company.
+    const onBehalfOf = this.resolveClientRef(o.onBehalfOfClient);
+    const owner = this.resolveClientRef(o.client) ?? onBehalfOf;
     const ownClient = o.user?.client;
-    const orderingClientId = onBehalfOf?.id ?? ownClient?.id;
-    const orderingClientName = onBehalfOf ? onBehalfOf.name : (ownClient?.name ?? '');
+    const orderingClientId = owner?.id ?? ownClient?.id;
+    const orderingClientName = owner ? owner.name : (ownClient?.name ?? '');
     // Build one product group per item, and simultaneously bucket them by the
     // managed client each item was ordered on behalf of (agent orders).
     const productGroups: ProductGroup[] = [];
@@ -723,7 +728,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
    * (`/api/v1/clients/12`), depending on the serialization group. Normalise to a
    * client ref, or null when the order is not placed on behalf of anyone.
    */
-  private resolveOnBehalfOfClient(ref: Order['onBehalfOfClient']): OrderClientRef | null {
+  private resolveClientRef(ref: Order['client']): OrderClientRef | null {
     if (!ref) return null;
     if (typeof ref === 'object') return ref.id != null ? ref : null;
     const match = ref.match(/\/(\d+)\/?$/);

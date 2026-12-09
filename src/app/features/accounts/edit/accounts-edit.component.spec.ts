@@ -637,7 +637,7 @@ describe('AccountsEditComponent', () => {
         page: '1',
         itemsPerPage: '30',
         'order[createdAt]': 'desc',
-        'user.client.code': 'ACME'
+        'client.code': 'ACME'
       });
       orders.flush(collection([]));
       fixture.detectChanges();
@@ -1829,7 +1829,7 @@ describe('AccountsEditComponent', () => {
         page: '2',
         itemsPerPage: '30',
         'order[createdAt]': 'desc',
-        'user.client.code': 'ACME'
+        'client.code': 'ACME'
       });
       req.flush(collection([order], 65));
       fixture.detectChanges();
