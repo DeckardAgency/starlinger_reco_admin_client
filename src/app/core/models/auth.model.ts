@@ -13,6 +13,8 @@ export interface User {
   orders?: string[];
   username?: string;
   isActive?: boolean;
+  /** Admin reads only: the last login with a password. */
+  lastLoginAt?: string | null;
   client?: {
     '@id': string;
     '@type': string;

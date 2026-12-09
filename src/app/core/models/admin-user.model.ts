@@ -7,6 +7,8 @@ export interface AdminUser {
   role: AdminUserRoleType | null;
   /** False when the account is switched off: it cannot log in, its history stays. */
   isActive: boolean;
+  /** Last login with a password (ISO date-time); null if never, or not since the import. */
+  lastLoginAt?: string | null;
   selected?: boolean;
 }
 

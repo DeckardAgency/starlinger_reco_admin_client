@@ -136,6 +136,15 @@
     }
   </ng-template>
 
+  <!-- Last login: when the account last signed in with its password -->
+  <ng-template #lastLoginTemplate let-row>
+    @if (row.lastLoginAt) {
+      <span>{{ row.lastLoginAt | date:'dd.MM.yyyy HH:mm' }}</span>
+    } @else {
+      <span title="No login recorded">-</span>
+    }
+  </ng-template>
+
   <!-- Actions Template -->
   <ng-template #actionsTemplate let-row>
     <ui-table-actions-dropdown

@@ -1,4 +1,5 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, signal, computed, ViewChild, TemplateRef, AfterViewInit, OnInit, inject, DestroyRef } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap, catchError } from 'rxjs';
@@ -37,6 +38,7 @@ interface RoleOption {
   selector: 'app-users-list',
   standalone: true,
   imports: [
+    DatePipe,
     IconComponent,
     BadgeComponent,
     FormsModule,
@@ -71,6 +73,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
   @ViewChild('actionsTemplate') actionsTemplate!: TemplateRef<any>;
   @ViewChild('nameTemplate') nameTemplate!: TemplateRef<any>;
   @ViewChild('roleTemplate') roleTemplate!: TemplateRef<any>;
+  @ViewChild('lastLoginTemplate') lastLoginTemplate!: TemplateRef<any>;
 
   // Search state
   searchQuery = signal('');
@@ -250,6 +253,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
       role: this.mapRolesToAdminRole(user.roles),
       // Only an explicit false is inactive: older responses carry no flag.
       isActive: user.isActive !== false,
+      lastLoginAt: user.lastLoginAt ?? null,
       selected: false
     };
   }
@@ -279,7 +283,8 @@ export class UsersListComponent implements OnInit, AfterViewInit {
       { key: 'name', label: 'Name', visible: true, locked: true },
       { key: 'email', label: 'Email', visible: true },
       { key: 'username', label: 'Username', visible: true },
-      { key: 'role', label: 'Role', visible: true }
+      { key: 'role', label: 'Role', visible: true },
+      { key: 'lastLoginAt', label: 'Last login', visible: true }
     ];
 
     this.columnDefs = this.columnSettingsService.loadColumns(this.COLUMN_STORAGE_KEY, defaultColumnDefs);
@@ -291,6 +296,7 @@ export class UsersListComponent implements OnInit, AfterViewInit {
       { key: 'email', label: 'Email', sortable: true },
       { key: 'username', label: 'Username', sortable: true },
       { key: 'role', label: 'Role', sortable: false, template: this.roleTemplate },
+      { key: 'lastLoginAt', label: 'Last login', sortable: false, template: this.lastLoginTemplate },
       { key: 'actions', label: '', sortable: false, width: '64px', template: this.actionsTemplate }
     ];
 

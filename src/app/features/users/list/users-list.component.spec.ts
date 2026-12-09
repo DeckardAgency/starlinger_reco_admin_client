@@ -180,13 +180,19 @@ describe('UsersListComponent', () => {
       expect(rows().length).toBe(1);
     });
 
-    it('renders one row per user with id, name, email, username and role', () => {
+    it('renders one row per user with id, name, email, username, role and last login', () => {
       init([ada, grace]);
 
-      expect(headers()).toEqual(['id', 'Name', 'Email', 'Username', 'Role']);
+      expect(headers()).toEqual(['id', 'Name', 'Email', 'Username', 'Role', 'Last login']);
       expect(rows().length).toBe(2);
-      expect(rowTexts(rows()[0])).toEqual(['3', 'Ada Lovelace', 'ada@example.com', 'ada', 'Admin']);
-      expect(rowTexts(rows()[1])).toEqual(['4', 'Grace Hopper', 'grace@example.com', '', 'Client']);
+      expect(rowTexts(rows()[0])).toEqual(['3', 'Ada Lovelace', 'ada@example.com', 'ada', 'Admin', '-']);
+      expect(rowTexts(rows()[1])).toEqual(['4', 'Grace Hopper', 'grace@example.com', '', 'Client', '-']);
+    });
+
+    it('shows when the user last logged in', () => {
+      init([{ ...ada, lastLoginAt: '2026-12-01T09:05:00' }]);
+
+      expect(rowTexts(rows()[0])[5]).toBe('01.12.2026 09:05');
     });
 
     it('shows the total and the visible range', () => {
@@ -800,7 +806,8 @@ describe('UsersListComponent', () => {
       { key: 'name', label: 'Name', visible: true, locked: true },
       { key: 'email', label: 'Email', visible: true },
       { key: 'username', label: 'Username', visible: true },
-      { key: 'role', label: 'Role', visible: true }
+      { key: 'role', label: 'Role', visible: true },
+      { key: 'lastLoginAt', label: 'Last login', visible: true }
     ];
 
     function savedVisibility(): Record<string, boolean> {
@@ -832,8 +839,8 @@ describe('UsersListComponent', () => {
 
       init([ada]);
 
-      expect(headers()).toEqual(['id', 'Name', 'Username']);
-      expect(rowTexts(rows()[0])).toEqual(['3', 'Ada Lovelace', 'ada']);
+      expect(headers()).toEqual(['id', 'Name', 'Username', 'Last login']);
+      expect(rowTexts(rows()[0])).toEqual(['3', 'Ada Lovelace', 'ada', '-']);
     });
 
     it('lists the columns with id and name locked', () => {
@@ -841,7 +848,7 @@ describe('UsersListComponent', () => {
       openSelector();
 
       const labels = Array.from(root().querySelectorAll('.column-selector__label')).map(l => (l.textContent ?? '').trim());
-      expect(labels).toEqual(['Id', 'Name', 'Email', 'Username', 'Role']);
+      expect(labels).toEqual(['Id', 'Name', 'Email', 'Username', 'Role', 'Last login']);
       expect(columnCheckbox('Id').disabled).toBeTrue();
       expect(columnCheckbox('Name').disabled).toBeTrue();
       expect(columnCheckbox('Email').disabled).toBeFalse();
@@ -853,8 +860,8 @@ describe('UsersListComponent', () => {
 
       toggleColumn('Username');
 
-      expect(headers()).toEqual(['id', 'Name', 'Email', 'Role']);
-      expect(savedVisibility()).toEqual({ id: true, name: true, email: true, username: false, role: true });
+      expect(headers()).toEqual(['id', 'Name', 'Email', 'Role', 'Last login']);
+      expect(savedVisibility()).toEqual({ id: true, name: true, email: true, username: false, role: true, lastLoginAt: true });
     });
 
     it('shows a hidden column again and saves the choice', () => {
@@ -864,7 +871,7 @@ describe('UsersListComponent', () => {
 
       toggleColumn('Username');
 
-      expect(headers()).toEqual(['id', 'Name', 'Email', 'Username', 'Role']);
+      expect(headers()).toEqual(['id', 'Name', 'Email', 'Username', 'Role', 'Last login']);
       expect(savedVisibility()['username']).toBeTrue();
     });
 
@@ -876,7 +883,7 @@ describe('UsersListComponent', () => {
 
       init();
 
-      expect(headers()).toEqual(['id', 'Name', 'Username', 'Role']);
+      expect(headers()).toEqual(['id', 'Name', 'Username', 'Role', 'Last login']);
     });
 
     it('does not reload the users when columns change', () => {
