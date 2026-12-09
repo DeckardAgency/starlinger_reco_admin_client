@@ -1083,6 +1083,15 @@ describe('ShopOrdersEditComponent', () => {
       expect(fieldInput('Price tax').value).toBe('€ 246,90');
       expect(fieldInput('Total price').value).toBe('€ 1.481,40');
       expect(fieldInput('Total price').disabled).toBeTrue();
+      expect(field('Delivery (net)')).toBeUndefined();
+    }));
+
+    it('counts the delivery charge in the price without tax, like the old shop', fakeAsync(() => {
+      load(makeOrder({ deliveryCost: 40 }));
+
+      expect(fieldInput('Delivery (net)').value).toBe('€ 40,00');
+      expect(fieldInput('Price without tax').value).toBe('€ 1.274,50');
+      expect(fieldInput('Total price').value).toBe('€ 1.521,40');
     }));
 
     it('shows subtotal, discount and total in the order summary', fakeAsync(() => {

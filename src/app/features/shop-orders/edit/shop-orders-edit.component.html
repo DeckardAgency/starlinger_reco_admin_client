@@ -299,6 +299,12 @@
               }
             }
 
+            @if (order().deliveryCost !== null) {
+              <ui-form-field label="Delivery (net)" layout="horizontal">
+                <input type="text" [value]="formatCurrency(order().deliveryCost!)" disabled class="input--disabled">
+              </ui-form-field>
+            }
+
             <ui-form-field label="Price without tax" layout="horizontal">
               <input type="text" [value]="formatCurrency(order().priceWithoutTax)" disabled class="input--disabled">
             </ui-form-field>
