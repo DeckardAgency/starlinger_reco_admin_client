@@ -55,6 +55,26 @@ export interface DhlPickupInput {
 
 export type DhlLabelFormat = 'a4' | 'thermal';
 
+/** How the prefill's package weight was proposed (net parts x gross factor, rounded up to 0.1 kg). */
+export interface DhlWeightProposal {
+  /** Summed product weight of the order lines, kg */
+  net: number;
+  /** The delivery type's gross factor (packaging), 1 when it has none */
+  grossFactor: number;
+  /** Packed weight in kg; null when no product has a weight */
+  proposed: number | null;
+  /** Lines whose product has no weight in the catalogue (left out of the proposal) */
+  linesWithoutWeight: number;
+}
+
+/** A new rate quote for the packages entered in the modal (POST .../dhl-shipment/rates). */
+export interface DhlRatesResponse {
+  rates: DhlRateQuote[];
+  rateError: string | null;
+  /** The product sent if DHL still offers it, else the cheapest bookable one */
+  productCode: string;
+}
+
 export interface DhlPrefill {
   shipper: DhlParty;
   receiver: DhlParty;
@@ -67,6 +87,7 @@ export interface DhlPrefill {
   reference: string;
   labelFormat: DhlLabelFormat;
   packages: DhlPackage[];
+  weight?: DhlWeightProposal;
   description: string;
   incoterm: string;
   currency: string;

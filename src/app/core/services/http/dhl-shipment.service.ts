@@ -6,6 +6,7 @@ import {
   DhlBookingResponse,
   DhlPickupBookingInput,
   DhlPrefill,
+  DhlRatesResponse,
   DhlShipment,
   DhlShipmentsCollection
 } from '@core/models/dhl-shipment.model';
@@ -40,6 +41,11 @@ export class DhlShipmentService {
 
   prefill(orderId: number | string): Observable<DhlPrefill> {
     return this.http.get<DhlPrefill>(`${this.base}/orders/${orderId}/dhl-shipment/prefill`, this.jsonLd);
+  }
+
+  /** DHL's products and prices for the packages entered in the booking modal; books nothing. */
+  rates(orderId: number | string, input: DhlPrefill): Observable<DhlRatesResponse> {
+    return this.http.post<DhlRatesResponse>(`${this.base}/orders/${orderId}/dhl-shipment/rates`, input, this.jsonLd);
   }
 
   book(orderId: number | string, input: DhlPrefill): Observable<DhlBookingResponse> {

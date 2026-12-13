@@ -102,6 +102,20 @@ describe('DhlShipmentService', () => {
     expect(result).toEqual(booking);
   });
 
+  it('asks for a new rate quote by posting the edited form as JSON', () => {
+    const input = { productCode: 'U', packages: [{ weight: 5.4, length: 30, width: 20, height: 15 }] } as DhlPrefill;
+    const quote = { rates: [], rateError: null, productCode: 'U' };
+    let result: unknown;
+    service.rates(12, input).subscribe(r => (result = r));
+
+    const req = httpMock.expectOne(`${API}/orders/12/dhl-shipment/rates`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(input);
+    req.flush(quote);
+
+    expect(result).toEqual(quote);
+  });
+
   it('books a courier pickup for a shipment', () => {
     const input = { date: '2026-12-10', readyTime: '13:00', closeTime: '16:00', location: 'Reception' };
     let result: DhlBookingResponse | undefined;
