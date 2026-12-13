@@ -69,7 +69,11 @@
             <label class="dhl__field">
               <span class="dhl__label">DHL product<span class="dhl__req">*</span></span>
               <ui-select variant="pill" [options]="productOptions()" [value]="f.productCode" placeholder="Select product" (selectChange)="setProduct($event)"></ui-select>
-              @if (f.rateError) {
+              @if (ratesUpdating()) {
+                <span class="dhl__hint">Updating prices…</span>
+              } @else if (ratesOutdated()) {
+                <span class="dhl__hint dhl__hint--warn">Prices are for other packages: enter a weight for every package to update them.</span>
+              } @else if (f.rateError) {
                 <span class="dhl__hint dhl__hint--warn">Prices unavailable: {{ f.rateError }}</span>
               } @else if (selectedRate(); as rate) {
                 <span class="dhl__hint">{{ rateSummary(rate) }}</span>
@@ -133,6 +137,9 @@
               }
             </tbody>
           </table>
+          @for (hint of weightHints(); track hint.text) {
+            <p class="dhl__hint dhl__weight-hint" [class.dhl__hint--warn]="hint.warn">{{ hint.text }}</p>
+          }
           <button type="button" class="btn btn--outline btn--sm" (click)="addPackage()">
             <ui-icon name="plus" size="sm"></ui-icon><span>Add package</span>
           </button>

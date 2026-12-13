@@ -11,27 +11,36 @@ import {
   signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, Subject, catchError, of, switchMap, timer } from 'rxjs';
 import { ModalComponent } from '@app/ui-kit/organisms/modal/modal.component';
 import { IconComponent } from '@app/ui-kit/atoms/icon/icon.component';
 import { BadgeComponent } from '@app/ui-kit/atoms/badge/badge.component';
 import { ToggleComponent } from '@app/ui-kit/atoms/toggle/toggle.component';
 import { AlertService } from '@services/alert.service';
+import { DhlShipmentService } from '@core/services/http/dhl-shipment.service';
 import { SelectComponent, SelectOption } from '@app/ui-kit/atoms/select/select.component';
 import {
   DHL_INCOTERMS,
   DHL_LABEL_FORMATS,
   DHL_PRODUCTS,
+  DhlApiError,
   DhlLabelFormat,
   DhlLineItem,
   DhlParty,
   DhlPrefill,
-  DhlRateQuote
+  DhlRateQuote,
+  DhlRatesResponse
 } from '@core/models/dhl-shipment.model';
 
 type PartyKey = 'shipper' | 'receiver';
 type PartyField = keyof DhlParty;
 type PackageField = 'weight' | 'length' | 'width' | 'height';
 type LineField = 'description' | 'quantity' | 'unitPrice' | 'hsCode' | 'countryOfOrigin' | 'netWeight';
+
+/** Quiet time after the last package change before DHL is asked for new prices. */
+export const RATE_REQUOTE_DELAY_MS = 600;
 
 /**
  * Booking form for a DHL Express shipment. Receives the backend prefill, lets the
@@ -50,6 +59,8 @@ export class DhlShipmentModalComponent implements OnChanges {
   @Input() isOpen = false;
   @Input() prefill: DhlPrefill | null = null;
   @Input() orderNumber = '';
+  /** Order the rate quotes are asked for; without it the prices are not updated. */
+  @Input() orderId: number | string | null = null;
   @Input() saving = false;
   /** Errors returned by the last booking attempt (backend validation or DHL). */
   @Input() errors: string[] = [];
@@ -58,8 +69,15 @@ export class DhlShipmentModalComponent implements OnChanges {
   @Output() book = new EventEmitter<DhlPrefill>();
 
   private alertService = inject(AlertService);
+  private dhlService = inject(DhlShipmentService);
 
   form = signal<DhlPrefill | null>(null);
+  /** The packages changed since DHL's last quote: its prices are not shown. */
+  ratesOutdated = signal(false);
+  /** A new quote for the current packages is waiting or on its way. */
+  ratesUpdating = signal(false);
+  /** Form to quote, or null to drop a pending quote. */
+  private quoteRequests = new Subject<DhlPrefill | null>();
 
   readonly parties: PartyKey[] = ['shipper', 'receiver'];
   readonly labelFormats = DHL_LABEL_FORMATS;
@@ -84,9 +102,12 @@ export class DhlShipmentModalComponent implements OnChanges {
     if (!f) return [];
     const rates = f.rates.filter(r => r.price !== null || r.productCode === f.productCode);
     if (rates.length > 0) {
+      const outdated = this.ratesOutdated();
       return rates.map(r => ({
         value: r.productCode,
-        label: r.price !== null
+        label: outdated
+          ? `${r.productName}${r.requiresAgreement ? ' (agreement)' : ''}`
+          : r.price !== null
           ? `${r.productName}, ${this.money(r.price, r.currency)}${r.requiresAgreement ? ' (agreement)' : ''}`
           : `${r.productName} (no price)`
       }));
@@ -103,14 +124,43 @@ export class DhlShipmentModalComponent implements OnChanges {
     (this.form()?.packages ?? []).reduce((sum, p) => sum + (p.weight ?? 0), 0)
   );
 
+  /** Where the proposed package weight comes from (prefill), and whether it is complete. */
+  weightHints = computed<Array<{ text: string; warn: boolean }>>(() => {
+    const w = this.form()?.weight;
+    if (!w) return [];
+    if (w.proposed === null) return [{ text: 'No product weights: enter the weight.', warn: true }];
+    const hints = [{
+      text: `Parts: ${this.kg(w.net)} kg net. Proposed ${this.kg(w.proposed)} kg including packaging (× ${w.grossFactor}). Weigh the parcel and correct the weight.`,
+      warn: false
+    }];
+    if (w.linesWithoutWeight > 0) {
+      hints.push({ text: `${w.linesWithoutWeight} item(s) have no weight in the catalogue: the proposal is incomplete.`, warn: true });
+    }
+    return hints;
+  });
+
   declaredValue = computed(() =>
     (this.form()?.lineItems ?? []).reduce((sum, l) => sum + (l.unitPrice || 0) * (l.quantity || 0), 0)
   );
+
+  constructor() {
+    // A newer change cancels both the waiting time and a quote still on its way: the latest values win.
+    this.quoteRequests.pipe(
+      switchMap(f => f === null ? EMPTY : timer(RATE_REQUOTE_DELAY_MS).pipe(
+        switchMap(() => this.dhlService.rates(this.orderId!, f)),
+        catchError((err: HttpErrorResponse) => of<DhlRatesResponse>({ rates: [], rateError: this.quoteError(err), productCode: '' }))
+      )),
+      takeUntilDestroyed()
+    ).subscribe(res => this.applyQuote(res));
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['prefill'] && this.prefill) {
       // Work on a copy, so the prefill of the parent stays unchanged for another attempt.
       this.form.set(JSON.parse(JSON.stringify(this.prefill)));
+      this.quoteRequests.next(null);
+      this.ratesOutdated.set(false);
+      this.ratesUpdating.set(false);
     }
   }
 
@@ -142,6 +192,7 @@ export class DhlShipmentModalComponent implements OnChanges {
       ...f,
       packages: f.packages.map((p, i) => i === index ? { ...p, [field]: value } : p)
     }));
+    this.requote();
   }
 
   addPackage(): void {
@@ -149,6 +200,7 @@ export class DhlShipmentModalComponent implements OnChanges {
       ...f,
       packages: [...f.packages, { weight: null, length: null, width: null, height: null }]
     }));
+    this.requote();
   }
 
   copyPackage(index: number): void {
@@ -156,12 +208,13 @@ export class DhlShipmentModalComponent implements OnChanges {
       ...f,
       packages: [...f.packages, { ...f.packages[index], trackingNumber: null }]
     }));
+    this.requote();
   }
 
   removePackage(index: number): void {
-    this.form.update(f => f && f.packages.length > 1
-      ? { ...f, packages: f.packages.filter((_, i) => i !== index) }
-      : f);
+    if ((this.form()?.packages.length ?? 0) < 2) return;
+    this.form.update(f => f && ({ ...f, packages: f.packages.filter((_, i) => i !== index) }));
+    this.requote();
   }
 
   updateLine(index: number, field: LineField, event: Event): void {
@@ -184,6 +237,39 @@ export class DhlShipmentModalComponent implements OnChanges {
   updatePickup(field: 'readyTime' | 'closeTime' | 'location', event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     this.form.update(f => f && ({ ...f, pickup: { ...f.pickup, [field]: value } }));
+  }
+
+  /**
+   * The packages changed: the shown prices are outdated until DHL has quoted the new
+   * values. Only asked when every package has a weight.
+   */
+  private requote(): void {
+    const f = this.form();
+    if (!f) return;
+    const complete = !!this.orderId && f.packages.length > 0 && f.packages.every(p => (p.weight ?? 0) > 0);
+    this.ratesOutdated.set(true);
+    this.ratesUpdating.set(complete);
+    this.quoteRequests.next(complete ? f : null);
+  }
+
+  /** The selected product stays if DHL still offers it; otherwise the backend's choice, as in the prefill. */
+  private applyQuote(res: DhlRatesResponse): void {
+    this.form.update(f => f && ({
+      ...f,
+      rates: res.rates,
+      rateError: res.rateError,
+      productCode: res.rates.length === 0 || res.rates.some(r => r.productCode === f.productCode) || !res.productCode
+        ? f.productCode
+        : res.productCode
+    }));
+    this.ratesOutdated.set(false);
+    this.ratesUpdating.set(false);
+  }
+
+  private quoteError(err: HttpErrorResponse): string {
+    const body = (err?.error ?? {}) as DhlApiError;
+    const lines = [body.message, ...(body.errors ?? [])].filter((l): l is string => !!l);
+    return lines.length ? lines.join(' ') : 'Could not update the prices.';
   }
 
   onClose(): void {
@@ -228,6 +314,10 @@ export class DhlShipmentModalComponent implements OnChanges {
   /** Tooltip of a customs line: part number and description. */
   lineLabel(l: DhlLineItem): string {
     return l.partNo ? `${l.partNo}: ${l.description}` : l.description;
+  }
+
+  private kg(value: number): string {
+    return String(Number(value.toFixed(3)));
   }
 
   private num(raw: string): number | null {

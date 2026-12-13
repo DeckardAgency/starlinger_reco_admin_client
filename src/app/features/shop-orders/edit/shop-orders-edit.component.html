@@ -739,6 +739,7 @@
   [isOpen]="dhlModalOpen()"
   [prefill]="dhlPrefill()"
   [orderNumber]="order().internalRef"
+  [orderId]="order().id"
   [saving]="dhlBooking()"
   [errors]="dhlErrors()"
   (closeModal)="dhlModalOpen.set(false)"

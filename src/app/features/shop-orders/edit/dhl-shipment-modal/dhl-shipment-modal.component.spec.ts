@@ -1,15 +1,19 @@
 import { DebugElement } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { Subject, of, throwError } from 'rxjs';
 
-import { DhlParty, DhlPrefill, DhlRateQuote } from '@core/models/dhl-shipment.model';
+import { DhlParty, DhlPrefill, DhlRateQuote, DhlRatesResponse } from '@core/models/dhl-shipment.model';
+import { DhlShipmentService } from '@core/services/http/dhl-shipment.service';
 import { AlertService } from '@services/alert.service';
-import { DhlShipmentModalComponent } from './dhl-shipment-modal.component';
+import { DhlShipmentModalComponent, RATE_REQUOTE_DELAY_MS } from './dhl-shipment-modal.component';
 
 describe('DhlShipmentModalComponent', () => {
   let fixture: ComponentFixture<DhlShipmentModalComponent>;
   let alert: jasmine.SpyObj<AlertService>;
+  let dhlService: jasmine.SpyObj<DhlShipmentService>;
   let booked: DhlPrefill[];
   let closed: number;
 
@@ -138,10 +142,16 @@ describe('DhlShipmentModalComponent', () => {
   beforeEach(() => {
     alert = jasmine.createSpyObj<AlertService>('AlertService', ['confirm']);
     alert.confirm.and.resolveTo(true);
+    dhlService = jasmine.createSpyObj<DhlShipmentService>('DhlShipmentService', ['rates']);
+    dhlService.rates.and.returnValue(of({ rates: [], rateError: null, productCode: 'U' }));
 
     TestBed.configureTestingModule({
       imports: [DhlShipmentModalComponent],
-      providers: [provideNoopAnimations(), { provide: AlertService, useValue: alert }]
+      providers: [
+        provideNoopAnimations(),
+        { provide: AlertService, useValue: alert },
+        { provide: DhlShipmentService, useValue: dhlService }
+      ]
     });
 
     fixture = TestBed.createComponent(DhlShipmentModalComponent);
@@ -398,6 +408,218 @@ describe('DhlShipmentModalComponent', () => {
       fixture.componentInstance.removePackage(0);
       expect(form().packages.length).toBe(1);
     });
+  });
+
+  describe('proposed package weight', () => {
+    function hints(): Array<{ text: string; warn: boolean }> {
+      return section('Packages').queryAll(By.css('.dhl__weight-hint')).map(de => ({
+        text: clean(de.nativeElement.textContent),
+        warn: (de.nativeElement as HTMLElement).classList.contains('dhl__hint--warn')
+      }));
+    }
+
+    it('explains the proposal: net parts times the packaging factor', () => {
+      open(makePrefill({ weight: { net: 4.5, grossFactor: 1.2, proposed: 5.4, linesWithoutWeight: 0 } }));
+
+      expect(hints()).toEqual([{
+        text: 'Parts: 4.5 kg net. Proposed 5.4 kg including packaging (× 1.2). Weigh the parcel and correct the weight.',
+        warn: false
+      }]);
+    });
+
+    it('warns that the proposal is incomplete when items have no weight', () => {
+      open(makePrefill({ weight: { net: 1.5, grossFactor: 1.2, proposed: 1.8, linesWithoutWeight: 2 } }));
+
+      expect(hints()).toEqual([
+        { text: 'Parts: 1.5 kg net. Proposed 1.8 kg including packaging (× 1.2). Weigh the parcel and correct the weight.', warn: false },
+        { text: '2 item(s) have no weight in the catalogue: the proposal is incomplete.', warn: true }
+      ]);
+    });
+
+    it('asks for the weight when no product has one', () => {
+      open(makePrefill({ weight: { net: 0, grossFactor: 1.2, proposed: null, linesWithoutWeight: 1 } }));
+
+      expect(hints()).toEqual([{ text: 'No product weights: enter the weight.', warn: true }]);
+    });
+
+    it('shows nothing without proposal details', () => {
+      open();
+
+      expect(hints()).toEqual([]);
+    });
+  });
+
+  describe('prices for changed packages', () => {
+    const offered: DhlRatesResponse = {
+      rates: [rate({ price: 58.4 }), rate({ productCode: 'W', productName: 'Economy Select', price: 21.5 })],
+      rateError: null,
+      productCode: 'U'
+    };
+
+    function productField(): DebugElement {
+      return fieldOf(section('Shipment'), 'DHL product');
+    }
+
+    function productLabels(): string[] {
+      return (productField().query(By.css('ui-select')).componentInstance.options() as Array<{ label: string }>).map(o => o.label);
+    }
+
+    function hint(): string {
+      return clean(productField().query(By.css('.dhl__hint')).nativeElement.textContent);
+    }
+
+    function weightInput(row = 0): HTMLInputElement {
+      return tableInputs(section('Packages'), row)[0];
+    }
+
+    function openWithRates(): void {
+      open(makePrefill({ rates: [rate()] }), { orderId: 42 });
+    }
+
+    it('asks DHL again once the packages stay unchanged for a moment', fakeAsync(() => {
+      openWithRates();
+      dhlService.rates.and.returnValue(of(offered));
+
+      type(weightInput(), '3');
+      tick(RATE_REQUOTE_DELAY_MS - 100);
+      type(weightInput(), '3.5');
+      tick(RATE_REQUOTE_DELAY_MS - 1);
+      expect(dhlService.rates).not.toHaveBeenCalled();
+
+      tick(1);
+      fixture.detectChanges();
+
+      expect(dhlService.rates).toHaveBeenCalledTimes(1);
+      const [orderId, sent] = dhlService.rates.calls.mostRecent().args;
+      expect(orderId).toBe(42);
+      expect(sent.packages[0].weight).toBe(3.5);
+      expect(form().rates.map(r => r.price)).toEqual([58.4, 21.5]);
+      expect(productLabels()).toEqual(['Express Worldwide, 58.40 EUR', 'Economy Select, 21.50 EUR']);
+      expect(hint()).toBe('58.40 EUR');
+    }));
+
+    it('hides the prices while they are outdated and says they are being updated', fakeAsync(() => {
+      openWithRates();
+      const answer = new Subject<DhlRatesResponse>();
+      dhlService.rates.and.returnValue(answer);
+
+      type(tableInputs(section('Packages'), 0)[1], '45');
+
+      expect(fixture.componentInstance.ratesOutdated()).toBeTrue();
+      expect(productLabels()).toEqual(['Express Worldwide']);
+      expect(hint()).toBe('Updating prices…');
+
+      tick(RATE_REQUOTE_DELAY_MS);
+      fixture.detectChanges();
+      expect(hint()).toBe('Updating prices…');
+
+      answer.next(offered);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.ratesOutdated()).toBeFalse();
+      expect(hint()).toBe('58.40 EUR');
+    }));
+
+    it('only asks when every package has a weight, and keeps the prices hidden until then', fakeAsync(() => {
+      openWithRates();
+
+      button('Add package').click();
+      fixture.detectChanges();
+      tick(RATE_REQUOTE_DELAY_MS);
+      fixture.detectChanges();
+
+      expect(dhlService.rates).not.toHaveBeenCalled();
+      expect(productLabels()).toEqual(['Express Worldwide']);
+      expect(hint()).toBe('Prices are for other packages: enter a weight for every package to update them.');
+
+      type(weightInput(1), '1.2');
+      tick(RATE_REQUOTE_DELAY_MS);
+      expect(dhlService.rates).toHaveBeenCalledTimes(1);
+      expect(dhlService.rates.calls.mostRecent().args[1].packages.map(p => p.weight)).toEqual([2, 1.2]);
+
+      (section('Packages').query(By.css('button[title="Remove"]')).nativeElement as HTMLButtonElement).click();
+      tick(RATE_REQUOTE_DELAY_MS);
+      expect(dhlService.rates).toHaveBeenCalledTimes(2);
+      expect(dhlService.rates.calls.mostRecent().args[1].packages.map(p => p.weight)).toEqual([1.2]);
+    }));
+
+    it('uses only the answer for the latest values', fakeAsync(() => {
+      openWithRates();
+      const first = new Subject<DhlRatesResponse>();
+      const second = new Subject<DhlRatesResponse>();
+      dhlService.rates.and.returnValues(first, second);
+
+      type(weightInput(), '3');
+      tick(RATE_REQUOTE_DELAY_MS);
+      type(weightInput(), '7');
+      first.next({ rates: [rate({ price: 11 })], rateError: null, productCode: 'U' });
+      fixture.detectChanges();
+
+      expect(first.observed).toBeFalse();
+      expect(fixture.componentInstance.ratesOutdated()).toBeTrue();
+      expect(form().rates[0].price).toBe(45.2);
+
+      tick(RATE_REQUOTE_DELAY_MS);
+      second.next({ rates: [rate({ price: 77 })], rateError: null, productCode: 'U' });
+      fixture.detectChanges();
+
+      expect(form().rates[0].price).toBe(77);
+      expect(fixture.componentInstance.ratesOutdated()).toBeFalse();
+    }));
+
+    it('keeps the selected product while DHL offers it, otherwise takes the one the backend picks', fakeAsync(() => {
+      open(makePrefill({ productCode: 'W', rates: [rate(), rate({ productCode: 'W', productName: 'Economy Select', price: 20 })] }), { orderId: 42 });
+      dhlService.rates.and.returnValue(of(offered));
+
+      type(weightInput(), '3');
+      tick(RATE_REQUOTE_DELAY_MS);
+      expect(form().productCode).toBe('W');
+
+      dhlService.rates.and.returnValue(of({ rates: [rate({ price: 58.4 })], rateError: null, productCode: 'U' }));
+      type(weightInput(), '4');
+      tick(RATE_REQUOTE_DELAY_MS);
+      expect(form().productCode).toBe('U');
+    }));
+
+    it('shows why the prices could not be updated', fakeAsync(() => {
+      openWithRates();
+      dhlService.rates.and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 422,
+        error: { message: 'The shipment data is incomplete or invalid.', errors: ['Shipping date is required.'] }
+      })));
+
+      type(weightInput(), '3');
+      tick(RATE_REQUOTE_DELAY_MS);
+      fixture.detectChanges();
+
+      expect(form().rates).toEqual([]);
+      expect(form().productCode).toBe('U');
+      expect(clean(productField().query(By.css('.dhl__hint--warn')).nativeElement.textContent))
+        .toBe('Prices unavailable: The shipment data is incomplete or invalid. Shipping date is required.');
+
+      // The next change asks again
+      dhlService.rates.and.returnValue(of(offered));
+      type(weightInput(), '4');
+      tick(RATE_REQUOTE_DELAY_MS);
+      fixture.detectChanges();
+      expect(hint()).toBe('58.40 EUR');
+    }));
+
+    it('asks nothing without an order, and drops a pending quote when a new prefill arrives', fakeAsync(() => {
+      open(makePrefill({ rates: [rate()] }));
+      type(weightInput(), '3');
+      tick(RATE_REQUOTE_DELAY_MS);
+      expect(dhlService.rates).not.toHaveBeenCalled();
+
+      fixture.componentRef.setInput('orderId', 42);
+      type(weightInput(), '4');
+      fixture.componentRef.setInput('prefill', makePrefill({ rates: [rate()] }));
+      fixture.detectChanges();
+      tick(RATE_REQUOTE_DELAY_MS);
+
+      expect(dhlService.rates).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.ratesOutdated()).toBeFalse();
+      expect(hint()).toBe('45.20 EUR');
+    }));
   });
 
   describe('customs declaration', () => {
