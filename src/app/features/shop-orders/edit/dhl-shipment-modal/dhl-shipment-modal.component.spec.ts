@@ -427,6 +427,15 @@ describe('DhlShipmentModalComponent', () => {
       }]);
     });
 
+    it('says that no packaging is included when the delivery type has no gross factor', () => {
+      open(makePrefill({ weight: { net: 5.31, grossFactor: 1, proposed: 5.4, linesWithoutWeight: 0 } }));
+
+      expect(hints()).toEqual([{
+        text: 'Parts: 5.31 kg net. Proposed 5.4 kg without packaging: the delivery type has no gross factor. Weigh the parcel and correct the weight.',
+        warn: true
+      }]);
+    });
+
     it('warns that the proposal is incomplete when items have no weight', () => {
       open(makePrefill({ weight: { net: 1.5, grossFactor: 1.2, proposed: 1.8, linesWithoutWeight: 2 } }));
 

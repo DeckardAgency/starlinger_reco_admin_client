@@ -129,9 +129,13 @@ export class DhlShipmentModalComponent implements OnChanges {
     const w = this.form()?.weight;
     if (!w) return [];
     if (w.proposed === null) return [{ text: 'No product weights: enter the weight.', warn: true }];
-    const hints = [{
+    // A delivery type without a gross factor adds nothing for packaging: say so instead of "× 1".
+    const hints = [w.grossFactor > 1 ? {
       text: `Parts: ${this.kg(w.net)} kg net. Proposed ${this.kg(w.proposed)} kg including packaging (× ${w.grossFactor}). Weigh the parcel and correct the weight.`,
       warn: false
+    } : {
+      text: `Parts: ${this.kg(w.net)} kg net. Proposed ${this.kg(w.proposed)} kg without packaging: the delivery type has no gross factor. Weigh the parcel and correct the weight.`,
+      warn: true
     }];
     if (w.linesWithoutWeight > 0) {
       hints.push({ text: `${w.linesWithoutWeight} item(s) have no weight in the catalogue: the proposal is incomplete.`, warn: true });
