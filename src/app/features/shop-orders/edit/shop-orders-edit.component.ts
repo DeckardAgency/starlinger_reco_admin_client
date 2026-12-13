@@ -221,7 +221,6 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
   private loadedAddresses: ClientAddress[] = [];
 
   // Store loaded clients to look up client code when account changes
-  private loadedClients: Array<{ id: number; code: string }> = [];
   // Server-side client typeahead state
   private clientSearch$ = new Subject<string>();
   private initialClientsLoaded = false;
@@ -369,16 +368,9 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
   private applyClientSearchResults(clients: Client[]): void {
     const activeClients = (clients || []).filter(c => c.isActive);
 
-    // Remember client codes so contacts/addresses can be loaded on selection
-    activeClients.forEach(c => {
-      if (!this.loadedClients.some(lc => String(lc.id) === String(c.id))) {
-        this.loadedClients.push({ id: c.id, code: c.code });
-      }
-    });
-
     const options: SelectOption[] = activeClients.map(c => ({
       value: c.id,
-      label: c.name || c.code
+      label: c.name || c.code || `Client #${c.id}`
     }));
 
     // Keep the currently selected account present in the options
@@ -389,26 +381,24 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
     this.accountOptions.set(options);
 
     // On the first response only: if the order was already loaded, ensure its
-    // account is selected and its contacts/addresses are loaded.
+    // account is selected (loadOrder already loaded its contacts and addresses).
     if (!this.initialClientsLoaded) {
       this.initialClientsLoaded = true;
       if (currentOrder.accountId) {
         this.selectedAccount.set(currentOrder.accountId);
-        const client = this.loadedClients.find(c => String(c.id) === currentOrder.accountId);
-        if (client?.code) {
-          this.loadContactsAndAddresses(client.code, String(client.id));
-        }
       }
     }
 
     this.cdr.markForCheck();
   }
 
-  private loadContactsAndAddresses(clientCode: string, clientId?: string): void {
-    if (!clientCode) return;
-
+  /**
+   * Contacts are the users of `contactClientId`, addresses those of `addressClientId`.
+   * Both are keyed on the company id: a company may have no abas customer number.
+   */
+  private loadContactsAndAddresses(contactClientId: string, addressClientId?: string): void {
     // Load contacts (users) for this client
-    this.userService.getUsers({ 'client.code': clientCode, itemsPerPage: 100 })
+    this.userService.getUsers({ 'client.id': contactClientId, itemsPerPage: 100 })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (response) => {
@@ -432,8 +422,8 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       });
 
     // Load addresses for this client from the Address API
-    if (clientId) {
-      this.loadClientAddresses(clientId);
+    if (addressClientId) {
+      this.loadClientAddresses(addressClientId);
     }
   }
 
@@ -593,21 +583,18 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
         // contact person lives); addresses and the Client dropdown come from the
         // company the order is for (for agent orders the on-behalf-of client,
         // not the agent's own company).
-        const clientCode = (order.user as { client?: { code?: string } })?.client?.code;
-        const clientId = detail.accountId ? Number(detail.accountId) : undefined;
-        // Register the order's client for code lookups and make sure it is
-        // present in the (typeahead-driven) account options.
-        if (clientId != null && clientCode && !this.loadedClients.some(c => String(c.id) === String(clientId))) {
-          this.loadedClients.push({ id: clientId, code: clientCode });
-        }
+        const contactClientId = (order.user as { client?: { id?: number } })?.client?.id;
+        // Make sure the order's client is present in the (typeahead-driven) account options.
         if (detail.accountId && !this.accountOptions().some(o => String(o.value) === detail.accountId)) {
           this.accountOptions.set([
             { value: detail.accountId, label: detail.account || detail.accountId },
             ...this.accountOptions()
           ]);
         }
-        if (clientCode) {
-          this.loadContactsAndAddresses(clientCode, clientId != null ? String(clientId) : undefined);
+        if (contactClientId != null) {
+          this.loadContactsAndAddresses(String(contactClientId), detail.accountId || undefined);
+        } else if (detail.accountId) {
+          this.loadClientAddresses(detail.accountId);
         }
         this.isLoading.set(false);
         this.cdr.markForCheck();
@@ -795,10 +782,7 @@ export class ShopOrdersEditComponent implements OnInit, OnDestroy, AfterViewInit
       this.order.update(o => ({ ...o, contactId: '', contact: '', contactDropdown: '', billingAddress: '', shippingAddress: '' }));
 
       // Load contacts and addresses for the selected client
-      const client = this.loadedClients.find(c => String(c.id) === String(value));
-      if (client?.code) {
-        this.loadContactsAndAddresses(client.code, String(client.id));
-      }
+      this.loadContactsAndAddresses(String(value), String(value));
     }
   }
 

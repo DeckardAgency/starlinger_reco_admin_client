@@ -355,11 +355,42 @@ describe('ShopOrdersEditComponent', () => {
       expect(text('.order-info-row')).toContain('Company: Former Employer AG');
     }));
 
-    it('loads contacts by the client code and addresses by the client id', fakeAsync(() => {
+    it('loads contacts and addresses by the client id', fakeAsync(() => {
       load();
 
-      expect(userService.getUsers).toHaveBeenCalledWith({ 'client.code': 'ACME', itemsPerPage: 100 });
+      expect(userService.getUsers).toHaveBeenCalledWith({ 'client.id': '3', itemsPerPage: 100 });
       expect(addressService.getAddressesByClient).toHaveBeenCalledWith('3');
+    }));
+
+    it('loads contacts and addresses of a company without an abas customer number', fakeAsync(() => {
+      const base = makeOrder();
+      load(makeOrder({
+        user: { ...base.user, client: { '@id': '/api/v1/clients/3', '@type': 'Client', id: 3, name: 'Acme', code: null, isActive: true, isArchived: false } },
+        client: { id: 3, name: 'Acme', code: null }
+      }));
+
+      expect(userService.getUsers).toHaveBeenCalledWith({ 'client.id': '3', itemsPerPage: 100 });
+      expect(addressService.getAddressesByClient).toHaveBeenCalledWith('3');
+      expect(selectOf('Contact').componentInstance.value()).toBe('7');
+      expect(text('.order-info-row')).toContain('Company: Acme');
+      expect(text('.order-info-row')).not.toContain('null');
+    }));
+
+    it('loads contacts and addresses by id when a client without a code is chosen on a draft', fakeAsync(() => {
+      clientService.getClients.and.returnValue(of({
+        clients: [
+          { id: 3, name: 'Acme', code: 'ACME', isActive: true },
+          { id: 14, name: 'Old Imported GmbH', code: null, isActive: true }
+        ]
+      } as any));
+      load(makeOrder({ status: 'draft', isDraft: true }));
+      userService.getUsers.calls.reset();
+      addressService.getAddressesByClient.calls.reset();
+
+      choose('Client', 14);
+
+      expect(userService.getUsers).toHaveBeenCalledOnceWith({ 'client.id': '14', itemsPerPage: 100 });
+      expect(addressService.getAddressesByClient).toHaveBeenCalledOnceWith('14');
     }));
 
     it('shows the load error and no form when the order cannot be loaded', fakeAsync(() => {
@@ -1001,7 +1032,7 @@ describe('ShopOrdersEditComponent', () => {
       expect((client.options() as Array<{ value: unknown; label: string }>).some(o => String(o.value) === '9' && o.label === 'Beta GmbH')).toBeTrue();
       expect(addressService.getAddressesByClient).toHaveBeenCalledWith('9');
       expect(addressService.getAddressesByClient).not.toHaveBeenCalledWith('5');
-      expect(userService.getUsers).toHaveBeenCalledWith({ 'client.code': 'AGENCY', itemsPerPage: 100 });
+      expect(userService.getUsers).toHaveBeenCalledWith({ 'client.id': '5', itemsPerPage: 100 });
     }));
 
     it('groups the products by the client each line was ordered for', fakeAsync(() => {
@@ -1084,6 +1115,19 @@ describe('ShopOrdersEditComponent', () => {
       expect(fieldInput('Total price').value).toBe('€ 1.481,40');
       expect(fieldInput('Total price').disabled).toBeTrue();
       expect(field('Delivery (net)')).toBeUndefined();
+    }));
+
+    it('shows the stored VAT of a VAT-free company\'s order: no tax, gross equals net', fakeAsync(() => {
+      const base = makeOrder();
+      load(makeOrder({
+        deliveryCost: 40,
+        totalTax: 0,
+        items: (base.items ?? []).map(item => ({ ...item, taxPercent: 0, taxAmount: 0 }))
+      }));
+
+      expect(fieldInput('Price without tax').value).toBe('€ 1.274,50');
+      expect(fieldInput('Price tax').value).toBe('€ 0,00');
+      expect(fieldInput('Total price').value).toBe('€ 1.274,50');
     }));
 
     it('counts the delivery charge in the price without tax, like the old shop', fakeAsync(() => {
