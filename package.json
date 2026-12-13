@@ -41,7 +41,7 @@
   },
   "devDependencies": {
     "@angular/build": "^21.2.32",
-    "@angular/cli": "^21.2.32",
+    "@angular/cli": "^22.3.1",
     "@angular/compiler-cli": "^21.2.27",
     "@playwright/test": "^1.58.1",
     "@types/jasmine": "~5.1.0",
