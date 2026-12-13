@@ -89,6 +89,9 @@ See `e2e/README.md` for the test layout, the page objects and troubleshooting.
 
 The CI workflow in `.github/workflows/ci.yml` runs `npm audit` on the runtime
 dependencies, the type check, the unit tests, a production build and a secret scan.
+A finding of the secret scan that was read and is not a secret goes into
+`.gitleaksignore` with a line saying what it is; a real secret is replaced on the
+server and removed from the code instead.
 
 ## Project structure
 

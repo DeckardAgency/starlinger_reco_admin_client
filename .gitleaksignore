@@ -1,0 +1,7 @@
+# Findings of the CI job "Secret scan (gitleaks)" that were read and are not secrets.
+# One fingerprint per line, exactly as the scan prints it: commit:file:rule:line.
+# Add a line only after reading the finding. A real secret is never listed here:
+# it is replaced on the server and removed from the code.
+
+# Made-up wrong password typed into the form in a unit test of the user edit page.
+42bc30088b93fca75e78108d2f0228f62537731f:src/app/features/users/edit/users-edit.component.spec.ts:generic-api-key:799
