@@ -74,15 +74,29 @@
               [disabled]="!isEditMode()"
               (toggleChange)="onClientAgentChange($event)">
             </ui-toggle>
+            <ui-toggle
+              label="VAT-free"
+              labelPosition="left"
+              labelMinWidth="100px"
+              labelColor="#71717a"
+              [checked]="account().vatExempt ?? false"
+              (toggleChange)="onVatExemptChange($event)">
+            </ui-toggle>
           </div>
+          <p class="card__toggles-hint">No VAT on this company's orders. Other companies pay 20 %.</p>
 
           <div class="card__fields">
             <ui-form-field label="Title" layout="horizontal" [error]="getError('name')" [required]="true">
               <input type="text" [value]="account().name" (input)="updateAccount('name', $event)" placeholder="Company title">
             </ui-form-field>
 
-            <ui-form-field label="Code" layout="horizontal" [error]="getError('code')" [required]="true">
-              <input type="text" [value]="account().code" (input)="updateAccount('code', $event)" placeholder="Code">
+            <ui-form-field
+              label="Code"
+              layout="horizontal"
+              [error]="getError('code')"
+              [required]="isCreating()"
+              [hint]="missingCode() ? 'No abas customer number: orders of this company cannot be sent to abas.' : ''">
+              <input type="text" [value]="account().code ?? ''" (input)="updateAccount('code', $event)" placeholder="Code">
             </ui-form-field>
 
             <ui-form-field label="VAT Number" layout="horizontal">

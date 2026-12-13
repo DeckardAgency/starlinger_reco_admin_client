@@ -20,7 +20,7 @@ export interface User {
     '@type': string;
     id: number;
     name: string;
-    code: string;
+    code: string | null;
     isActive: boolean;
     isArchived: boolean;
     maxActiveUsers?: number;
@@ -69,7 +69,7 @@ export interface UserMember {
     '@type': string;
     id: number;
     name: string;
-    code: string;
+    code: string | null;
     isActive: boolean;
     isArchived: boolean;
     maxActiveUsers?: number;

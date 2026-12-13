@@ -432,7 +432,8 @@ describe('AccountsEditComponent', () => {
         web: null,
         purchaseLimit: '2500.5',
         isActive: true,
-        isClientAgent: false
+        isClientAgent: false,
+        vatExempt: false
       });
       req.flush(apiClient({ id: 42, name: 'New Customer', code: 'NEW' }));
     });
@@ -760,7 +761,8 @@ describe('AccountsEditComponent', () => {
         web: 'https://acme.test',
         purchaseLimit: '1000',
         isActive: true,
-        isClientAgent: false
+        isClientAgent: false,
+        vatExempt: false
       });
       req.flush(customer);
       fixture.detectChanges();
@@ -900,6 +902,156 @@ describe('AccountsEditComponent', () => {
 
       expect(tabLabels()).toEqual(['Users', 'Addresses', 'Shop orders']);
       expect(activeTab()).toBe('Users');
+    });
+  });
+
+  describe('VAT-free company', () => {
+    function hint(): string {
+      return textOf(host.querySelector('.card__toggles-hint'));
+    }
+
+    it('shows a VAT-free company with the switch on and explains it', () => {
+      openExisting(apiClient({ id: 7, vatExempt: true }));
+
+      expect(toggle('VAT-free').getAttribute('aria-checked')).toBe('true');
+      expect(hint()).toBe("No VAT on this company's orders. Other companies pay 20 %.");
+    });
+
+    it('shows a company without the flag as paying VAT', () => {
+      openExisting(customer);
+
+      expect(toggle('VAT-free').getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('sends the flag after it was switched on', () => {
+      openExisting(customer);
+      toggle('VAT-free').click();
+      fixture.detectChanges();
+
+      clickSave();
+
+      const req = expectRequest(httpMock, `${CLIENTS_URL}/7`, 'PATCH');
+      expect(req.request.body).toEqual(jasmine.objectContaining({ vatExempt: true }));
+      req.flush(apiClient({ id: 7, vatExempt: true }));
+    });
+
+    it('sends the flag as false after a VAT-free company was switched off', () => {
+      openExisting(apiClient({ id: 7, vatExempt: true }));
+      toggle('VAT-free').click();
+      fixture.detectChanges();
+
+      clickSave();
+
+      const req = expectRequest(httpMock, `${CLIENTS_URL}/7`, 'PATCH');
+      expect(req.request.body).toEqual(jasmine.objectContaining({ vatExempt: false }));
+      req.flush(customer);
+    });
+
+    it('creates a new company as VAT-free', () => {
+      openNew('customer');
+      setField('Title', 'Export Customer');
+      setField('Code', 'EXP');
+      toggle('VAT-free').click();
+      fixture.detectChanges();
+
+      clickSave();
+
+      const req = expectRequest(httpMock, CLIENTS_URL, 'POST');
+      expect(req.request.body).toEqual(jasmine.objectContaining({ code: 'EXP', vatExempt: true }));
+      req.flush(apiClient({ id: 43, name: 'Export Customer', code: 'EXP', vatExempt: true }));
+    });
+
+    it('counts a switched flag as an unsaved change', () => {
+      openExisting(customer);
+      toggle('VAT-free').click();
+      fixture.detectChanges();
+      const confirmSpy = spyOn(window, 'confirm').and.returnValue(false);
+
+      backButton().click();
+
+      expect(confirmSpy).toHaveBeenCalled();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('company without an abas customer number', () => {
+    const noCode = apiClient({ id: 7, code: null, isActive: false });
+    const missingCodeHint = 'No abas customer number: orders of this company cannot be sent to abas.';
+
+    function codeHint(): string {
+      return textOf(formField('Code').querySelector('.ui-form-field__hint'));
+    }
+
+    function codeRequired(): boolean {
+      return formField('Code').querySelector('.ui-form-field__required') !== null;
+    }
+
+    function openWithoutCode(): void {
+      startExisting(7);
+      flushCountries();
+      expectRequest(httpMock, USERS_URL).flush(collection([]));
+      expectRequest(httpMock, `${CLIENTS_URL}/7/addresses`).flush(collection([deliveryAddress]));
+      expectRequest(httpMock, `${CLIENTS_URL}/7`).flush(noCode);
+      fixture.detectChanges();
+    }
+
+    it('shows an empty, optional code with a hint and no error', () => {
+      openWithoutCode();
+
+      expect(input('Code').value).toBe('');
+      expect(codeRequired()).toBeFalse();
+      expect(codeHint()).toBe(missingCodeHint);
+      expect(fieldErrors()).toEqual([]);
+    });
+
+    it('does not ask the order API for orders with an empty code', () => {
+      openWithoutCode();
+
+      httpMock.expectNone(req => req.url === ORDERS_URL);
+    });
+
+    it('saves the company with the code as null', () => {
+      openWithoutCode();
+      setField('Title', 'Old Imported GmbH');
+
+      clickSave();
+
+      expect(fieldErrors()).toEqual([]);
+      const req = expectRequest(httpMock, `${CLIENTS_URL}/7`, 'PATCH');
+      expect(req.request.body).toEqual(jasmine.objectContaining({ code: null, name: 'Old Imported GmbH' }));
+      req.flush(noCode);
+    });
+
+    it('lets an existing company drop its code, sending null', () => {
+      openExisting(customer);
+      expect(codeRequired()).toBeFalse();
+      expect(formField('Code').querySelector('.ui-form-field__hint')).toBeNull();
+
+      setField('Code', '  ');
+
+      expect(fieldErrors()).toEqual([]);
+      expect(codeHint()).toBe(missingCodeHint);
+      clickSave();
+      const req = expectRequest(httpMock, `${CLIENTS_URL}/7`, 'PATCH');
+      expect(req.request.body).toEqual(jasmine.objectContaining({ code: null }));
+      req.flush(noCode);
+    });
+
+    it('still rejects a code shorter than two characters', () => {
+      openWithoutCode();
+      setField('Code', 'A');
+
+      clickSave();
+
+      expect(fieldErrors()).toEqual(['Code must be at least 2 characters']);
+      expect(requestsTo(httpMock, `${CLIENTS_URL}/7`, 'PATCH').length).toBe(0);
+    });
+
+    it('requires the code of a new company and shows no hint there', () => {
+      openNew('customer');
+
+      expect(codeRequired()).toBeTrue();
+      expect(formField('Code').querySelector('.ui-form-field__hint')).toBeNull();
     });
   });
 

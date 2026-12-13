@@ -155,7 +155,7 @@ export class UsersEditComponent {
     }
     this.clientService.getClient(clientId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: client => {
-        this.presetClient.set({ id: String(client.id), name: client.name, code: client.code });
+        this.presetClient.set({ id: String(client.id), name: client.name, code: client.code ?? undefined });
         this.cdr.markForCheck();
       },
       error: () => {

@@ -77,6 +77,7 @@ const EMPTY_ACCOUNT: Account = {
   name: '',
   email: '',
   status: 'active',
+  vatExempt: false,
   purchaseLimit: 0,
   amountSpent: 0,
   isActive: true,
@@ -265,14 +266,23 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   userSearchQuery = signal('');
   isLoadingUnassignedUsers = signal(false);
 
+  /** A new company is being created (not an existing one edited). */
+  isCreating = computed(() => !this.isEditMode() || !this.accountId());
+
+  /** An existing company without an abas customer number: its orders cannot be sent to abas. */
+  missingCode = computed(() => !this.isCreating() && !this.account().code?.trim());
+
   // Validation state
   touched = signal<Record<string, boolean>>({});
   errors = computed(() => {
     const account = this.account();
     const errs: Record<string, string> = {};
     if (!account.name?.trim()) errs['name'] = 'Title is required';
-    if (!account.code?.trim()) errs['code'] = 'Code is required';
-    else if (account.code.trim().length < 2) errs['code'] = 'Code must be at least 2 characters';
+    // The abas customer number: required for a new company; an existing one may have none.
+    const code = account.code?.trim() ?? '';
+    if (!code) {
+      if (this.isCreating()) errs['code'] = 'Code is required';
+    } else if (code.length < 2) errs['code'] = 'Code must be at least 2 characters';
     if ((account.purchaseLimit ?? 0) < 0) errs['purchaseLimit'] = 'Purchase limit cannot be negative';
     return errs;
   });
@@ -500,7 +510,9 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
         this.isLoading.set(false);
         this.cdr.markForCheck();
 
-        // Load orders for this client (needs the client code from the response)
+        // Load orders for this client (needs the client code from the response).
+        // The order API filters by `client.code` only (no `client.id` filter yet), so a
+        // company without an abas customer number shows no orders here.
         if (client.code) {
           this.loadClientOrders(client.code);
         }
@@ -686,7 +698,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   private mapClientToAccount(c: ClientDetail): Account {
     return {
       id: c.id,
-      code: c.code,
+      code: c.code ?? '',
       vatNumber: c.vatNumber ?? '',
       name: c.name ?? '',
       email: c.email ?? '',
@@ -699,6 +711,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       web: c.web ?? '',
       purchaseLimit: c.purchaseLimit ? parseFloat(c.purchaseLimit) : 0,
       amountSpent: c.amountSpent ? parseFloat(c.amountSpent) : 0,
+      vatExempt: c.vatExempt ?? false,
     };
   }
 
@@ -745,6 +758,10 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
   onActiveChange(value: boolean): void {
     this.isActive.set(value);
+  }
+
+  onVatExemptChange(value: boolean): void {
+    this.account.update(a => ({ ...a, vatExempt: value }));
   }
 
   onClientAgentChange(value: boolean): void {
@@ -856,7 +873,8 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     if (this.isSaving()) return;
 
     const data: Record<string, unknown> = {
-      code: account.code?.trim() ?? '',
+      // An existing company may have no abas customer number: empty is sent as null.
+      code: account.code?.trim() || null,
       name: account.name?.trim() ?? '',
       email: account.email?.trim() || null,
       vatNumber: account.vatNumber?.trim() || null,
@@ -868,10 +886,11 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       // The API treats null as "no limit"; an empty or zero field must not be stored as "0".
       purchaseLimit: account.purchaseLimit ? account.purchaseLimit.toString() : null,
       isActive: this.isActive(),
-      isClientAgent: this.isClientAgent()
+      isClientAgent: this.isClientAgent(),
+      vatExempt: account.vatExempt ?? false
     };
 
-    const isCreating = !this.isEditMode() || !this.accountId();
+    const isCreating = this.isCreating();
     const operation = isCreating
       ? this.clientService.createClient(data as any)
       : this.clientService.updateClient(this.accountId()!, data as any);
@@ -939,7 +958,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       return;
     }
 
-    const raw: Array<string | { id?: number; name?: string; code?: string }> =
+    const raw: Array<string | { id?: number; name?: string; code?: string | null }> =
       Array.isArray(client.managedClients) ? client.managedClients : [];
     const rows = raw
       .map((m): ManagedClientRow | null => {
@@ -996,7 +1015,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       )),
       takeUntil(this.destroy$)
     ).subscribe(res => {
-      this.availableClients.set((res.clients || []).map(c => ({ id: c.id, name: c.name, code: c.code })));
+      this.availableClients.set((res.clients || []).map(c => ({ id: c.id, name: c.name, code: c.code ?? '' })));
       this.isLoadingAvailableClients.set(false);
       this.cdr.markForCheck();
     });

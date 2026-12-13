@@ -61,6 +61,15 @@
     margin: 0 0 16px 0;
   }
 
+  // Short explanation of the VAT-free toggle, under the toggle row
+  &__toggles-hint {
+    margin: -8px 0 16px;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    line-height: 16px;
+    color: #71717a;
+  }
+
   &__toggles {
     display: flex;
     align-items: center;

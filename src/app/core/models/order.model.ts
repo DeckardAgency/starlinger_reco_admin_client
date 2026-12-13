@@ -7,7 +7,7 @@ export interface OrderClientRef {
     '@type'?: string;
     id: number;
     name: string;
-    code?: string;
+    code?: string | null;
     isActive?: boolean;
 }
 

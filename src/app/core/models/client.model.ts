@@ -60,7 +60,8 @@ export interface Client {
     '@type': string;
     id: number;
     name: string;
-    code: string;
+    /** The abas customer number; null for a company imported without one (its orders cannot go to abas). */
+    code: string | null;
     description?: string;
     address?: string;
     phoneNumber?: string;
@@ -82,6 +83,8 @@ export interface Client {
     // Read-only, server-computed: at least one active delivery address exists. Without
     // one the client's users cannot place orders (checkout needs a shipping address).
     hasActiveDeliveryAddress?: boolean;
+    /** VAT-free company: its orders carry 0 % VAT; every other company pays 20 %. */
+    vatExempt?: boolean;
     createdAt: string;
     updatedAt: string;
 }
@@ -101,7 +104,7 @@ export interface ClientDetail extends Client {
 export interface ManagedClientSummary {
     id: number;
     name: string;
-    code: string;
+    code: string | null;
 }
 
 export interface ClientUser {
@@ -164,6 +167,7 @@ export interface TransformedClientsResponse {
 // Create/Update DTOs
 export interface CreateClientDto {
     name: string;
+    /** Required when creating a company. */
     code: string;
     description?: string;
     address?: string;
@@ -179,12 +183,14 @@ export interface CreateClientDto {
     isActive?: boolean;
     isArchived?: boolean;
     isClientAgent?: boolean;
+    vatExempt?: boolean;
     managedClients?: string[]; // IRI references to managed clients
 }
 
 export interface UpdateClientDto {
     name?: string;
-    code?: string;
+    /** null removes the abas customer number. */
+    code?: string | null;
     description?: string;
     address?: string;
     phoneNumber?: string;
@@ -199,6 +205,7 @@ export interface UpdateClientDto {
     isActive?: boolean;
     isArchived?: boolean;
     isClientAgent?: boolean;
+    vatExempt?: boolean;
     managedClients?: string[]; // IRI references to managed clients
 }
 

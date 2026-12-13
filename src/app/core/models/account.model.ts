@@ -7,7 +7,8 @@ export type AccountKind = 'customer' | 'agent';
 
 export interface Account {
   id: number;
-  code?: string;
+  /** The abas customer number; null/empty for a company without one. */
+  code?: string | null;
   vatNumber: string;
   name: string;
   email: string;
@@ -18,6 +19,8 @@ export interface Account {
   amountSpent?: number;
   // Agents only; server-computed number of customers the agent manages
   managedClientCount?: number;
+  /** VAT-free company: 0 % VAT on its orders (others pay 20 %). */
+  vatExempt?: boolean;
   createdAt?: string;
   updatedAt?: string;
   // Extended fields for detail view
