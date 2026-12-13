@@ -201,7 +201,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   ordersTotalItems = signal(0);
   ordersShowingFrom = computed(() => this.ordersTotalItems() === 0 ? 0 : (this.ordersPage() - 1) * this.ordersItemsPerPage + 1);
   ordersShowingTo = computed(() => Math.min(this.ordersPage() * this.ordersItemsPerPage, this.ordersTotalItems()));
-  private ordersClientCode: string | null = null;
+  private ordersClientId: number | null = null;
 
   // Manual entries data - starts empty, loaded in edit mode
   manualEntries = signal<ShopOrder[]>([]);
@@ -433,7 +433,7 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     this.shopOrders.set([]);
     this.ordersPage.set(1);
     this.ordersTotalItems.set(0);
-    this.ordersClientCode = null;
+    this.ordersClientId = null;
     this.manualEntries.set([]);
     this.isActive.set(true);
     this.isClientAgent.set(kind === 'agent');
@@ -510,12 +510,8 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
         this.isLoading.set(false);
         this.cdr.markForCheck();
 
-        // Load orders for this client (needs the client code from the response).
-        // The order API filters by `client.code` only (no `client.id` filter yet), so a
-        // company without an abas customer number shows no orders here.
-        if (client.code) {
-          this.loadClientOrders(client.code);
-        }
+        // The company's orders, by its id: a company may have no abas customer number.
+        this.loadClientOrders(client.id);
       },
       error: (err) => {
         this.logger.error('Error loading client:', err);
@@ -592,15 +588,15 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     }));
   }
 
-  private loadClientOrders(clientCode: string): void {
-    this.ordersClientCode = clientCode;
+  private loadClientOrders(clientId: number): void {
+    this.ordersClientId = clientId;
     this.orderService.getOrders({
       page: this.ordersPage(),
       itemsPerPage: this.ordersItemsPerPage,
       'order[createdAt]': 'desc',
       // The orders that belong to this company (also those an agent placed for it),
       // not the orders of its current users: a user moved elsewhere takes none along.
-      'client.code': clientCode
+      'client.id': clientId
     }).subscribe({
       next: (response) => {
         this.shopOrders.set(this.mapOrdersToShopOrders(response.orders));
@@ -620,15 +616,15 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
   /** Requests the orders of the company again after a failed load. */
   retryLoadOrders(): void {
-    if (this.ordersClientCode) {
-      this.loadClientOrders(this.ordersClientCode);
+    if (this.ordersClientId !== null) {
+      this.loadClientOrders(this.ordersClientId);
     }
   }
 
   onOrdersPageChange(page: number): void {
     this.ordersPage.set(page);
-    if (this.ordersClientCode) {
-      this.loadClientOrders(this.ordersClientCode);
+    if (this.ordersClientId !== null) {
+      this.loadClientOrders(this.ordersClientId);
     }
   }
 

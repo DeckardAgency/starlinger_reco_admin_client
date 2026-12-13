@@ -638,7 +638,7 @@ describe('AccountsEditComponent', () => {
         page: '1',
         itemsPerPage: '30',
         'order[createdAt]': 'desc',
-        'client.code': 'ACME'
+        'client.id': '7'
       });
       orders.flush(collection([]));
       fixture.detectChanges();
@@ -986,12 +986,16 @@ describe('AccountsEditComponent', () => {
       return formField('Code').querySelector('.ui-form-field__required') !== null;
     }
 
+    let ordersRequest: TestRequest;
+
     function openWithoutCode(): void {
       startExisting(7);
       flushCountries();
       expectRequest(httpMock, USERS_URL).flush(collection([]));
       expectRequest(httpMock, `${CLIENTS_URL}/7/addresses`).flush(collection([deliveryAddress]));
       expectRequest(httpMock, `${CLIENTS_URL}/7`).flush(noCode);
+      ordersRequest = expectRequest(httpMock, ORDERS_URL);
+      ordersRequest.flush(collection([]));
       fixture.detectChanges();
     }
 
@@ -1004,10 +1008,15 @@ describe('AccountsEditComponent', () => {
       expect(fieldErrors()).toEqual([]);
     });
 
-    it('does not ask the order API for orders with an empty code', () => {
+    it('loads the orders of the company by its id', () => {
       openWithoutCode();
 
-      httpMock.expectNone(req => req.url === ORDERS_URL);
+      expect(queryOf(ordersRequest)).toEqual({
+        page: '1',
+        itemsPerPage: '30',
+        'order[createdAt]': 'desc',
+        'client.id': '7'
+      });
     });
 
     it('saves the company with the code as null', () => {
@@ -1981,7 +1990,7 @@ describe('AccountsEditComponent', () => {
         page: '2',
         itemsPerPage: '30',
         'order[createdAt]': 'desc',
-        'client.code': 'ACME'
+        'client.id': '7'
       });
       req.flush(collection([order], 65));
       fixture.detectChanges();
