@@ -85,6 +85,10 @@ export interface Client {
     hasActiveDeliveryAddress?: boolean;
     /** VAT-free company: its orders carry 0 % VAT; every other company pays 20 %. */
     vatExempt?: boolean;
+    /** Admin only: addresses in CC of every order confirmation of this company. */
+    orderConfirmationCc?: string[];
+    /** Admin only: addresses in BCC of every order confirmation (not visible to the customer). */
+    orderConfirmationBcc?: string[];
     createdAt: string;
     updatedAt: string;
 }
@@ -184,6 +188,9 @@ export interface CreateClientDto {
     isArchived?: boolean;
     isClientAgent?: boolean;
     vatExempt?: boolean;
+    /** Admin only: order confirmation copies (CC, BCC), each a list of e-mail addresses. */
+    orderConfirmationCc?: string[];
+    orderConfirmationBcc?: string[];
     managedClients?: string[]; // IRI references to managed clients
 }
 
@@ -206,6 +213,9 @@ export interface UpdateClientDto {
     isArchived?: boolean;
     isClientAgent?: boolean;
     vatExempt?: boolean;
+    /** Admin only: order confirmation copies (CC, BCC), each a list of e-mail addresses. */
+    orderConfirmationCc?: string[];
+    orderConfirmationBcc?: string[];
     managedClients?: string[]; // IRI references to managed clients
 }
 

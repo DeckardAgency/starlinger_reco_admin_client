@@ -433,7 +433,9 @@ describe('AccountsEditComponent', () => {
         purchaseLimit: '2500.5',
         isActive: true,
         isClientAgent: false,
-        vatExempt: false
+        vatExempt: false,
+        orderConfirmationCc: [],
+        orderConfirmationBcc: []
       });
       req.flush(apiClient({ id: 42, name: 'New Customer', code: 'NEW' }));
     });
@@ -762,7 +764,9 @@ describe('AccountsEditComponent', () => {
         purchaseLimit: '1000',
         isActive: true,
         isClientAgent: false,
-        vatExempt: false
+        vatExempt: false,
+        orderConfirmationCc: [],
+        orderConfirmationBcc: []
       });
       req.flush(customer);
       fixture.detectChanges();
@@ -970,6 +974,118 @@ describe('AccountsEditComponent', () => {
       backButton().click();
 
       expect(confirmSpy).toHaveBeenCalled();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('order confirmation copies', () => {
+    const CC = 'CC';
+    const BCC = 'BCC (not visible to the customer)';
+    const withCopies = apiClient({
+      id: 7,
+      orderConfirmationCc: ['buyer@acme.test', 'Boss@Acme.test'],
+      orderConfirmationBcc: ['desk@starlinger.test']
+    });
+
+    function blur(label: string): void {
+      input(label).dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+    }
+
+    it('shows the loaded copies, comma-separated, under a hint', () => {
+      openExisting(withCopies);
+
+      expect(input(CC).value).toBe('buyer@acme.test, Boss@Acme.test');
+      expect(input(BCC).value).toBe('desk@starlinger.test');
+      const group = host.querySelector('[data-testid="order-confirmation-copies"]') as HTMLElement;
+      expect(textOf(group.querySelector('.card__group-title'))).toBe('Order confirmation copies');
+      expect(textOf(group.querySelector('.card__group-hint')))
+        .toBe('Sent with every order confirmation of this company. Status e-mails go to the person who ordered only.');
+    });
+
+    it('shows empty fields for a company without copies', () => {
+      openExisting(customer);
+
+      expect(input(CC).value).toBe('');
+      expect(input(BCC).value).toBe('');
+    });
+
+    it('names an invalid entry once the field is left, not while typing', () => {
+      openExisting(customer);
+      setField(CC, 'buyer@acme.test, not-an-address');
+
+      expect(fieldErrors()).toEqual([]);
+
+      blur(CC);
+
+      expect(fieldErrors()).toEqual(['Not a valid e-mail address: not-an-address']);
+    });
+
+    it('does not save with an invalid entry or too many addresses, and names the problem', () => {
+      openExisting(customer);
+      setField(BCC, 'desk@starlinger');
+      setField(CC, Array.from({ length: 11 }, (_, i) => `copy${i}@acme.test`).join(','));
+
+      clickSave();
+
+      expect(requestsTo(httpMock, `${CLIENTS_URL}/7`, 'PATCH').length).toBe(0);
+      expect(fieldErrors()).toEqual(['At most 10 addresses', 'Not a valid e-mail address: desk@starlinger']);
+    });
+
+    it('saves the lists trimmed, each address once, case kept', () => {
+      openExisting(withCopies);
+      setField(CC, ' buyer@acme.test ;Boss@Acme.test,  boss@acme.test new@acme.test, ');
+      setField(BCC, '');
+
+      clickSave();
+
+      const req = expectRequest(httpMock, `${CLIENTS_URL}/7`, 'PATCH');
+      expect(req.request.body).toEqual(jasmine.objectContaining({
+        orderConfirmationCc: ['buyer@acme.test', 'Boss@Acme.test', 'new@acme.test'],
+        orderConfirmationBcc: []
+      }));
+      req.flush(withCopies);
+    });
+
+    it('sends the loaded copies unchanged when other fields are saved', () => {
+      openExisting(withCopies);
+      setField('Title', 'Changed');
+
+      clickSave();
+
+      const req = expectRequest(httpMock, `${CLIENTS_URL}/7`, 'PATCH');
+      expect(req.request.body).toEqual(jasmine.objectContaining({
+        orderConfirmationCc: ['buyer@acme.test', 'Boss@Acme.test'],
+        orderConfirmationBcc: ['desk@starlinger.test']
+      }));
+      req.flush(withCopies);
+    });
+
+    it('creates a new company with copies', () => {
+      openNew('customer');
+      setField('Title', 'New Customer');
+      setField('Code', 'NEW');
+      setField(CC, 'buyer@new.test');
+
+      clickSave();
+
+      const req = expectRequest(httpMock, CLIENTS_URL, 'POST');
+      expect(req.request.body).toEqual(jasmine.objectContaining({ orderConfirmationCc: ['buyer@new.test'], orderConfirmationBcc: [] }));
+      req.flush(apiClient({ id: 42, name: 'New Customer', code: 'NEW' }));
+    });
+
+    it('counts a changed list as an unsaved change, a different spacing not', () => {
+      openExisting(withCopies);
+      const confirmSpy = spyOn(window, 'confirm').and.returnValue(false);
+
+      setField(CC, 'buyer@acme.test,Boss@Acme.test');
+      backButton().click();
+      expect(confirmSpy).not.toHaveBeenCalled();
+      navigateByUrl.calls.reset();
+
+      setField(BCC, 'desk@starlinger.test, other@starlinger.test');
+      backButton().click();
+      expect(confirmSpy).toHaveBeenCalledTimes(1);
       expect(navigateByUrl).not.toHaveBeenCalled();
     });
   });

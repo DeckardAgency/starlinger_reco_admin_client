@@ -70,6 +70,30 @@
     color: #71717a;
   }
 
+  // "Order confirmation copies": a small group under the contact fields
+  &__group {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid #e4e4e7;
+  }
+
+  &__group-title {
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
+    color: #232323;
+    margin: 0 0 12px 0;
+  }
+
+  &__group-hint {
+    margin: 8px 0 0;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    line-height: 16px;
+    color: #71717a;
+  }
+
   &__toggles {
     display: flex;
     align-items: center;

@@ -149,6 +149,33 @@
               <input type="text" [value]="account().web" (input)="updateAccount('web', $event)" placeholder="Web">
             </ui-form-field>
           </div>
+
+          <!-- Copies of every order confirmation of this company (the old shop's CC contacts and support person) -->
+          <div class="card__group" data-testid="order-confirmation-copies">
+            <h3 class="card__group-title">Order confirmation copies</h3>
+            <div class="card__fields">
+              <ui-form-field label="CC" layout="horizontal" [error]="getError('orderConfirmationCc')">
+                <input
+                  type="text"
+                  data-testid="order-confirmation-cc"
+                  [value]="orderConfirmationCcText()"
+                  (input)="updateCopies('orderConfirmationCc', $event)"
+                  (blur)="markTouched('orderConfirmationCc')"
+                  placeholder="name@example.com, other@example.com">
+              </ui-form-field>
+
+              <ui-form-field label="BCC (not visible to the customer)" layout="horizontal" [error]="getError('orderConfirmationBcc')">
+                <input
+                  type="text"
+                  data-testid="order-confirmation-bcc"
+                  [value]="orderConfirmationBccText()"
+                  (input)="updateCopies('orderConfirmationBcc', $event)"
+                  (blur)="markTouched('orderConfirmationBcc')"
+                  placeholder="name@example.com, other@example.com">
+              </ui-form-field>
+            </div>
+            <p class="card__group-hint">Sent with every order confirmation of this company. Status e-mails go to the person who ordered only.</p>
+          </div>
         </div>
       </div>
 

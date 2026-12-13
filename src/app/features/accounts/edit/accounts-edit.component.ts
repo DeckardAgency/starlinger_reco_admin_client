@@ -28,6 +28,7 @@ import { Order } from '@core/models/order.model';
 import { CountryService } from '@core/services/http/country.service';
 import { LoggerService } from '@core/services/logger.service';
 import { formatMoney } from '@shared/utils/money.utils';
+import { emailListError, parseEmailList } from '@shared/utils/email-list.utils';
 import { loadFailureMessage } from '@shared/utils/api-error.utils';
 import { LoadErrorComponent } from '@app/ui-kit/molecules/load-error/load-error.component';
 import { CountryOption } from '../../../shared/components/modals/address-modal/address-modal.component';
@@ -70,6 +71,9 @@ interface ManagedClientRow {
 }
 
 // Default empty account for new mode
+/** At most this many addresses per list (CC, BCC), as the API (Client::MAX_ORDER_CONFIRMATION_COPIES). */
+const MAX_ORDER_CONFIRMATION_COPIES = 10;
+
 const EMPTY_ACCOUNT: Account = {
   id: 0,
   code: '',
@@ -228,6 +232,15 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   isActive = signal(true);
   isClientAgent = signal(false);
 
+  /**
+   * Copies of every order confirmation of this company, as typed (comma-separated):
+   * CC, and BCC that the customer does not see. Admin-only fields of the API.
+   */
+  orderConfirmationCcText = signal('');
+  orderConfirmationBccText = signal('');
+  orderConfirmationCc = computed(() => parseEmailList(this.orderConfirmationCcText()));
+  orderConfirmationBcc = computed(() => parseEmailList(this.orderConfirmationBccText()));
+
   // Unsaved-change detection: serialized form state as last loaded/saved vs. now.
   private savedSnapshot = signal('');
   isDirty = computed(() =>
@@ -284,6 +297,10 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       if (this.isCreating()) errs['code'] = 'Code is required';
     } else if (code.length < 2) errs['code'] = 'Code must be at least 2 characters';
     if ((account.purchaseLimit ?? 0) < 0) errs['purchaseLimit'] = 'Purchase limit cannot be negative';
+    const ccError = emailListError(this.orderConfirmationCc(), MAX_ORDER_CONFIRMATION_COPIES);
+    if (ccError) errs['orderConfirmationCc'] = ccError;
+    const bccError = emailListError(this.orderConfirmationBcc(), MAX_ORDER_CONFIRMATION_COPIES);
+    if (bccError) errs['orderConfirmationBcc'] = bccError;
     return errs;
   });
 
@@ -437,6 +454,8 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     this.manualEntries.set([]);
     this.isActive.set(true);
     this.isClientAgent.set(kind === 'agent');
+    this.orderConfirmationCcText.set('');
+    this.orderConfirmationBccText.set('');
     this.setSavedManagedClients([]);
     this.activeTab.set('users');
     this.touched.set({});
@@ -455,7 +474,9 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private serializeForm(account: Account, isActive: boolean, isClientAgent: boolean): string {
-    return JSON.stringify({ account, isActive, isClientAgent });
+    // The copies as lists: a different spacing or separator is no change.
+    const copies = { cc: this.orderConfirmationCc(), bcc: this.orderConfirmationBcc() };
+    return JSON.stringify({ account, isActive, isClientAgent, copies });
   }
 
   /** Take the current form state as the clean baseline for isDirty(). */
@@ -504,6 +525,8 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
         this.manualEntries.set([]);
         this.isActive.set(client.isActive ?? true);
         this.isClientAgent.set(client.isClientAgent ?? false);
+        this.orderConfirmationCcText.set((client.orderConfirmationCc ?? []).join(', '));
+        this.orderConfirmationBccText.set((client.orderConfirmationBcc ?? []).join(', '));
         this.kind.set(client.isClientAgent ? 'agent' : 'customer');
         this.setManagedClientsFromDetail(client);
         this.markClean();
@@ -774,8 +797,21 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
     this.touched.update(t => ({ ...t, [field]: true }));
   }
 
+  /** The order confirmation copies as typed; checked once the field is left (or on save). */
+  updateCopies(field: 'orderConfirmationCc' | 'orderConfirmationBcc', event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    (field === 'orderConfirmationCc' ? this.orderConfirmationCcText : this.orderConfirmationBccText).set(value);
+  }
+
+  markTouched(field: string): void {
+    this.touched.update(t => ({ ...t, [field]: true }));
+  }
+
   markAllTouched(): void {
-    this.touched.set({ name: true, code: true, email: true, purchaseLimit: true });
+    this.touched.set({
+      name: true, code: true, email: true, purchaseLimit: true,
+      orderConfirmationCc: true, orderConfirmationBcc: true,
+    });
   }
 
   getError(field: string): string {
@@ -883,7 +919,9 @@ export class AccountsEditComponent implements OnInit, OnDestroy, AfterViewInit {
       purchaseLimit: account.purchaseLimit ? account.purchaseLimit.toString() : null,
       isActive: this.isActive(),
       isClientAgent: this.isClientAgent(),
-      vatExempt: account.vatExempt ?? false
+      vatExempt: account.vatExempt ?? false,
+      orderConfirmationCc: this.orderConfirmationCc(),
+      orderConfirmationBcc: this.orderConfirmationBcc()
     };
 
     const isCreating = this.isCreating();
